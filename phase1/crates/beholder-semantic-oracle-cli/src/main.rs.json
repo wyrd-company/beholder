@@ -1,0 +1,2358 @@
+{
+  "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+  "language": "rust",
+  "content_hash": "d58d4e598f328422e317007e79e76ba4a1230007ab72d85af112cc57eb71bfdf",
+  "tier": 1,
+  "density": 33.091274,
+  "lines": 291,
+  "symbols": [
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:type:Cli",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Cli",
+      "qualified_path": "Cli",
+      "discriminator": null,
+      "start_line": 37,
+      "start_column": 0,
+      "end_line": 40,
+      "end_column": 1,
+      "declaration": {
+        "line": 37,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "d9fd9e12e3b361be60e6922bc2a16f081b903d08a86893f6068c5b6ce9a5fbc7",
+      "body_fingerprint": "e674c124fc7c0993abb4fc393f64f3f6ead1d5e3dc68c5ce8ab9992cd1c67c30"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:type:Command",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Command",
+      "qualified_path": "Command",
+      "discriminator": null,
+      "start_line": 43,
+      "start_column": 0,
+      "end_line": 108,
+      "end_column": 1,
+      "declaration": {
+        "line": 43,
+        "start_column": 5,
+        "end_column": 12
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "df566489391e848068c4915f562e1a2c17b3cec660d424bd666e45d190cb93d2",
+      "body_fingerprint": "07e7fa5506f571611e7b2a612dad556b4d741c36675bf14f2d4f3980e38fb057"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:type:OutputFormat",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "OutputFormat",
+      "qualified_path": "OutputFormat",
+      "discriminator": null,
+      "start_line": 111,
+      "start_column": 0,
+      "end_line": 114,
+      "end_column": 1,
+      "declaration": {
+        "line": 111,
+        "start_column": 5,
+        "end_column": 17
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "fb119b665705845368a4f967f921f3d5ca2a299c51af8e4c287827f3716c03e3",
+      "body_fingerprint": "d8f9722c5dd7eb3e0c650d07ed53b89b17958e32ebed9e5aa2923d325446ea8d"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:function:main",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "main",
+      "qualified_path": "main",
+      "discriminator": null,
+      "start_line": 116,
+      "start_column": 0,
+      "end_line": 125,
+      "end_column": 1,
+      "declaration": {
+        "line": 116,
+        "start_column": 3,
+        "end_column": 7
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "0d9c9ec5f2291a1ae69222927831b1ff877c77f282a81021741c2fd9c541b016",
+      "body_fingerprint": "7dc6694298889dff1e20b8dc799c6a412b985244c74ae7c218805f8155cb6c4a"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:function:run",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "run",
+      "qualified_path": "run",
+      "discriminator": null,
+      "start_line": 127,
+      "start_column": 0,
+      "end_line": 232,
+      "end_column": 1,
+      "declaration": {
+        "line": 127,
+        "start_column": 3,
+        "end_column": 6
+      },
+      "cognitive_complexity": 15,
+      "tier": 1,
+      "content_fingerprint": "62e5bb00f87992c72e90ef15db13e4f95dabc10fa518c68e1d1dbc12b6ef2bf5",
+      "body_fingerprint": "3c7e7942e6176bde41a228bc17676413027f09a6f83b2ded049293157d3b899d"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:type:Check",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Check",
+      "qualified_path": "Check",
+      "discriminator": null,
+      "start_line": 234,
+      "start_column": 0,
+      "end_line": 234,
+      "end_column": 73,
+      "declaration": {
+        "line": 234,
+        "start_column": 5,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "273a7e16084e62cf42b645b1c3ff16a93110b540a2421493c29cbcc2476c5228",
+      "body_fingerprint": "b12eb7baf0e8a75e8905d6d00a98bb217abef49882a80eaac6cf05a8e209d10d"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:function:check",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "check",
+      "qualified_path": "check",
+      "discriminator": null,
+      "start_line": 238,
+      "start_column": 0,
+      "end_line": 269,
+      "end_column": 1,
+      "declaration": {
+        "line": 238,
+        "start_column": 3,
+        "end_column": 8
+      },
+      "cognitive_complexity": 5,
+      "tier": 1,
+      "content_fingerprint": "dd85a1be7a0d3a84a429d01f1c4b83ad97ecb9b0ed1571a2bbb916f0ef097171",
+      "body_fingerprint": "0cb292f898062059bfbe27ab5924a9daf6da6c03c07dd50774524058a248b52f"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:type:DirProjectFiles",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "DirProjectFiles",
+      "qualified_path": "DirProjectFiles",
+      "discriminator": null,
+      "start_line": 271,
+      "start_column": 0,
+      "end_line": 271,
+      "end_column": 32,
+      "declaration": {
+        "line": 271,
+        "start_column": 7,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "895abadc7feeaf76c55a010c0fe0c3aaad92147c91603807fdc252677f13e165",
+      "body_fingerprint": "6b48153fbcf0b856f5dca810d71f5733429ceb6abf390eb994e91774ae7dc0c0"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:function:<DirProjectFiles as ProjectFiles>::tracked",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "tracked",
+      "qualified_path": "<DirProjectFiles as ProjectFiles>::tracked",
+      "discriminator": null,
+      "start_line": 274,
+      "start_column": 4,
+      "end_line": 276,
+      "end_column": 5,
+      "declaration": {
+        "line": 274,
+        "start_column": 7,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "252f2a90eff2f6ab93290991bee300659ad4b0b790a23419ae4fa3174ab6425e",
+      "body_fingerprint": "c62cb8b7fc74fb4f025090b3ffb3aee29a9272597ee54ceb02b603a976aadac0"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:function:<DirProjectFiles as ProjectFiles>::read",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "read",
+      "qualified_path": "<DirProjectFiles as ProjectFiles>::read",
+      "discriminator": null,
+      "start_line": 278,
+      "start_column": 4,
+      "end_line": 285,
+      "end_column": 5,
+      "declaration": {
+        "line": 278,
+        "start_column": 7,
+        "end_column": 11
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "aa1fd79bdd310cd86cd6e6bc43a6141d02b5fcad1d198f819cad43a56cbd2c06",
+      "body_fingerprint": "008a82059ba8d7ce6fa9cc7ff16b9cfcfca9970f2077d128d0c66433f6981a97"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle-cli/src/main.rs:function:locate_dataset",
+      "path": "crates/beholder-semantic-oracle-cli/src/main.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "locate_dataset",
+      "qualified_path": "locate_dataset",
+      "discriminator": null,
+      "start_line": 289,
+      "start_column": 0,
+      "end_line": 304,
+      "end_column": 1,
+      "declaration": {
+        "line": 289,
+        "start_column": 3,
+        "end_column": 17
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "7505ba5778eb74fb3dd39fce2335b47cb096e5d1c4934f737feaedb1ae5fcef4",
+      "body_fingerprint": "2252c7b72b044cb376c8ecb15250aaee708a3949e78c756e8ae8550734822bdc"
+    }
+  ],
+  "occurrences": [
+    {
+      "name": "Write",
+      "qualifier": "io",
+      "kind": "path",
+      "target": null,
+      "line": 17,
+      "within": null
+    },
+    {
+      "name": "io",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 17,
+      "within": null
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": "process",
+      "kind": "path",
+      "target": null,
+      "line": 19,
+      "within": null
+    },
+    {
+      "name": "process",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 19,
+      "within": null
+    },
+    {
+      "name": "read_scip_file",
+      "qualifier": "scip_adapter",
+      "kind": "path",
+      "target": null,
+      "line": 29,
+      "within": null
+    },
+    {
+      "name": "scip_adapter",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 29,
+      "within": null
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 39,
+      "within": 0
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 50,
+      "within": 1
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 52,
+      "within": 1
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 55,
+      "within": 1
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 58,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 61,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 68,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 75,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 83,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 87,
+      "within": 1
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 87,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 94,
+      "within": 1
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 97,
+      "within": 1
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 100,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 100,
+      "within": 1
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 103,
+      "within": 1
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 103,
+      "within": 1
+    },
+    {
+      "name": "OutputFormat",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 106,
+      "within": 1
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 116,
+      "within": 3
+    },
+    {
+      "name": "Cli",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 117,
+      "within": 3
+    },
+    {
+      "name": "parse",
+      "qualifier": "Cli",
+      "kind": "call",
+      "target": null,
+      "line": 117,
+      "within": 3
+    },
+    {
+      "name": "parse",
+      "qualifier": "Cli",
+      "kind": "path",
+      "target": null,
+      "line": 117,
+      "within": 3
+    },
+    {
+      "name": "run",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 118,
+      "within": 3
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 122,
+      "within": 3
+    },
+    {
+      "name": "from",
+      "qualifier": "ExitCode",
+      "kind": "call",
+      "target": null,
+      "line": 122,
+      "within": 3
+    },
+    {
+      "name": "from",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 122,
+      "within": 3
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 127,
+      "within": 4
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 127,
+      "within": 4
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 127,
+      "within": 4
+    },
+    {
+      "name": "io",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 128,
+      "within": 4
+    },
+    {
+      "name": "lock",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 128,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 128,
+      "within": 4
+    },
+    {
+      "name": "stdout",
+      "qualifier": "io",
+      "kind": "call",
+      "target": null,
+      "line": 128,
+      "within": 4
+    },
+    {
+      "name": "stdout",
+      "qualifier": "io",
+      "kind": "path",
+      "target": null,
+      "line": 128,
+      "within": 4
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 130,
+      "within": 4
+    },
+    {
+      "name": "Locate",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 130,
+      "within": 4
+    },
+    {
+      "name": "Locate",
+      "qualifier": "Command",
+      "kind": "type",
+      "target": null,
+      "line": 130,
+      "within": 4
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 137,
+      "within": 4
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 138,
+      "within": 4
+    },
+    {
+      "name": "read",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 138,
+      "within": 4
+    },
+    {
+      "name": "read",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 138,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 138,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 138,
+      "within": 4
+    },
+    {
+      "name": "SourceText",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 139,
+      "within": 4
+    },
+    {
+      "name": "decode",
+      "qualifier": "SourceText",
+      "kind": "call",
+      "target": null,
+      "line": 139,
+      "within": 4
+    },
+    {
+      "name": "decode",
+      "qualifier": "SourceText",
+      "kind": "path",
+      "target": null,
+      "line": 139,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 139,
+      "within": 4
+    },
+    {
+      "name": "capture",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 141,
+      "within": 4
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 144,
+      "within": 4
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 144,
+      "within": 4
+    },
+    {
+      "name": "SUCCESS",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 144,
+      "within": 4
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 148,
+      "within": 4
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 148,
+      "within": 4
+    },
+    {
+      "name": "from",
+      "qualifier": "ExitCode",
+      "kind": "call",
+      "target": null,
+      "line": 148,
+      "within": 4
+    },
+    {
+      "name": "from",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 148,
+      "within": 4
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 152,
+      "within": 4
+    },
+    {
+      "name": "Inventory",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 152,
+      "within": 4
+    },
+    {
+      "name": "Inventory",
+      "qualifier": "Command",
+      "kind": "type",
+      "target": null,
+      "line": 152,
+      "within": 4
+    },
+    {
+      "name": "GitProject",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 153,
+      "within": 4
+    },
+    {
+      "name": "open",
+      "qualifier": "GitProject",
+      "kind": "call",
+      "target": null,
+      "line": 153,
+      "within": 4
+    },
+    {
+      "name": "open",
+      "qualifier": "GitProject",
+      "kind": "path",
+      "target": null,
+      "line": 153,
+      "within": 4
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 154,
+      "within": 4
+    },
+    {
+      "name": "root",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 154,
+      "within": 4
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 155,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 155,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 155,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 155,
+      "within": 4
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 156,
+      "within": 4
+    },
+    {
+      "name": "parse_yaml",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 157,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 157,
+      "within": 4
+    },
+    {
+      "name": "ErrorKind",
+      "qualifier": "io",
+      "kind": "path",
+      "target": null,
+      "line": 160,
+      "within": 4
+    },
+    {
+      "name": "NotFound",
+      "qualifier": "ErrorKind",
+      "kind": "path",
+      "target": null,
+      "line": 160,
+      "within": 4
+    },
+    {
+      "name": "io",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 160,
+      "within": 4
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 160,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 160,
+      "within": 4
+    },
+    {
+      "name": "Err",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 162,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 162,
+      "within": 4
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 166,
+      "within": 4
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 166,
+      "within": 4
+    },
+    {
+      "name": "SUCCESS",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 166,
+      "within": 4
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 168,
+      "within": 4
+    },
+    {
+      "name": "Validate",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 168,
+      "within": 4
+    },
+    {
+      "name": "Validate",
+      "qualifier": "Command",
+      "kind": "type",
+      "target": null,
+      "line": 168,
+      "within": 4
+    },
+    {
+      "name": "check",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 168,
+      "within": 4
+    },
+    {
+      "name": "Audit",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 169,
+      "within": 4
+    },
+    {
+      "name": "Audit",
+      "qualifier": "Command",
+      "kind": "type",
+      "target": null,
+      "line": 169,
+      "within": 4
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 169,
+      "within": 4
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 170,
+      "within": 4
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 170,
+      "within": 4
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 173,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 173,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 173,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 173,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 173,
+      "within": 4
+    },
+    {
+      "name": "from_str",
+      "qualifier": "serde_json",
+      "kind": "call",
+      "target": null,
+      "line": 175,
+      "within": 4
+    },
+    {
+      "name": "from_str",
+      "qualifier": "serde_json",
+      "kind": "path",
+      "target": null,
+      "line": 175,
+      "within": 4
+    },
+    {
+      "name": "serde_json",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 175,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 175,
+      "within": 4
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 177,
+      "within": 4
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 177,
+      "within": 4
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 177,
+      "within": 4
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 178,
+      "within": 4
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 178,
+      "within": 4
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 178,
+      "within": 4
+    },
+    {
+      "name": "audit_with_reports",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 179,
+      "within": 4
+    },
+    {
+      "name": "check",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 181,
+      "within": 4
+    },
+    {
+      "name": "Command",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 183,
+      "within": 4
+    },
+    {
+      "name": "Evaluate",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 183,
+      "within": 4
+    },
+    {
+      "name": "Evaluate",
+      "qualifier": "Command",
+      "kind": "type",
+      "target": null,
+      "line": 183,
+      "within": 4
+    },
+    {
+      "name": "locate_dataset",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 190,
+      "within": 4
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 191,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 191,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 191,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 191,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 191,
+      "within": 4
+    },
+    {
+      "name": "parse_yaml",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 194,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 194,
+      "within": 4
+    },
+    {
+      "name": "GitProject",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 195,
+      "within": 4
+    },
+    {
+      "name": "ok",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 195,
+      "within": 4
+    },
+    {
+      "name": "open",
+      "qualifier": "GitProject",
+      "kind": "call",
+      "target": null,
+      "line": 195,
+      "within": 4
+    },
+    {
+      "name": "open",
+      "qualifier": "GitProject",
+      "kind": "path",
+      "target": null,
+      "line": 195,
+      "within": 4
+    },
+    {
+      "name": "DirProjectFiles",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 196,
+      "within": 4
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 196,
+      "within": 4
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 197,
+      "within": 4
+    },
+    {
+      "name": "as_ref",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 197,
+      "within": 4
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 203,
+      "within": 4
+    },
+    {
+      "name": "read_scip_file",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 203,
+      "within": 4
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 206,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 206,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 206,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 206,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 206,
+      "within": 4
+    },
+    {
+      "name": "ObservationSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 208,
+      "within": 4
+    },
+    {
+      "name": "from_str",
+      "qualifier": "serde_json",
+      "kind": "call",
+      "target": null,
+      "line": 208,
+      "within": 4
+    },
+    {
+      "name": "from_str",
+      "qualifier": "serde_json",
+      "kind": "path",
+      "target": null,
+      "line": 208,
+      "within": 4
+    },
+    {
+      "name": "serde_json",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 208,
+      "within": 4
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 208,
+      "within": 4
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 210,
+      "within": 4
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 222,
+      "within": 4
+    },
+    {
+      "name": "evaluate_with_files",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 222,
+      "within": 4
+    },
+    {
+      "name": "OutputFormat",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 224,
+      "within": 4
+    },
+    {
+      "name": "Text",
+      "qualifier": "OutputFormat",
+      "kind": "path",
+      "target": null,
+      "line": 224,
+      "within": 4
+    },
+    {
+      "name": "Json",
+      "qualifier": "OutputFormat",
+      "kind": "path",
+      "target": null,
+      "line": 225,
+      "within": 4
+    },
+    {
+      "name": "OutputFormat",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 225,
+      "within": 4
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 229,
+      "within": 4
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 229,
+      "within": 4
+    },
+    {
+      "name": "SUCCESS",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 229,
+      "within": 4
+    },
+    {
+      "name": "Fn",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 5
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 5
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 5
+    },
+    {
+      "name": "Report",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 5
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 5
+    },
+    {
+      "name": "Check",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 238,
+      "within": 6
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 238,
+      "within": 6
+    },
+    {
+      "name": "Path",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 238,
+      "within": 6
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 238,
+      "within": 6
+    },
+    {
+      "name": "Write",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 238,
+      "within": 6
+    },
+    {
+      "name": "locate_dataset",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 239,
+      "within": 6
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 240,
+      "within": 6
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 240,
+      "within": 6
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 240,
+      "within": 6
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 240,
+      "within": 6
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 240,
+      "within": 6
+    },
+    {
+      "name": "parse_yaml",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 242,
+      "within": 6
+    },
+    {
+      "name": "GitProject",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 244,
+      "within": 6
+    },
+    {
+      "name": "open",
+      "qualifier": "GitProject",
+      "kind": "call",
+      "target": null,
+      "line": 244,
+      "within": 6
+    },
+    {
+      "name": "open",
+      "qualifier": "GitProject",
+      "kind": "path",
+      "target": null,
+      "line": 244,
+      "within": 6
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 245,
+      "within": 6
+    },
+    {
+      "name": "check",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 245,
+      "within": 6
+    },
+    {
+      "name": "Report",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 247,
+      "within": 6
+    },
+    {
+      "name": "Report",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 254,
+      "within": 6
+    },
+    {
+      "name": "default",
+      "qualifier": "Report",
+      "kind": "call",
+      "target": null,
+      "line": 254,
+      "within": 6
+    },
+    {
+      "name": "default",
+      "qualifier": "Report",
+      "kind": "path",
+      "target": null,
+      "line": 254,
+      "within": 6
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 264,
+      "within": 6
+    },
+    {
+      "name": "passes",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 264,
+      "within": 6
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 265,
+      "within": 6
+    },
+    {
+      "name": "SUCCESS",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 265,
+      "within": 6
+    },
+    {
+      "name": "ExitCode",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 267,
+      "within": 6
+    },
+    {
+      "name": "from",
+      "qualifier": "ExitCode",
+      "kind": "call",
+      "target": null,
+      "line": 267,
+      "within": 6
+    },
+    {
+      "name": "from",
+      "qualifier": "ExitCode",
+      "kind": "path",
+      "target": null,
+      "line": 267,
+      "within": 6
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 271,
+      "within": 7
+    },
+    {
+      "name": "DirProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 273,
+      "within": null
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 273,
+      "within": null
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 274,
+      "within": 8
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 274,
+      "within": 8
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 274,
+      "within": 8
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 275,
+      "within": 8
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 275,
+      "within": 8
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 275,
+      "within": 8
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 275,
+      "within": 8
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 278,
+      "within": 9
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 278,
+      "within": 9
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 278,
+      "within": 9
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 279,
+      "within": 9
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 280,
+      "within": 9
+    },
+    {
+      "name": "read",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 280,
+      "within": 9
+    },
+    {
+      "name": "read",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 280,
+      "within": 9
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 280,
+      "within": 9
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 281,
+      "within": 9
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 281,
+      "within": 9
+    },
+    {
+      "name": "ErrorKind",
+      "qualifier": "io",
+      "kind": "path",
+      "target": null,
+      "line": 282,
+      "within": 9
+    },
+    {
+      "name": "NotFound",
+      "qualifier": "ErrorKind",
+      "kind": "path",
+      "target": null,
+      "line": 282,
+      "within": 9
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 282,
+      "within": 9
+    },
+    {
+      "name": "io",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 282,
+      "within": 9
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 282,
+      "within": 9
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 282,
+      "within": 9
+    },
+    {
+      "name": "Err",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 283,
+      "within": 9
+    },
+    {
+      "name": "with_context",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 283,
+      "within": 9
+    },
+    {
+      "name": "Path",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 289,
+      "within": 10
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 289,
+      "within": 10
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 289,
+      "within": 10
+    },
+    {
+      "name": "is_dir",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 290,
+      "within": 10
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 291,
+      "within": 10
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 291,
+      "within": 10
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 291,
+      "within": 10
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 293,
+      "within": 10
+    },
+    {
+      "name": "and_then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 293,
+      "within": 10
+    },
+    {
+      "name": "file_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 293,
+      "within": 10
+    },
+    {
+      "name": "to_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 293,
+      "within": 10
+    },
+    {
+      "name": "parent",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 299,
+      "within": 10
+    },
+    {
+      "name": "as_os_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 300,
+      "within": 10
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 300,
+      "within": 10
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 300,
+      "within": 10
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 301,
+      "within": 10
+    },
+    {
+      "name": "from",
+      "qualifier": "PathBuf",
+      "kind": "call",
+      "target": null,
+      "line": 301,
+      "within": 10
+    },
+    {
+      "name": "from",
+      "qualifier": "PathBuf",
+      "kind": "path",
+      "target": null,
+      "line": 301,
+      "within": 10
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 303,
+      "within": 10
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 303,
+      "within": 10
+    }
+  ],
+  "imports": [
+    {
+      "local_name": "Context",
+      "path": [
+        "anyhow",
+        "Context"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "DATASET_FILE",
+      "path": [
+        "beholder_semantic_oracle",
+        "project",
+        "DATASET_FILE"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ExitCode",
+      "path": [
+        "std",
+        "process",
+        "ExitCode"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Finding",
+      "path": [
+        "beholder_semantic_oracle",
+        "Finding"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "GitProject",
+      "path": [
+        "beholder_semantic_oracle",
+        "project",
+        "GitProject"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ObservationSet",
+      "path": [
+        "beholder_semantic_oracle",
+        "eval",
+        "ObservationSet"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Parser",
+      "path": [
+        "clap",
+        "Parser"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Path",
+      "path": [
+        "std",
+        "path",
+        "Path"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "PathBuf",
+      "path": [
+        "std",
+        "path",
+        "PathBuf"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ProjectFiles",
+      "path": [
+        "beholder_semantic_oracle",
+        "project",
+        "ProjectFiles"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Report",
+      "path": [
+        "beholder_semantic_oracle",
+        "Report"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Result",
+      "path": [
+        "anyhow",
+        "Result"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Severity",
+      "path": [
+        "beholder_semantic_oracle",
+        "Severity"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "SourceText",
+      "path": [
+        "beholder_semantic_oracle",
+        "locator",
+        "SourceText"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Subcommand",
+      "path": [
+        "clap",
+        "Subcommand"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Value",
+      "path": [
+        "serde_json",
+        "Value"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ValueEnum",
+      "path": [
+        "clap",
+        "ValueEnum"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Write",
+      "path": [
+        "std",
+        "io",
+        "Write"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "audit_with_reports",
+      "path": [
+        "beholder_semantic_oracle",
+        "audit_with_reports"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "bail",
+      "path": [
+        "anyhow",
+        "bail"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "capture",
+      "path": [
+        "beholder_semantic_oracle",
+        "locator",
+        "capture"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "evaluate_with_files",
+      "path": [
+        "beholder_semantic_oracle",
+        "eval",
+        "evaluate_with_files"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "inventory",
+      "path": [
+        "beholder_semantic_oracle",
+        "project",
+        "inventory"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "json",
+      "path": [
+        "serde_json",
+        "json"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "parse_yaml",
+      "path": [
+        "beholder_semantic_oracle",
+        "parse_yaml"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "read_scip_file",
+      "path": [
+        "beholder_semantic_oracle",
+        "scip_adapter",
+        "read_scip_file"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "validate",
+      "path": [
+        "beholder_semantic_oracle",
+        "validate"
+      ],
+      "kind": "binding"
+    }
+  ],
+  "module_segments": []
+}
