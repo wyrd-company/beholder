@@ -1,0 +1,1266 @@
+{
+  "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+  "language": "rust",
+  "content_hash": "b4af385ecda1d8c62ad21383b9251ee504b7d38d37ff558b19f203757d5f7ff0",
+  "tier": 1,
+  "density": 19.586027,
+  "lines": 151,
+  "symbols": [
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:type:Tally",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Tally",
+      "qualified_path": "Tally",
+      "discriminator": null,
+      "start_line": 15,
+      "start_column": 0,
+      "end_line": 15,
+      "end_column": 13,
+      "declaration": {
+        "line": 15,
+        "start_column": 7,
+        "end_column": 12
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "02f86708228e62b292e1df48dd0f99a57389c1637d338d929678cf11468a2714",
+      "body_fingerprint": "c3b05933314a82003f842016c25faaeb5ebd7f1594578ffc31d1e2014bdf6fc5"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:<Tally as ProjectFiles>::tracked",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "tracked",
+      "qualified_path": "<Tally as ProjectFiles>::tracked",
+      "discriminator": null,
+      "start_line": 18,
+      "start_column": 4,
+      "end_line": 20,
+      "end_column": 5,
+      "declaration": {
+        "line": 18,
+        "start_column": 7,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "880e6e165880779bbe38ce89c143eae09b079171c12151b59f7a1334ff09326a",
+      "body_fingerprint": "088b73ade5930dcd39e95ce7bff7501f5cea1d6e92e8ac6c69b92c6d9de47672"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:<Tally as ProjectFiles>::read",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "read",
+      "qualified_path": "<Tally as ProjectFiles>::read",
+      "discriminator": null,
+      "start_line": 22,
+      "start_column": 4,
+      "end_line": 24,
+      "end_column": 5,
+      "declaration": {
+        "line": 22,
+        "start_column": 7,
+        "end_column": 11
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "4f862a4c036dccdd588b0a677e379981b836a8b4f1f85fdf28dc19f2aa31ffcc",
+      "body_fingerprint": "bbdc830bf1f8ebcc5ee3fb389fd7085176db713da7cef8bff23c0919427ae25b"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:directory",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "directory",
+      "qualified_path": "directory",
+      "discriminator": null,
+      "start_line": 27,
+      "start_column": 0,
+      "end_line": 29,
+      "end_column": 1,
+      "declaration": {
+        "line": 27,
+        "start_column": 3,
+        "end_column": 12
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "f359be4376b40a7b5a2ef19dff0c68659e2e208c7479bd232b182261a4ae75b4",
+      "body_fingerprint": "57d898e98e90032bc31b298e2648b15a81b69fe78f2a9bb36ca66c9ea9335c8c"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:dataset",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "dataset",
+      "qualified_path": "dataset",
+      "discriminator": null,
+      "start_line": 31,
+      "start_column": 0,
+      "end_line": 34,
+      "end_column": 1,
+      "declaration": {
+        "line": 31,
+        "start_column": 3,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "7c9abb9ee10458f661780a09ef8d6b34bc2923a4f8abf571a97c22df8d84134f",
+      "body_fingerprint": "ef3a8b798df37ccf8436519edc7ee61a29556127f3488218c0d397ec35bde6a6"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:counts",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "counts",
+      "qualified_path": "counts",
+      "discriminator": null,
+      "start_line": 36,
+      "start_column": 0,
+      "end_line": 40,
+      "end_column": 1,
+      "declaration": {
+        "line": 36,
+        "start_column": 3,
+        "end_column": 9
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "3fe5bf30a1b28f565b2cc6dcc2964b59b4473cd0b4772930e984297ecea94417",
+      "body_fingerprint": "5825a7d451be54729c10a82824fd18e93a999fed162d68bf0749027c693ac771"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:members_and_written_signatures_match_and_auto_traits_are_unsupported",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "members_and_written_signatures_match_and_auto_traits_are_unsupported",
+      "qualified_path": "members_and_written_signatures_match_and_auto_traits_are_unsupported",
+      "discriminator": null,
+      "start_line": 43,
+      "start_column": 0,
+      "end_line": 55,
+      "end_column": 1,
+      "declaration": {
+        "line": 43,
+        "start_column": 3,
+        "end_column": 71
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "cde9549c052b8b330cd8360d4ac309d3e114b8094aab13dc475de4cc8363d8e0",
+      "body_fingerprint": "8c6f6b1bd34cfeceb0e15d34bcfbe04954774d3e3278675c9b6a2bc8808a5252"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:a_wrong_answer_key_does_not_match",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "a_wrong_answer_key_does_not_match",
+      "qualified_path": "a_wrong_answer_key_does_not_match",
+      "discriminator": null,
+      "start_line": 58,
+      "start_column": 0,
+      "end_line": 63,
+      "end_column": 1,
+      "declaration": {
+        "line": 58,
+        "start_column": 3,
+        "end_column": 36
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "ddb304e945d264f572a94afc8d389c84d5bdf1a7a3ff3e6f453bf1a9c31d8426",
+      "body_fingerprint": "46a09b946625a64fd40020354b7e658a7e1e226ac077f806343ee4ad9754dcdc"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:a_language_without_an_extractor_is_unsupported",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "a_language_without_an_extractor_is_unsupported",
+      "qualified_path": "a_language_without_an_extractor_is_unsupported",
+      "discriminator": null,
+      "start_line": 66,
+      "start_column": 0,
+      "end_line": 74,
+      "end_column": 1,
+      "declaration": {
+        "line": 66,
+        "start_column": 3,
+        "end_column": 49
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "135b60b0150d153a9fc6c9809d6706b0f33c976421440d1a53d08b1ff32b77f1",
+      "body_fingerprint": "4785e5b6fc1952fece7cbeb5536dd3330b40fa3bab512df7162c7b8c1af3a75f"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:type:Files",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Files",
+      "qualified_path": "Files",
+      "discriminator": null,
+      "start_line": 77,
+      "start_column": 0,
+      "end_line": 77,
+      "end_column": 48,
+      "declaration": {
+        "line": 77,
+        "start_column": 7,
+        "end_column": 12
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "5dd8ddab5d128f25a39062d27a3cfc675377407c9924992198c3a2694fd7a34e",
+      "body_fingerprint": "a9736e67bb3582dc21c95e558b5e6f8141ec10ab70aefbae292725d134285d34"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:<Files as ProjectFiles>::tracked",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "tracked",
+      "qualified_path": "<Files as ProjectFiles>::tracked",
+      "discriminator": null,
+      "start_line": 80,
+      "start_column": 4,
+      "end_line": 82,
+      "end_column": 5,
+      "declaration": {
+        "line": 80,
+        "start_column": 7,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "8e23e73c0ea86eef8143ebb84aa702bcb9082f77cb91e021697c5a9430d17f08",
+      "body_fingerprint": "c5f373d22611ff20539c1a992dae0cea7eaf3a031862b329615eb020d4ed38c1"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:<Files as ProjectFiles>::read",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "read",
+      "qualified_path": "<Files as ProjectFiles>::read",
+      "discriminator": null,
+      "start_line": 84,
+      "start_column": 4,
+      "end_line": 87,
+      "end_column": 5,
+      "declaration": {
+        "line": 84,
+        "start_column": 7,
+        "end_column": 11
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "3dbdc29ac16c969d3285aa30d150d524a0b7885d46140f8efd6f702bc0c80475",
+      "body_fingerprint": "14daabec86ee71f581d36b44e130332ca7a7eb8f775025d86f07d88361dc12f3"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:observed_paths",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "observed_paths",
+      "qualified_path": "observed_paths",
+      "discriminator": null,
+      "start_line": 90,
+      "start_column": 0,
+      "end_line": 104,
+      "end_column": 1,
+      "declaration": {
+        "line": 90,
+        "start_column": 3,
+        "end_column": 17
+      },
+      "cognitive_complexity": 2,
+      "tier": 1,
+      "content_fingerprint": "6ac6f4e93d85ec69348e240a4aa262b8506b5e763f67bc83534f439b1a79d481",
+      "body_fingerprint": "2cefb2bda677dcadb26a45d597c155aa4d074db0477797b20933dea5959e7da7"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:each_go_module_has_its_own_directory",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "each_go_module_has_its_own_directory",
+      "qualified_path": "each_go_module_has_its_own_directory",
+      "discriminator": null,
+      "start_line": 107,
+      "start_column": 0,
+      "end_line": 136,
+      "end_column": 1,
+      "declaration": {
+        "line": 107,
+        "start_column": 3,
+        "end_column": 39
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "dc12623cc56e9bea16c6d586ab9a934ad956807abceda08ac0fa06e6ce47a5f2",
+      "body_fingerprint": "11a7e657bb97bd8a9ec8a833c0c812a379359b6af7cd5f6d05bfd4164cd996a2"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:a_typescript_package_has_the_entries_of_the_dataset",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "a_typescript_package_has_the_entries_of_the_dataset",
+      "qualified_path": "a_typescript_package_has_the_entries_of_the_dataset",
+      "discriminator": null,
+      "start_line": 139,
+      "start_column": 0,
+      "end_line": 157,
+      "end_column": 1,
+      "declaration": {
+        "line": 139,
+        "start_column": 3,
+        "end_column": 54
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "9ad4d2b9007d0e588144f6422aa0945e15ff0aaf4990c2753640b06b3f2d760a",
+      "body_fingerprint": "1e34a99c3672a58c3315d531f41e3cf8639e48fc91bf4c20ba3299270a052907"
+    },
+    {
+      "id": "rust:crates/beholder-semantic-oracle/tests/beholder_adapter.rs:function:a_context_that_the_dataset_does_not_have_is_an_error",
+      "path": "crates/beholder-semantic-oracle/tests/beholder_adapter.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "a_context_that_the_dataset_does_not_have_is_an_error",
+      "qualified_path": "a_context_that_the_dataset_does_not_have_is_an_error",
+      "discriminator": null,
+      "start_line": 160,
+      "start_column": 0,
+      "end_line": 169,
+      "end_column": 1,
+      "declaration": {
+        "line": 160,
+        "start_column": 3,
+        "end_column": 55
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "90fe99f52ffa6a26792101cf4d0f48e44e80de17cb54d05faa9525b4bbfdae46",
+      "body_fingerprint": "6b78823e8f92f97f3f1f24cb6fe7cebf1ec85068ef7787ac32bcaa65bac22f06"
+    }
+  ],
+  "occurrences": [
+    {
+      "name": "Path",
+      "qualifier": "path",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "path",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "Result",
+      "qualifier": "anyhow",
+      "kind": "path",
+      "target": null,
+      "line": 5,
+      "within": null
+    },
+    {
+      "name": "anyhow",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 5,
+      "within": null
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": "project",
+      "kind": "path",
+      "target": null,
+      "line": 10,
+      "within": null
+    },
+    {
+      "name": "project",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 10,
+      "within": null
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 17,
+      "within": null
+    },
+    {
+      "name": "Tally",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 17,
+      "within": null
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 18,
+      "within": 1
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 18,
+      "within": 1
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 18,
+      "within": 1
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 19,
+      "within": 1
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 22,
+      "within": 2
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 22,
+      "within": 2
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 22,
+      "within": 2
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "directory",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "read",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "read",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 23,
+      "within": 2
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 27,
+      "within": 3
+    },
+    {
+      "name": "PathBuf",
+      "qualifier": "path",
+      "kind": "type",
+      "target": null,
+      "line": 27,
+      "within": 3
+    },
+    {
+      "name": "path",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 27,
+      "within": 3
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 27,
+      "within": 3
+    },
+    {
+      "name": "Path",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 28,
+      "within": 3
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 28,
+      "within": 3
+    },
+    {
+      "name": "new",
+      "qualifier": "Path",
+      "kind": "call",
+      "target": null,
+      "line": 28,
+      "within": 3
+    },
+    {
+      "name": "new",
+      "qualifier": "Path",
+      "kind": "path",
+      "target": null,
+      "line": 28,
+      "within": 3
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 31,
+      "within": 4
+    },
+    {
+      "name": "directory",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "fs",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "call",
+      "target": null,
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "read_to_string",
+      "qualifier": "fs",
+      "kind": "path",
+      "target": null,
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 32,
+      "within": 4
+    },
+    {
+      "name": "parse_yaml",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 33,
+      "within": 4
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 33,
+      "within": 4
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 36,
+      "within": 5
+    },
+    {
+      "name": "observe",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 37,
+      "within": 5
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 37,
+      "within": 5
+    },
+    {
+      "name": "evaluate",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 38,
+      "within": 5
+    },
+    {
+      "name": "to_json",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 38,
+      "within": 5
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 38,
+      "within": 5
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 39,
+      "within": 5
+    },
+    {
+      "name": "dataset",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 44,
+      "within": 6
+    },
+    {
+      "name": "counts",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 45,
+      "within": 6
+    },
+    {
+      "name": "counts",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 47,
+      "within": 6
+    },
+    {
+      "name": "dataset",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 59,
+      "within": 7
+    },
+    {
+      "name": "counts",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 61,
+      "within": 7
+    },
+    {
+      "name": "dataset",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 70,
+      "within": 8
+    },
+    {
+      "name": "observe",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 72,
+      "within": 8
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 72,
+      "within": 8
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 77,
+      "within": 9
+    },
+    {
+      "name": "Files",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 79,
+      "within": null
+    },
+    {
+      "name": "ProjectFiles",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 79,
+      "within": null
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 80,
+      "within": 10
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 80,
+      "within": 10
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 80,
+      "within": 10
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 81,
+      "within": 10
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 81,
+      "within": 10
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 81,
+      "within": 10
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 81,
+      "within": 10
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 81,
+      "within": 10
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 84,
+      "within": 11
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 84,
+      "within": 11
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 84,
+      "within": 11
+    },
+    {
+      "name": "find",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 85,
+      "within": 11
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 85,
+      "within": 11
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 86,
+      "within": 11
+    },
+    {
+      "name": "as_bytes",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 86,
+      "within": 11
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 86,
+      "within": 11
+    },
+    {
+      "name": "to_vec",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 86,
+      "within": 11
+    },
+    {
+      "name": "Files",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 90,
+      "within": 12
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 90,
+      "within": 12
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 90,
+      "within": 12
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 90,
+      "within": 12
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "filter_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "observe",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 91,
+      "within": 12
+    },
+    {
+      "name": "Observation",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 96,
+      "within": 12
+    },
+    {
+      "name": "PublicApiMember",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 96,
+      "within": 12
+    },
+    {
+      "name": "PublicApiMember",
+      "qualifier": "Observation",
+      "kind": "type",
+      "target": null,
+      "line": 96,
+      "within": 12
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 98,
+      "within": 12
+    },
+    {
+      "name": "sort",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 102,
+      "within": 12
+    },
+    {
+      "name": "Files",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 117,
+      "within": 13
+    },
+    {
+      "name": "Files",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 149,
+      "within": 14
+    },
+    {
+      "name": "Files",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 163,
+      "within": 15
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 163,
+      "within": 15
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 163,
+      "within": 15
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 163,
+      "within": 15
+    },
+    {
+      "name": "observe",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 163,
+      "within": 15
+    },
+    {
+      "name": "unwrap_err",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 163,
+      "within": 15
+    }
+  ],
+  "imports": [
+    {
+      "local_name": "Observation",
+      "path": [
+        "beholder_semantic_oracle",
+        "eval",
+        "Observation"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Path",
+      "path": [
+        "std",
+        "path",
+        "Path"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ProjectFiles",
+      "path": [
+        "beholder_semantic_oracle",
+        "project",
+        "ProjectFiles"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Result",
+      "path": [
+        "anyhow",
+        "Result"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Value",
+      "path": [
+        "serde_json",
+        "Value"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "beholder_capabilities",
+      "path": [
+        "beholder_semantic_oracle",
+        "beholder_adapter",
+        "beholder_capabilities"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "evaluate",
+      "path": [
+        "beholder_semantic_oracle",
+        "eval",
+        "evaluate"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "json",
+      "path": [
+        "serde_json",
+        "json"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "observe",
+      "path": [
+        "beholder_semantic_oracle",
+        "beholder_adapter",
+        "observe"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "parse_yaml",
+      "path": [
+        "beholder_semantic_oracle",
+        "parse_yaml"
+      ],
+      "kind": "binding"
+    }
+  ],
+  "module_segments": [
+    "crates",
+    "beholder-semantic-oracle",
+    "tests",
+    "beholder_adapter"
+  ]
+}
