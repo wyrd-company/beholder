@@ -1,0 +1,1067 @@
+{
+  "path": "crates/beholder/src/api/source.rs",
+  "language": "rust",
+  "content_hash": "595c2229ff7cc82afc79166374485020e00147be51a4a49eddc06558433fac7d",
+  "tier": 1,
+  "density": 14.256805,
+  "lines": 97,
+  "symbols": [
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:type:Source",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Source",
+      "qualified_path": "Source",
+      "discriminator": null,
+      "start_line": 11,
+      "start_column": 0,
+      "end_line": 15,
+      "end_column": 1,
+      "declaration": {
+        "line": 11,
+        "start_column": 18,
+        "end_column": 24
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "08f6606f0db5c211836f67d4e93f0e33688bc2b39bbdd4398d22bc9386392bcb",
+      "body_fingerprint": "89245a02d283d7a8add78a6515fdad5fe02999f02056147896ba52827abff7c6"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:Source<'_>::root",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "root",
+      "qualified_path": "Source<'_>::root",
+      "discriminator": null,
+      "start_line": 19,
+      "start_column": 4,
+      "end_line": 29,
+      "end_column": 5,
+      "declaration": {
+        "line": 19,
+        "start_column": 11,
+        "end_column": 15
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "bf3b12d2b207fff08595c3540953dd91a2b01d057a5531d811d63aa185dfbcbd",
+      "body_fingerprint": "7f55ced8145909985b8468715f077e6947a1d971bd521a27f96b4269d210958c"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:Source<'_>::text_of",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "text_of",
+      "qualified_path": "Source<'_>::text_of",
+      "discriminator": null,
+      "start_line": 31,
+      "start_column": 4,
+      "end_line": 33,
+      "end_column": 5,
+      "declaration": {
+        "line": 31,
+        "start_column": 11,
+        "end_column": 18
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "ce7e66eb314a7ff197e2fa71e964274d879778b79243e5192de1fce39989a965",
+      "body_fingerprint": "0f54a7fcacb99a5f7155856c3ea0616b40f3b2d8db96b57d736d7d1d63cdcfe4"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:type:Sources",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Sources",
+      "qualified_path": "Sources",
+      "discriminator": null,
+      "start_line": 37,
+      "start_column": 0,
+      "end_line": 37,
+      "end_column": 61,
+      "declaration": {
+        "line": 37,
+        "start_column": 18,
+        "end_column": 25
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "583078bdf415ffcc53855b4edc6aec79bc9793b20d65eb8aef52caef9d892077",
+      "body_fingerprint": "d41a707363557e1b509fbfb60f03bed3e289d3aba7ead8fb9a902a9d88a6c3dd"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:Sources<'a>::new",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "new",
+      "qualified_path": "Sources<'a>::new",
+      "discriminator": null,
+      "start_line": 40,
+      "start_column": 4,
+      "end_line": 55,
+      "end_column": 5,
+      "declaration": {
+        "line": 40,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "80ab971959e2e5c9115d4237484ff0699a26085161a52038958bcadc92560f48",
+      "body_fingerprint": "42203130d5bd2d14c85b15d370b8e6d8f02cdf657eb998b4ff53b07223f98d40"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:Sources<'a>::all",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "all",
+      "qualified_path": "Sources<'a>::all",
+      "discriminator": null,
+      "start_line": 57,
+      "start_column": 4,
+      "end_line": 59,
+      "end_column": 5,
+      "declaration": {
+        "line": 57,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "7197184c3b57853adf2920e08547cb750840fa179f46b24e2771b8dcaddffef1",
+      "body_fingerprint": "ed9db8fe380b030d3a0b26a251bc60aad9f09a6590162b4aae064aec579013b5"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:Sources<'a>::get",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "get",
+      "qualified_path": "Sources<'a>::get",
+      "discriminator": null,
+      "start_line": 61,
+      "start_column": 4,
+      "end_line": 63,
+      "end_column": 5,
+      "declaration": {
+        "line": 61,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "0bbc1acf683125d1e4448d5f22bec8753dacb2b90c6aadb88587c6e7c041c6f9",
+      "body_fingerprint": "b8d101501090f79abd4d71c9ed54b7c4cda61d9a55360eb1d4fc24017bfada03"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:children",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "children",
+      "qualified_path": "children",
+      "discriminator": null,
+      "start_line": 67,
+      "start_column": 0,
+      "end_line": 72,
+      "end_column": 1,
+      "declaration": {
+        "line": 67,
+        "start_column": 14,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "972694a7b5e093604eb3f4bb576209c764b0a1f75ddc9845267be9717d0881c2",
+      "body_fingerprint": "77b6121354c2872673118067d884b16a322855995a6fffecf7b3cdbc91e8f06b"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:child_of",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "child_of",
+      "qualified_path": "child_of",
+      "discriminator": null,
+      "start_line": 75,
+      "start_column": 0,
+      "end_line": 79,
+      "end_column": 1,
+      "declaration": {
+        "line": 75,
+        "start_column": 14,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "033ec6cf340b6677e498126886186a3266a42c674c905728ba19b24025e71e88",
+      "body_fingerprint": "0983914aae09f5af618c1d80d6ef7d36624472cef0b3647a002f75f4ecefdf53"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:is_flawed",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "is_flawed",
+      "qualified_path": "is_flawed",
+      "discriminator": null,
+      "start_line": 84,
+      "start_column": 0,
+      "end_line": 91,
+      "end_column": 1,
+      "declaration": {
+        "line": 84,
+        "start_column": 14,
+        "end_column": 23
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "9e6254d4329e182843cf1c8319816b8d7a4e94ed0e06d16e271d8a3423b025a7",
+      "body_fingerprint": "963d781a1884a74fb6f09422b839670e3a51a3499fd600a7544478ff353ec9eb"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:join",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "join",
+      "qualified_path": "join",
+      "discriminator": null,
+      "start_line": 95,
+      "start_column": 0,
+      "end_line": 107,
+      "end_column": 1,
+      "declaration": {
+        "line": 95,
+        "start_column": 14,
+        "end_column": 18
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "47a1e514f9a635aaf29c01f912c5c5c699d025d1bd35abdb2247211be7736311",
+      "body_fingerprint": "ef6bc3a360efa8eb60155ff0b22b66ab7c42f48dc45f75dc4a8f50dc1b859950"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/source.rs:function:directory",
+      "path": "crates/beholder/src/api/source.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "directory",
+      "qualified_path": "directory",
+      "discriminator": null,
+      "start_line": 110,
+      "start_column": 0,
+      "end_line": 112,
+      "end_column": 1,
+      "declaration": {
+        "line": 110,
+        "start_column": 14,
+        "end_column": 23
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "9fdd04692f99df0a39f71f015d8e5229749c199ddde1167410c8182b40142819",
+      "body_fingerprint": "707411e956afe64a2ba29e7866b2662abc51400479584192e0bb6613363237ae"
+    }
+  ],
+  "occurrences": [
+    {
+      "name": "OnceCell",
+      "qualifier": "cell",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "cell",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": "collections",
+      "kind": "path",
+      "target": null,
+      "line": 4,
+      "within": null
+    },
+    {
+      "name": "collections",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 4,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 4,
+      "within": null
+    },
+    {
+      "name": "Analysis",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 8,
+      "within": null
+    },
+    {
+      "name": "OnceCell",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": 0
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": 0
+    },
+    {
+      "name": "Tree",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": 0
+    },
+    {
+      "name": "Source",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 17,
+      "within": null
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 19,
+      "within": 1
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 19,
+      "within": 1
+    },
+    {
+      "name": "as_ref",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 20,
+      "within": 1
+    },
+    {
+      "name": "get_or_init",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 20,
+      "within": 1
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 20,
+      "within": 1
+    },
+    {
+      "name": "for_path",
+      "qualifier": "lang",
+      "kind": "call",
+      "target": null,
+      "line": 22,
+      "within": 1
+    },
+    {
+      "name": "for_path",
+      "qualifier": "lang",
+      "kind": "path",
+      "target": null,
+      "line": 22,
+      "within": 1
+    },
+    {
+      "name": "lang",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 22,
+      "within": 1
+    },
+    {
+      "name": "Parser",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 23,
+      "within": 1
+    },
+    {
+      "name": "new",
+      "qualifier": "Parser",
+      "kind": "call",
+      "target": null,
+      "line": 23,
+      "within": 1
+    },
+    {
+      "name": "new",
+      "qualifier": "Parser",
+      "kind": "path",
+      "target": null,
+      "line": 23,
+      "within": 1
+    },
+    {
+      "name": "ok",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 24,
+      "within": 1
+    },
+    {
+      "name": "set_language",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 24,
+      "within": 1
+    },
+    {
+      "name": "parse",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 25,
+      "within": 1
+    },
+    {
+      "name": "Tree",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 28,
+      "within": 1
+    },
+    {
+      "name": "root_node",
+      "qualifier": "Tree",
+      "kind": "path",
+      "target": null,
+      "line": 28,
+      "within": 1
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 31,
+      "within": 2
+    },
+    {
+      "name": "byte_range",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 32,
+      "within": 2
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 37,
+      "within": 3
+    },
+    {
+      "name": "Source",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 37,
+      "within": 3
+    },
+    {
+      "name": "Sources",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 39,
+      "within": null
+    },
+    {
+      "name": "Analysis",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 40,
+      "within": 4
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 40,
+      "within": 4
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 40,
+      "within": 4
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 41,
+      "within": 4
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 42,
+      "within": 4
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 42,
+      "within": 4
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 42,
+      "within": 4
+    },
+    {
+      "name": "Source",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 46,
+      "within": 4
+    },
+    {
+      "name": "OnceCell",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 49,
+      "within": 4
+    },
+    {
+      "name": "new",
+      "qualifier": "OnceCell",
+      "kind": "call",
+      "target": null,
+      "line": 49,
+      "within": 4
+    },
+    {
+      "name": "new",
+      "qualifier": "OnceCell",
+      "kind": "path",
+      "target": null,
+      "line": 49,
+      "within": 4
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 51,
+      "within": 4
+    },
+    {
+      "name": "Item",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 57,
+      "within": 5
+    },
+    {
+      "name": "Iterator",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 57,
+      "within": 5
+    },
+    {
+      "name": "Source",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 57,
+      "within": 5
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 58,
+      "within": 5
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 61,
+      "within": 6
+    },
+    {
+      "name": "Source",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 61,
+      "within": 6
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 62,
+      "within": 6
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 67,
+      "within": 7
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 67,
+      "within": 7
+    },
+    {
+      "name": "walk",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 68,
+      "within": 7
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 69,
+      "within": 7
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 69,
+      "within": 7
+    },
+    {
+      "name": "named_children",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 69,
+      "within": 7
+    },
+    {
+      "name": "is_extra",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 70,
+      "within": 7
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 75,
+      "within": 8
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 75,
+      "within": 8
+    },
+    {
+      "name": "walk",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 76,
+      "within": 8
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 77,
+      "within": 8
+    },
+    {
+      "name": "find",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 77,
+      "within": 8
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 77,
+      "within": 8
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 84,
+      "within": 9
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 85,
+      "within": 9
+    },
+    {
+      "name": "id",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 85,
+      "within": 9
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 85,
+      "within": 9
+    },
+    {
+      "name": "walk",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 86,
+      "within": 9
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 87,
+      "within": 9
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 87,
+      "within": 9
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 89,
+      "within": 9
+    },
+    {
+      "name": "has_error",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 89,
+      "within": 9
+    },
+    {
+      "name": "id",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 89,
+      "within": 9
+    },
+    {
+      "name": "is_missing",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 89,
+      "within": 9
+    },
+    {
+      "name": "is_error",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 90,
+      "within": 9
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 90,
+      "within": 9
+    },
+    {
+      "name": "next_sibling",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 90,
+      "within": 9
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 95,
+      "within": 10
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 95,
+      "within": 10
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 96,
+      "within": 10
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 96,
+      "within": 10
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 96,
+      "within": 10
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 96,
+      "within": 10
+    },
+    {
+      "name": "split",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 96,
+      "within": 10
+    },
+    {
+      "name": "split",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 97,
+      "within": 10
+    },
+    {
+      "name": "pop",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 101,
+      "within": 10
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 103,
+      "within": 10
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 106,
+      "within": 10
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 106,
+      "within": 10
+    },
+    {
+      "name": "map_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 111,
+      "within": 11
+    },
+    {
+      "name": "rsplit_once",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 111,
+      "within": 11
+    }
+  ],
+  "imports": [
+    {
+      "local_name": "Analysis",
+      "path": [
+        "Analysis"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "BTreeMap",
+      "path": [
+        "std",
+        "collections",
+        "BTreeMap"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Node",
+      "path": [
+        "tree_sitter",
+        "Node"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "OnceCell",
+      "path": [
+        "std",
+        "cell",
+        "OnceCell"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Parser",
+      "path": [
+        "tree_sitter",
+        "Parser"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Tree",
+      "path": [
+        "tree_sitter",
+        "Tree"
+      ],
+      "kind": "binding"
+    }
+  ],
+  "module_segments": [
+    "api",
+    "source"
+  ]
+}

@@ -1,0 +1,7968 @@
+{
+  "path": "crates/beholder/src/api/rust/signature.rs",
+  "language": "rust",
+  "content_hash": "809a7ea39640a4e3c976fd8fa8b00f8e60c0db0a32c77afcd09a4b877bd01f7e",
+  "tier": 1,
+  "density": 129.28517,
+  "lines": 842,
+  "symbols": [
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:of",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "of",
+      "qualified_path": "of",
+      "discriminator": null,
+      "start_line": 18,
+      "start_column": 0,
+      "end_line": 207,
+      "end_column": 1,
+      "declaration": {
+        "line": 18,
+        "start_column": 14,
+        "end_column": 16
+      },
+      "cognitive_complexity": 51,
+      "tier": 1,
+      "content_fingerprint": "27c9dd62040dc0af906a695f5041de143eabd556a7c07c3ddce1a5d75552e783",
+      "body_fingerprint": "a042c70cbbaee4950143e864917b92b34ec9a1764db02f46c840547da1434067"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:owner_scope",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "owner_scope",
+      "qualified_path": "owner_scope",
+      "discriminator": null,
+      "start_line": 210,
+      "start_column": 0,
+      "end_line": 231,
+      "end_column": 1,
+      "declaration": {
+        "line": 210,
+        "start_column": 3,
+        "end_column": 14
+      },
+      "cognitive_complexity": 2,
+      "tier": 1,
+      "content_fingerprint": "9c69787d6af0ac8423c0f39398685205451bc49df17ccc23f27d72f5fcbf4c35",
+      "body_fingerprint": "e6ba99771f9311757580753d638c138025c75ad2449c8add6c97dfec2181bae9"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:applied",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "applied",
+      "qualified_path": "applied",
+      "discriminator": null,
+      "start_line": 234,
+      "start_column": 0,
+      "end_line": 253,
+      "end_column": 1,
+      "declaration": {
+        "line": 234,
+        "start_column": 3,
+        "end_column": 10
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "17c95de938c9ebee4be17213b8cb5d033106022a7c97deb554e06bad150d503b",
+      "body_fingerprint": "1a12c6f87d3c04a7ba2b47599d6041c95ef55019bdc59287b91b879e160e4424"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:implementation",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "implementation",
+      "qualified_path": "implementation",
+      "discriminator": null,
+      "start_line": 256,
+      "start_column": 0,
+      "end_line": 273,
+      "end_column": 1,
+      "declaration": {
+        "line": 256,
+        "start_column": 3,
+        "end_column": 17
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "ee48717ae6c69fa0b2cc3e576e1af2418d00231d1f7d370ad91319e201781e5c",
+      "body_fingerprint": "1b5a7203b52248612a119b88776b35ab19041172c641705dfb34c01ad2cbf2d0"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:is_specialized",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "is_specialized",
+      "qualified_path": "is_specialized",
+      "discriminator": null,
+      "start_line": 276,
+      "start_column": 0,
+      "end_line": 283,
+      "end_column": 1,
+      "declaration": {
+        "line": 276,
+        "start_column": 3,
+        "end_column": 17
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "07b1b024f1b403bef99f70766109f1bfa7cb446ef0a4cfc56b0db0a39c85d82a",
+      "body_fingerprint": "adb091071fcfe6931b287122a6560862ac87150f7a5eb46beb8943f7827413c0"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:generics",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "generics",
+      "qualified_path": "generics",
+      "discriminator": null,
+      "start_line": 287,
+      "start_column": 0,
+      "end_line": 374,
+      "end_column": 1,
+      "declaration": {
+        "line": 287,
+        "start_column": 3,
+        "end_column": 11
+      },
+      "cognitive_complexity": 21,
+      "tier": 1,
+      "content_fingerprint": "80847f2bff4cd59670fd12baee8611af83818233e5b54e58a7c2310b753f614b",
+      "body_fingerprint": "be311f9d1342790b51273fa94bafddd505f9b47451cea3f925f5eeb6df25891e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:callable",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "callable",
+      "qualified_path": "callable",
+      "discriminator": null,
+      "start_line": 376,
+      "start_column": 0,
+      "end_line": 455,
+      "end_column": 1,
+      "declaration": {
+        "line": 376,
+        "start_column": 3,
+        "end_column": 11
+      },
+      "cognitive_complexity": 15,
+      "tier": 1,
+      "content_fingerprint": "7d6ee95695d368ffc1f8e3d5386aea2bf12db9a6e69a89d449ee9d240e284f86",
+      "body_fingerprint": "eeaac1ca886bf20c5c60b6364aca4c452dccb90cf381a5ae2deb5cac416c98bc"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:is_opaque",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "is_opaque",
+      "qualified_path": "is_opaque",
+      "discriminator": null,
+      "start_line": 458,
+      "start_column": 0,
+      "end_line": 460,
+      "end_column": 1,
+      "declaration": {
+        "line": 458,
+        "start_column": 3,
+        "end_column": 12
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "c9a1303b9173ade719417a3de71b271eb50828562bc32e8e5eec3f4a4254a9d3",
+      "body_fingerprint": "26840003cceb309864de5f2117b61a213ea6bbe7f77e6f7c46bf231fc977ad38"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:receiver",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "receiver",
+      "qualified_path": "receiver",
+      "discriminator": null,
+      "start_line": 463,
+      "start_column": 0,
+      "end_line": 494,
+      "end_column": 1,
+      "declaration": {
+        "line": 463,
+        "start_column": 3,
+        "end_column": 11
+      },
+      "cognitive_complexity": 5,
+      "tier": 1,
+      "content_fingerprint": "31877144f177119a40435f1b76f7f12dde3e6a577e29ebfea68da5f84d13f9d5",
+      "body_fingerprint": "4f887b4fcc7eb8e66c287580d2b2a555523be60a814cc63bbeb8976b1089599f"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:parameter",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "parameter",
+      "qualified_path": "parameter",
+      "discriminator": null,
+      "start_line": 496,
+      "start_column": 0,
+      "end_line": 522,
+      "end_column": 1,
+      "declaration": {
+        "line": 496,
+        "start_column": 3,
+        "end_column": 12
+      },
+      "cognitive_complexity": 6,
+      "tier": 1,
+      "content_fingerprint": "bbc872cdcb780eec8541f09f54109657891b53792f5e93e1189ec49c6016d617",
+      "body_fingerprint": "36dae2dd697b909e09b5fec92613ba6ab655eb0cdc28ee5712ee2718629003e9"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:constant",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "constant",
+      "qualified_path": "constant",
+      "discriminator": null,
+      "start_line": 524,
+      "start_column": 0,
+      "end_line": 554,
+      "end_column": 1,
+      "declaration": {
+        "line": 524,
+        "start_column": 3,
+        "end_column": 11
+      },
+      "cognitive_complexity": 6,
+      "tier": 1,
+      "content_fingerprint": "50a8ff9865d8d920fd0a1a059df9e6b1047eea5b3c2faec0059928dfd38acc61",
+      "body_fingerprint": "c556e4161e50d62869984dc0c8c26f375a22ddfedff108c5397876b48ede9b38"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:is_trait_item",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "is_trait_item",
+      "qualified_path": "is_trait_item",
+      "discriminator": null,
+      "start_line": 556,
+      "start_column": 0,
+      "end_line": 560,
+      "end_column": 1,
+      "declaration": {
+        "line": 556,
+        "start_column": 3,
+        "end_column": 16
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "8a46d2ef0799c620fa14fe86d611928a4c3a9f759f667e6f8810ada38dc4693d",
+      "body_fingerprint": "08b74bc247be04e6e31a5f2197c6d88807656a990b65ac7afded952760d302ef"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:variant",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "variant",
+      "qualified_path": "variant",
+      "discriminator": null,
+      "start_line": 564,
+      "start_column": 0,
+      "end_line": 600,
+      "end_column": 1,
+      "declaration": {
+        "line": 564,
+        "start_column": 3,
+        "end_column": 10
+      },
+      "cognitive_complexity": 13,
+      "tier": 1,
+      "content_fingerprint": "4a35af5840314f064d493175c5c3b54e822d4cb9192b1cb0c03e68c978723395",
+      "body_fingerprint": "bea744dd39d1ce497e5cbc097fcf4b54493589891455407645e2f8dba14fc71a"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:base_path",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "base_path",
+      "qualified_path": "base_path",
+      "discriminator": null,
+      "start_line": 602,
+      "start_column": 0,
+      "end_line": 607,
+      "end_column": 1,
+      "declaration": {
+        "line": 602,
+        "start_column": 3,
+        "end_column": 12
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "38bddbcb1e1d86bc09e2b01be6da004632188e6be4158e31d69c2d71d9716cf9",
+      "body_fingerprint": "c7661528e969a1b304fe6215a6b7a3234942e42c3c284c59626fbd7fec250bb2"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:derives",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "derives",
+      "qualified_path": "derives",
+      "discriminator": null,
+      "start_line": 610,
+      "start_column": 0,
+      "end_line": 661,
+      "end_column": 1,
+      "declaration": {
+        "line": 610,
+        "start_column": 3,
+        "end_column": 10
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "972efbe0d16a8525da0dec13b6c5e0b260d580b02d3ee1051ff5ab8f89ab0c86",
+      "body_fingerprint": "626825ea86af51ca4e20861ed08ba678dfdc856452ea52a6de408f0e69dc8e29"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:derived_generics",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "derived_generics",
+      "qualified_path": "derived_generics",
+      "discriminator": null,
+      "start_line": 665,
+      "start_column": 0,
+      "end_line": 707,
+      "end_column": 1,
+      "declaration": {
+        "line": 665,
+        "start_column": 3,
+        "end_column": 19
+      },
+      "cognitive_complexity": 12,
+      "tier": 1,
+      "content_fingerprint": "38d7a162e3ad0b4fab5a369d70474b14a3057fee6392915c9362738b63f710c1",
+      "body_fingerprint": "4e5e38ef989fc38eec0b036e84cf0e05357da626d1c5106ea4468f568fc83040"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:bases",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "bases",
+      "qualified_path": "bases",
+      "discriminator": null,
+      "start_line": 710,
+      "start_column": 0,
+      "end_line": 714,
+      "end_column": 1,
+      "declaration": {
+        "line": 710,
+        "start_column": 3,
+        "end_column": 8
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "768a7fb8bf03ca2a3d81226899f69c328766e3e6fba5b0a30677f298d4843a70",
+      "body_fingerprint": "56441e96eaaa709efc4a63f51d28d102b516982b890b3199083b4422d35bd7a3"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:foreign_implementations",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "foreign_implementations",
+      "qualified_path": "foreign_implementations",
+      "discriminator": null,
+      "start_line": 719,
+      "start_column": 0,
+      "end_line": 723,
+      "end_column": 1,
+      "declaration": {
+        "line": 719,
+        "start_column": 3,
+        "end_column": 26
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "80bf22b99da72d03fe24dd676bb115a6293f237be20ad4ee01708147f30a2e5b",
+      "body_fingerprint": "f89d5357136bd165407598587272824151b65e905995f34dccdbb1d651730ad6"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:trait_implementation",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "trait_implementation",
+      "qualified_path": "trait_implementation",
+      "discriminator": null,
+      "start_line": 726,
+      "start_column": 0,
+      "end_line": 826,
+      "end_column": 1,
+      "declaration": {
+        "line": 726,
+        "start_column": 3,
+        "end_column": 23
+      },
+      "cognitive_complexity": 17,
+      "tier": 1,
+      "content_fingerprint": "6fa5e5fd386f69a14df1e71cb50496d035c56dcccd372183c9b7d2cb6d0362ae",
+      "body_fingerprint": "127007c56b5adc4bd678bcf380b2e5fe9b648aa368c35d9ab9bf85e8c4d1929e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/signature.rs:function:method_binding",
+      "path": "crates/beholder/src/api/rust/signature.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "method_binding",
+      "qualified_path": "method_binding",
+      "discriminator": null,
+      "start_line": 830,
+      "start_column": 0,
+      "end_line": 870,
+      "end_column": 1,
+      "declaration": {
+        "line": 830,
+        "start_column": 3,
+        "end_column": 17
+      },
+      "cognitive_complexity": 9,
+      "tier": 1,
+      "content_fingerprint": "23433b62c4a7ef3f713349559d88dca1b1d8a7edc3ba976934e6fd30a70c4ea6",
+      "body_fingerprint": "63c4e82bcb9bdf162fa5590fcf43d203f1867948a3a94b843cf4ed946be04867"
+    }
+  ],
+  "occurrences": [
+    {
+      "name": "collections",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "Node",
+      "qualifier": "tree_sitter",
+      "kind": "path",
+      "target": null,
+      "line": 5,
+      "within": null
+    },
+    {
+      "name": "tree_sitter",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 5,
+      "within": null
+    },
+    {
+      "name": "Attributes",
+      "qualifier": "attributes",
+      "kind": "path",
+      "target": null,
+      "line": 7,
+      "within": null
+    },
+    {
+      "name": "attributes",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 7,
+      "within": null
+    },
+    {
+      "name": "model",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 8,
+      "within": null
+    },
+    {
+      "name": "resolve",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 9,
+      "within": null
+    },
+    {
+      "name": "types",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 10,
+      "within": null
+    },
+    {
+      "name": "values",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 11,
+      "within": null
+    },
+    {
+      "name": "api",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 13,
+      "within": null
+    },
+    {
+      "name": "source",
+      "qualifier": "api",
+      "kind": "path",
+      "target": null,
+      "line": 13,
+      "within": null
+    },
+    {
+      "name": "api",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 14,
+      "within": null
+    },
+    {
+      "name": "text",
+      "qualifier": "api",
+      "kind": "path",
+      "target": null,
+      "line": 14,
+      "within": null
+    },
+    {
+      "name": "api",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 15,
+      "within": null
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 18,
+      "within": 0
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 18,
+      "within": 0
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 18,
+      "within": 0
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 19,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "Signature",
+      "kind": "call",
+      "target": null,
+      "line": 19,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "Signature",
+      "kind": "path",
+      "target": null,
+      "line": 19,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 24,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 25,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 25,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 25,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 26,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 26,
+      "within": 0
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 29,
+      "within": 0
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 29,
+      "within": 0
+    },
+    {
+      "name": "iter",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 29,
+      "within": 0
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 29,
+      "within": 0
+    },
+    {
+      "name": "successors",
+      "qualifier": "iter",
+      "kind": "call",
+      "target": null,
+      "line": 29,
+      "within": 0
+    },
+    {
+      "name": "successors",
+      "qualifier": "iter",
+      "kind": "path",
+      "target": null,
+      "line": 29,
+      "within": 0
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 30,
+      "within": 0
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 30,
+      "within": 0
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 33,
+      "within": 0
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 33,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 36,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 36,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 36,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 36,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 36,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 36,
+      "within": 0
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 39,
+      "within": 0
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "chain",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "iter",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "successors",
+      "qualifier": "iter",
+      "kind": "call",
+      "target": null,
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "successors",
+      "qualifier": "iter",
+      "kind": "path",
+      "target": null,
+      "line": 40,
+      "within": 0
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 42,
+      "within": 0
+    },
+    {
+      "name": "Attributes",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 43,
+      "within": 0
+    },
+    {
+      "name": "can_rewrite",
+      "qualifier": "Attributes",
+      "kind": "path",
+      "target": null,
+      "line": 43,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 45,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 45,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 45,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 45,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 45,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 45,
+      "within": 0
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 49,
+      "within": 0
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 49,
+      "within": 0
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 49,
+      "within": 0
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 49,
+      "within": 0
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 49,
+      "within": 0
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 49,
+      "within": 0
+    },
+    {
+      "name": "ToString",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 53,
+      "within": 0
+    },
+    {
+      "name": "to_string",
+      "qualifier": "ToString",
+      "kind": "path",
+      "target": null,
+      "line": 53,
+      "within": 0
+    },
+    {
+      "name": "sort",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 55,
+      "within": 0
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 56,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "join",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 57,
+      "within": 0
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 61,
+      "within": 0
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 61,
+      "within": 0
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 61,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 66,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 66,
+      "within": 0
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 68,
+      "within": 0
+    },
+    {
+      "name": "new",
+      "qualifier": "Scope",
+      "kind": "call",
+      "target": null,
+      "line": 68,
+      "within": 0
+    },
+    {
+      "name": "new",
+      "qualifier": "Scope",
+      "kind": "path",
+      "target": null,
+      "line": 68,
+      "within": 0
+    },
+    {
+      "name": "implementation",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 70,
+      "within": 0
+    },
+    {
+      "name": "owner_scope",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 72,
+      "within": 0
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 74,
+      "within": 0
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 74,
+      "within": 0
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 75,
+      "within": 0
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 75,
+      "within": 0
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 75,
+      "within": 0
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 75,
+      "within": 0
+    },
+    {
+      "name": "has",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 77,
+      "within": 0
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 78,
+      "within": 0
+    },
+    {
+      "name": "Callable",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 82,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 82,
+      "within": 0
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 83,
+      "within": 0
+    },
+    {
+      "name": "callable",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 84,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 86,
+      "within": 0
+    },
+    {
+      "name": "Type",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 86,
+      "within": 0
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 87,
+      "within": 0
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "call",
+      "target": null,
+      "line": 89,
+      "within": 0
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 89,
+      "within": 0
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 89,
+      "within": 0
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 89,
+      "within": 0
+    },
+    {
+      "name": "name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 89,
+      "within": 0
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 90,
+      "within": 0
+    },
+    {
+      "name": "applied",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 90,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 92,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 92,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 92,
+      "within": 0
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 92,
+      "within": 0
+    },
+    {
+      "name": "modifiers",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 93,
+      "within": 0
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 95,
+      "within": 0
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 96,
+      "within": 0
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 99,
+      "within": 0
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 100,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 101,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 102,
+      "within": 0
+    },
+    {
+      "name": "element",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 102,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 102,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 102,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 103,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 103,
+      "within": 0
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 108,
+      "within": 0
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 109,
+      "within": 0
+    },
+    {
+      "name": "base_path",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 110,
+      "within": 0
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 110,
+      "within": 0
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 111,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 111,
+      "within": 0
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 117,
+      "within": 0
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 117,
+      "within": 0
+    },
+    {
+      "name": "insert",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 118,
+      "within": 0
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 118,
+      "within": 0
+    },
+    {
+      "name": "foreign_implementations",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 121,
+      "within": 0
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 124,
+      "within": 0
+    },
+    {
+      "name": "new",
+      "qualifier": "Scope",
+      "kind": "call",
+      "target": null,
+      "line": 124,
+      "within": 0
+    },
+    {
+      "name": "new",
+      "qualifier": "Scope",
+      "kind": "path",
+      "target": null,
+      "line": 124,
+      "within": 0
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 125,
+      "within": 0
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "call",
+      "target": null,
+      "line": 126,
+      "within": 0
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 126,
+      "within": 0
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 126,
+      "within": 0
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 126,
+      "within": 0
+    },
+    {
+      "name": "name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 126,
+      "within": 0
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 127,
+      "within": 0
+    },
+    {
+      "name": "applied",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 127,
+      "within": 0
+    },
+    {
+      "name": "derives",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 128,
+      "within": 0
+    },
+    {
+      "name": "bases",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 129,
+      "within": 0
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 131,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "Signature",
+      "kind": "call",
+      "target": null,
+      "line": 131,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "Signature",
+      "kind": "path",
+      "target": null,
+      "line": 131,
+      "within": 0
+    },
+    {
+      "name": "foreign_implementations",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 132,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 134,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 134,
+      "within": 0
+    },
+    {
+      "name": "append",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 136,
+      "within": 0
+    },
+    {
+      "name": "AutoTrait",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 137,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 137,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 137,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 137,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 137,
+      "within": 0
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 137,
+      "within": 0
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 139,
+      "within": 0
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 139,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 140,
+      "within": 0
+    },
+    {
+      "name": "Field",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 140,
+      "within": 0
+    },
+    {
+      "name": "is_exported",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 141,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 143,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 144,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 144,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 144,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 145,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 145,
+      "within": 0
+    },
+    {
+      "name": "to_string",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 146,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 150,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 150,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 150,
+      "within": 0
+    },
+    {
+      "name": "modifiers",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 150,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 152,
+      "within": 0
+    },
+    {
+      "name": "TypeAlias",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 152,
+      "within": 0
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 153,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 154,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 154,
+      "within": 0
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 154,
+      "within": 0
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 154,
+      "within": 0
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 155,
+      "within": 0
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 156,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 157,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 157,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 157,
+      "within": 0
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 158,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 158,
+      "within": 0
+    },
+    {
+      "name": "bounds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 159,
+      "within": 0
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 162,
+      "within": 0
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 163,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 164,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 164,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 164,
+      "within": 0
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 165,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 165,
+      "within": 0
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 166,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 170,
+      "within": 0
+    },
+    {
+      "name": "Field",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 170,
+      "within": 0
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 172,
+      "within": 0
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 172,
+      "within": 0
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 174,
+      "within": 0
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 175,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 176,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 176,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 176,
+      "within": 0
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 177,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 177,
+      "within": 0
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 178,
+      "within": 0
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 178,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 181,
+      "within": 0
+    },
+    {
+      "name": "Variable",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 181,
+      "within": 0
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 182,
+      "within": 0
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 183,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 184,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 184,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 184,
+      "within": 0
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 185,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 185,
+      "within": 0
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 186,
+      "within": 0
+    },
+    {
+      "name": "Constant",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 190,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 190,
+      "within": 0
+    },
+    {
+      "name": "constant",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 190,
+      "within": 0
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 191,
+      "within": 0
+    },
+    {
+      "name": "EnumMember",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 191,
+      "within": 0
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 192,
+      "within": 0
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 193,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 193,
+      "within": 0
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 193,
+      "within": 0
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 194,
+      "within": 0
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 194,
+      "within": 0
+    },
+    {
+      "name": "has",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 195,
+      "within": 0
+    },
+    {
+      "name": "to_string",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 195,
+      "within": 0
+    },
+    {
+      "name": "variant",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 198,
+      "within": 0
+    },
+    {
+      "name": "is_flawed",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 203,
+      "within": 0
+    },
+    {
+      "name": "forget",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 204,
+      "within": 0
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 210,
+      "within": 1
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 210,
+      "within": 1
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 210,
+      "within": 1
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 212,
+      "within": 1
+    },
+    {
+      "name": "EnumMember",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 212,
+      "within": 1
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 213,
+      "within": 1
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 219,
+      "within": 1
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "call",
+      "target": null,
+      "line": 220,
+      "within": 1
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 220,
+      "within": 1
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 220,
+      "within": 1
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 220,
+      "within": 1
+    },
+    {
+      "name": "name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 220,
+      "within": 1
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "call",
+      "target": null,
+      "line": 221,
+      "within": 1
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 221,
+      "within": 1
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 221,
+      "within": 1
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 222,
+      "within": 1
+    },
+    {
+      "name": "applied",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 222,
+      "within": 1
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 225,
+      "within": 1
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "call",
+      "target": null,
+      "line": 226,
+      "within": 1
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 226,
+      "within": 1
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 226,
+      "within": 1
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 226,
+      "within": 1
+    },
+    {
+      "name": "name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 226,
+      "within": 1
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 227,
+      "within": 1
+    },
+    {
+      "name": "applied",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 227,
+      "within": 1
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 2
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 2
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 234,
+      "within": 2
+    },
+    {
+      "name": "parameter_names",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 235,
+      "within": 2
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 236,
+      "within": 2
+    },
+    {
+      "name": "len",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 239,
+      "within": 2
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 240,
+      "within": 2
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 240,
+      "within": 2
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 240,
+      "within": 2
+    },
+    {
+      "name": "Parameter",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 242,
+      "within": 2
+    },
+    {
+      "name": "Parameter",
+      "qualifier": "Term",
+      "kind": "type",
+      "target": null,
+      "line": 242,
+      "within": 2
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 242,
+      "within": 2
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 243,
+      "within": 2
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 244,
+      "within": 2
+    },
+    {
+      "name": "Sequence",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 247,
+      "within": 2
+    },
+    {
+      "name": "Sequence",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 247,
+      "within": 2
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 247,
+      "within": 2
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 256,
+      "within": 3
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 256,
+      "within": 3
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 256,
+      "within": 3
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 258,
+      "within": 3
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 259,
+      "within": 3
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 262,
+      "within": 3
+    },
+    {
+      "name": "is_specialized",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 263,
+      "within": 3
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 264,
+      "within": 3
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 264,
+      "within": 3
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 264,
+      "within": 3
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 265,
+      "within": 3
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 266,
+      "within": 3
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 267,
+      "within": 3
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 268,
+      "within": 3
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 268,
+      "within": 3
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 269,
+      "within": 3
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 272,
+      "within": 3
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 276,
+      "within": 4
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 280,
+      "within": 4
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 280,
+      "within": 4
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 282,
+      "within": 4
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 282,
+      "within": 4
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 287,
+      "within": 5
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 287,
+      "within": 5
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 287,
+      "within": 5
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 287,
+      "within": 5
+    },
+    {
+      "name": "parameter_names",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 289,
+      "within": 5
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "call",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "path",
+      "target": null,
+      "line": 290,
+      "within": 5
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 291,
+      "within": 5
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 291,
+      "within": 5
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 291,
+      "within": 5
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 292,
+      "within": 5
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 292,
+      "within": 5
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 292,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 297,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 298,
+      "within": 5
+    },
+    {
+      "name": "identifier",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 302,
+      "within": 5
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 302,
+      "within": 5
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 303,
+      "within": 5
+    },
+    {
+      "name": "entry",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 304,
+      "within": 5
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 304,
+      "within": 5
+    },
+    {
+      "name": "or_default",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 304,
+      "within": 5
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 307,
+      "within": 5
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 307,
+      "within": 5
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 307,
+      "within": 5
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 307,
+      "within": 5
+    },
+    {
+      "name": "Sequence",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 309,
+      "within": 5
+    },
+    {
+      "name": "Sequence",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 309,
+      "within": 5
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 309,
+      "within": 5
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 309,
+      "within": 5
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 316,
+      "within": 5
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 320,
+      "within": 5
+    },
+    {
+      "name": "enumerate",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 322,
+      "within": 5
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 322,
+      "within": 5
+    },
+    {
+      "name": "zip",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 322,
+      "within": 5
+    },
+    {
+      "name": "index",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 323,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 323,
+      "within": 5
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 324,
+      "within": 5
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 324,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 324,
+      "within": 5
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 325,
+      "within": 5
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 330,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 330,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 332,
+      "within": 5
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 333,
+      "within": 5
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 333,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 333,
+      "within": 5
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 333,
+      "within": 5
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 333,
+      "within": 5
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 336,
+      "within": 5
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 340,
+      "within": 5
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 342,
+      "within": 5
+    },
+    {
+      "name": "remove",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 342,
+      "within": 5
+    },
+    {
+      "name": "unwrap_or_default",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 342,
+      "within": 5
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 343,
+      "within": 5
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 344,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 345,
+      "within": 5
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 346,
+      "within": 5
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 346,
+      "within": 5
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 347,
+      "within": 5
+    },
+    {
+      "name": "set",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 347,
+      "within": 5
+    },
+    {
+      "name": "set",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 347,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 350,
+      "within": 5
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 351,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 352,
+      "within": 5
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 353,
+      "within": 5
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 353,
+      "within": 5
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 354,
+      "within": 5
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 356,
+      "within": 5
+    },
+    {
+      "name": "evaluate",
+      "qualifier": "values",
+      "kind": "call",
+      "target": null,
+      "line": 357,
+      "within": 5
+    },
+    {
+      "name": "evaluate",
+      "qualifier": "values",
+      "kind": "path",
+      "target": null,
+      "line": 357,
+      "within": 5
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 357,
+      "within": 5
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 358,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 359,
+      "within": 5
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 360,
+      "within": 5
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 360,
+      "within": 5
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 361,
+      "within": 5
+    },
+    {
+      "name": "text",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 361,
+      "within": 5
+    },
+    {
+      "name": "text",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 361,
+      "within": 5
+    },
+    {
+      "name": "to_string",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 361,
+      "within": 5
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 363,
+      "within": 5
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 363,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 363,
+      "within": 5
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 363,
+      "within": 5
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 367,
+      "within": 5
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 368,
+      "within": 5
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 369,
+      "within": 5
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 370,
+      "within": 5
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 370,
+      "within": 5
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 371,
+      "within": 5
+    },
+    {
+      "name": "set",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 371,
+      "within": 5
+    },
+    {
+      "name": "set",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 371,
+      "within": 5
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 377,
+      "within": 6
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 378,
+      "within": 6
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 379,
+      "within": 6
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 380,
+      "within": 6
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 381,
+      "within": 6
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 385,
+      "within": 6
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 385,
+      "within": 6
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 385,
+      "within": 6
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 386,
+      "within": 6
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 388,
+      "within": 6
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 388,
+      "within": 6
+    },
+    {
+      "name": "unwrap_or_default",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 388,
+      "within": 6
+    },
+    {
+      "name": "function_modifiers",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 389,
+      "within": 6
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 391,
+      "within": 6
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 391,
+      "within": 6
+    },
+    {
+      "name": "cloned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 391,
+      "within": 6
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 391,
+      "within": 6
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 391,
+      "within": 6
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 391,
+      "within": 6
+    },
+    {
+      "name": "is_none",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 396,
+      "within": 6
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 397,
+      "within": 6
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 397,
+      "within": 6
+    },
+    {
+      "name": "insert",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 399,
+      "within": 6
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 399,
+      "within": 6
+    },
+    {
+      "name": "find",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 402,
+      "within": 6
+    },
+    {
+      "name": "iter",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 402,
+      "within": 6
+    },
+    {
+      "name": "parent",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 402,
+      "within": 6
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 402,
+      "within": 6
+    },
+    {
+      "name": "successors",
+      "qualifier": "iter",
+      "kind": "call",
+      "target": null,
+      "line": 402,
+      "within": 6
+    },
+    {
+      "name": "successors",
+      "qualifier": "iter",
+      "kind": "path",
+      "target": null,
+      "line": 402,
+      "within": 6
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 403,
+      "within": 6
+    },
+    {
+      "name": "and_then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 404,
+      "within": 6
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 404,
+      "within": 6
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 404,
+      "within": 6
+    },
+    {
+      "name": "nth",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 405,
+      "within": 6
+    },
+    {
+      "name": "split",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 405,
+      "within": 6
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 405,
+      "within": 6
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 405,
+      "within": 6
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 405,
+      "within": 6
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 412,
+      "within": 6
+    },
+    {
+      "name": "split_whitespace",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 412,
+      "within": 6
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 412,
+      "within": 6
+    },
+    {
+      "name": "insert",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 413,
+      "within": 6
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 413,
+      "within": 6
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 416,
+      "within": 6
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 417,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 417,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 417,
+      "within": 6
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 417,
+      "within": 6
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 421,
+      "within": 6
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 421,
+      "within": 6
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 421,
+      "within": 6
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 426,
+      "within": 6
+    },
+    {
+      "name": "index",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 426,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 426,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 426,
+      "within": 6
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 427,
+      "within": 6
+    },
+    {
+      "name": "receiver",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 429,
+      "within": 6
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 430,
+      "within": 6
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 430,
+      "within": 6
+    },
+    {
+      "name": "parameter",
+      "qualifier": "self",
+      "kind": "call",
+      "target": null,
+      "line": 431,
+      "within": 6
+    },
+    {
+      "name": "parameter",
+      "qualifier": "self",
+      "kind": "path",
+      "target": null,
+      "line": 431,
+      "within": 6
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 432,
+      "within": 6
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 433,
+      "within": 6
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 434,
+      "within": 6
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 434,
+      "within": 6
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 435,
+      "within": 6
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 441,
+      "within": 6
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 442,
+      "within": 6
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 442,
+      "within": 6
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 443,
+      "within": 6
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 444,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 444,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 444,
+      "within": 6
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 445,
+      "within": 6
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 445,
+      "within": 6
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 446,
+      "within": 6
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 450,
+      "within": 6
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 450,
+      "within": 6
+    },
+    {
+      "name": "AutoTrait",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 452,
+      "within": 6
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 452,
+      "within": 6
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 452,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 452,
+      "within": 6
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 452,
+      "within": 6
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 452,
+      "within": 6
+    },
+    {
+      "name": "modifiers",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 454,
+      "within": 6
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 458,
+      "within": 7
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 459,
+      "within": 7
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 459,
+      "within": 7
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 459,
+      "within": 7
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 459,
+      "within": 7
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 463,
+      "within": 8
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 463,
+      "within": 8
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 463,
+      "within": 8
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 463,
+      "within": 8
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 464,
+      "within": 8
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 464,
+      "within": 8
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 465,
+      "within": 8
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 465,
+      "within": 8
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 466,
+      "within": 8
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 466,
+      "within": 8
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 470,
+      "within": 8
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 477,
+      "within": 8
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 478,
+      "within": 8
+    },
+    {
+      "name": "unwrap_or_else",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 478,
+      "within": 8
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 481,
+      "within": 8
+    },
+    {
+      "name": "text",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 481,
+      "within": 8
+    },
+    {
+      "name": "text",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 481,
+      "within": 8
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 483,
+      "within": 8
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 484,
+      "within": 8
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 485,
+      "within": 8
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 485,
+      "within": 8
+    },
+    {
+      "name": "Sequence",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 486,
+      "within": 8
+    },
+    {
+      "name": "Sequence",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 486,
+      "within": 8
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 486,
+      "within": 8
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 489,
+      "within": 8
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 490,
+      "within": 8
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 496,
+      "within": 9
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 496,
+      "within": 9
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 496,
+      "within": 9
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 496,
+      "within": 9
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 498,
+      "within": 9
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 499,
+      "within": 9
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 502,
+      "within": 9
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 502,
+      "within": 9
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 503,
+      "within": 9
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 503,
+      "within": 9
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 504,
+      "within": 9
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 504,
+      "within": 9
+    },
+    {
+      "name": "split_whitespace",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 504,
+      "within": 9
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 504,
+      "within": 9
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 505,
+      "within": 9
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 507,
+      "within": 9
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 507,
+      "within": 9
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 508,
+      "within": 9
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 508,
+      "within": 9
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 509,
+      "within": 9
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 509,
+      "within": 9
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 509,
+      "within": 9
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 509,
+      "within": 9
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 509,
+      "within": 9
+    },
+    {
+      "name": "and_then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 513,
+      "within": 9
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 513,
+      "within": 9
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 514,
+      "within": 9
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 515,
+      "within": 9
+    },
+    {
+      "name": "find",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 515,
+      "within": 9
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 515,
+      "within": 9
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 515,
+      "within": 9
+    },
+    {
+      "name": "identifier",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 519,
+      "within": 9
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 519,
+      "within": 9
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 519,
+      "within": 9
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 519,
+      "within": 9
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 521,
+      "within": 9
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 521,
+      "within": 9
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 521,
+      "within": 9
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 521,
+      "within": 9
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 521,
+      "within": 9
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 525,
+      "within": 10
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 526,
+      "within": 10
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 527,
+      "within": 10
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 528,
+      "within": 10
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 529,
+      "within": 10
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 532,
+      "within": 10
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 535,
+      "within": 10
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 536,
+      "within": 10
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 536,
+      "within": 10
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 536,
+      "within": 10
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 537,
+      "within": 10
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 537,
+      "within": 10
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 538,
+      "within": 10
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 540,
+      "within": 10
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 542,
+      "within": 10
+    },
+    {
+      "name": "primitive",
+      "qualifier": "values",
+      "kind": "call",
+      "target": null,
+      "line": 542,
+      "within": 10
+    },
+    {
+      "name": "primitive",
+      "qualifier": "values",
+      "kind": "path",
+      "target": null,
+      "line": 542,
+      "within": 10
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 542,
+      "within": 10
+    },
+    {
+      "name": "constant",
+      "qualifier": "values",
+      "kind": "call",
+      "target": null,
+      "line": 543,
+      "within": 10
+    },
+    {
+      "name": "constant",
+      "qualifier": "values",
+      "kind": "path",
+      "target": null,
+      "line": 543,
+      "within": 10
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 543,
+      "within": 10
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 544,
+      "within": 10
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 544,
+      "within": 10
+    },
+    {
+      "name": "Value",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 544,
+      "within": 10
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 544,
+      "within": 10
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 544,
+      "within": 10
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 544,
+      "within": 10
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 545,
+      "within": 10
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 545,
+      "within": 10
+    },
+    {
+      "name": "Value",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 545,
+      "within": 10
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 545,
+      "within": 10
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 545,
+      "within": 10
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 545,
+      "within": 10
+    },
+    {
+      "name": "is_none",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 548,
+      "within": 10
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 548,
+      "within": 10
+    },
+    {
+      "name": "is_trait_item",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 548,
+      "within": 10
+    },
+    {
+      "name": "modifiers",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 549,
+      "within": 10
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 550,
+      "within": 10
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 550,
+      "within": 10
+    },
+    {
+      "name": "default",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 550,
+      "within": 10
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 551,
+      "within": 10
+    },
+    {
+      "name": "from",
+      "qualifier": "BTreeSet",
+      "kind": "call",
+      "target": null,
+      "line": 551,
+      "within": 10
+    },
+    {
+      "name": "from",
+      "qualifier": "BTreeSet",
+      "kind": "path",
+      "target": null,
+      "line": 551,
+      "within": 10
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 551,
+      "within": 10
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 556,
+      "within": 11
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 556,
+      "within": 11
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 557,
+      "within": 11
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 564,
+      "within": 12
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 564,
+      "within": 12
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 564,
+      "within": 12
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 565,
+      "within": 12
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 565,
+      "within": 12
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 565,
+      "within": 12
+    },
+    {
+      "name": "copied",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 565,
+      "within": 12
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 565,
+      "within": 12
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 565,
+      "within": 12
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 569,
+      "within": 12
+    },
+    {
+      "name": "EnumMember",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 569,
+      "within": 12
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 571,
+      "within": 12
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 571,
+      "within": 12
+    },
+    {
+      "name": "all",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 572,
+      "within": 12
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 572,
+      "within": 12
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 573,
+      "within": 12
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 575,
+      "within": 12
+    },
+    {
+      "name": "is_none",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 575,
+      "within": 12
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 577,
+      "within": 12
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 577,
+      "within": 12
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 577,
+      "within": 12
+    },
+    {
+      "name": "stated",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 577,
+      "within": 12
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 580,
+      "within": 12
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 580,
+      "within": 12
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 580,
+      "within": 12
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 582,
+      "within": 12
+    },
+    {
+      "name": "stated",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 585,
+      "within": 12
+    },
+    {
+      "name": "evaluate",
+      "qualifier": "values",
+      "kind": "call",
+      "target": null,
+      "line": 586,
+      "within": 12
+    },
+    {
+      "name": "evaluate",
+      "qualifier": "values",
+      "kind": "path",
+      "target": null,
+      "line": 586,
+      "within": 12
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 586,
+      "within": 12
+    },
+    {
+      "name": "Constant",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 587,
+      "within": 12
+    },
+    {
+      "name": "Integer",
+      "qualifier": "Constant",
+      "kind": "path",
+      "target": null,
+      "line": 587,
+      "within": 12
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 587,
+      "within": 12
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 593,
+      "within": 12
+    },
+    {
+      "name": "Value",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 593,
+      "within": 12
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 593,
+      "within": 12
+    },
+    {
+      "name": "to_string",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 593,
+      "within": 12
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 594,
+      "within": 12
+    },
+    {
+      "name": "Value",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 594,
+      "within": 12
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 594,
+      "within": 12
+    },
+    {
+      "name": "and_then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 598,
+      "within": 12
+    },
+    {
+      "name": "checked_add",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 598,
+      "within": 12
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 602,
+      "within": 13
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 602,
+      "within": 13
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 602,
+      "within": 13
+    },
+    {
+      "name": "Base",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "Base",
+      "qualifier": "SlotSegment",
+      "kind": "type",
+      "target": null,
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 603,
+      "within": 13
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 604,
+      "within": 13
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 604,
+      "within": 13
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 605,
+      "within": 13
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 605,
+      "within": 13
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 605,
+      "within": 13
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 611,
+      "within": 14
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 612,
+      "within": 14
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 613,
+      "within": 14
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 614,
+      "within": 14
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 615,
+      "within": 14
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 618,
+      "within": 14
+    },
+    {
+      "name": "parameter_names",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 618,
+      "within": 14
+    },
+    {
+      "name": "derives",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 619,
+      "within": 14
+    },
+    {
+      "name": "model",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 620,
+      "within": 14
+    },
+    {
+      "name": "segments",
+      "qualifier": "model",
+      "kind": "call",
+      "target": null,
+      "line": 620,
+      "within": 14
+    },
+    {
+      "name": "segments",
+      "qualifier": "model",
+      "kind": "path",
+      "target": null,
+      "line": 620,
+      "within": 14
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 621,
+      "within": 14
+    },
+    {
+      "name": "as_str",
+      "qualifier": "String",
+      "kind": "path",
+      "target": null,
+      "line": 621,
+      "within": 14
+    },
+    {
+      "name": "last",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 621,
+      "within": 14
+    },
+    {
+      "name": "map_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 621,
+      "within": 14
+    },
+    {
+      "name": "derive",
+      "qualifier": "standard",
+      "kind": "call",
+      "target": null,
+      "line": 624,
+      "within": 14
+    },
+    {
+      "name": "derive",
+      "qualifier": "standard",
+      "kind": "path",
+      "target": null,
+      "line": 624,
+      "within": 14
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 624,
+      "within": 14
+    },
+    {
+      "name": "standard",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 624,
+      "within": 14
+    },
+    {
+      "name": "Name",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "Name",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "Unresolved",
+      "qualifier": "NameRef",
+      "kind": "call",
+      "target": null,
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "Unresolved",
+      "qualifier": "NameRef",
+      "kind": "path",
+      "target": null,
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 633,
+      "within": 14
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 634,
+      "within": 14
+    },
+    {
+      "name": "base_path",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 635,
+      "within": 14
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 635,
+      "within": 14
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 636,
+      "within": 14
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 636,
+      "within": 14
+    },
+    {
+      "name": "name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 640,
+      "within": 14
+    },
+    {
+      "name": "External",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 641,
+      "within": 14
+    },
+    {
+      "name": "External",
+      "qualifier": "Target",
+      "kind": "type",
+      "target": null,
+      "line": 641,
+      "within": 14
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 641,
+      "within": 14
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 641,
+      "within": 14
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 647,
+      "within": 14
+    },
+    {
+      "name": "applied",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 648,
+      "within": 14
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "call",
+      "target": null,
+      "line": 649,
+      "within": 14
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 649,
+      "within": 14
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 649,
+      "within": 14
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 649,
+      "within": 14
+    },
+    {
+      "name": "name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 649,
+      "within": 14
+    },
+    {
+      "name": "as_ref",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 654,
+      "within": 14
+    },
+    {
+      "name": "base_path",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 654,
+      "within": 14
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 655,
+      "within": 14
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 655,
+      "within": 14
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 655,
+      "within": 14
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 655,
+      "within": 14
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 655,
+      "within": 14
+    },
+    {
+      "name": "derived_generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 657,
+      "within": 14
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 658,
+      "within": 14
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 658,
+      "within": 14
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 658,
+      "within": 14
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 658,
+      "within": 14
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 666,
+      "within": 15
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 667,
+      "within": 15
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 668,
+      "within": 15
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 669,
+      "within": 15
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 670,
+      "within": 15
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 672,
+      "within": 15
+    },
+    {
+      "name": "default",
+      "qualifier": "Signature",
+      "kind": "call",
+      "target": null,
+      "line": 672,
+      "within": 15
+    },
+    {
+      "name": "default",
+      "qualifier": "Signature",
+      "kind": "path",
+      "target": null,
+      "line": 672,
+      "within": 15
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 673,
+      "within": 15
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 674,
+      "within": 15
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 678,
+      "within": 15
+    },
+    {
+      "name": "enumerate",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 680,
+      "within": 15
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 680,
+      "within": 15
+    },
+    {
+      "name": "index",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 687,
+      "within": 15
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 687,
+      "within": 15
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 689,
+      "within": 15
+    },
+    {
+      "name": "position",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 689,
+      "within": 15
+    },
+    {
+      "name": "Type",
+      "qualifier": "Value",
+      "kind": "path",
+      "target": null,
+      "line": 690,
+      "within": 15
+    },
+    {
+      "name": "Value",
+      "qualifier": "api",
+      "kind": "path",
+      "target": null,
+      "line": 690,
+      "within": 15
+    },
+    {
+      "name": "api",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 690,
+      "within": 15
+    },
+    {
+      "name": "remove",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 690,
+      "within": 15
+    },
+    {
+      "name": "Set",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 692,
+      "within": 15
+    },
+    {
+      "name": "Set",
+      "qualifier": "Term",
+      "kind": "type",
+      "target": null,
+      "line": 692,
+      "within": 15
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 692,
+      "within": 15
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 693,
+      "within": 15
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 693,
+      "within": 15
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 693,
+      "within": 15
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 695,
+      "within": 15
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 699,
+      "within": 15
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 699,
+      "within": 15
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 699,
+      "within": 15
+    },
+    {
+      "name": "set",
+      "qualifier": "Term",
+      "kind": "call",
+      "target": null,
+      "line": 699,
+      "within": 15
+    },
+    {
+      "name": "set",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 699,
+      "within": 15
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 699,
+      "within": 15
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 702,
+      "within": 15
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 703,
+      "within": 15
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 703,
+      "within": 15
+    },
+    {
+      "name": "leaf",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 705,
+      "within": 15
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 710,
+      "within": 16
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 710,
+      "within": 16
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 710,
+      "within": 16
+    },
+    {
+      "name": "flatten",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 711,
+      "within": 16
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 711,
+      "within": 16
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 711,
+      "within": 16
+    },
+    {
+      "name": "trait_implementation",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 712,
+      "within": 16
+    },
+    {
+      "name": "EntityId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 719,
+      "within": 17
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 719,
+      "within": 17
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 719,
+      "within": 17
+    },
+    {
+      "name": "flatten",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 720,
+      "within": 17
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 720,
+      "within": 17
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 720,
+      "within": 17
+    },
+    {
+      "name": "trait_implementation",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 721,
+      "within": 17
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 726,
+      "within": 18
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 726,
+      "within": 18
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 730,
+      "within": 18
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 730,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 734,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 735,
+      "within": 18
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 739,
+      "within": 18
+    },
+    {
+      "name": "new",
+      "qualifier": "Scope",
+      "kind": "call",
+      "target": null,
+      "line": 739,
+      "within": 18
+    },
+    {
+      "name": "new",
+      "qualifier": "Scope",
+      "kind": "path",
+      "target": null,
+      "line": 739,
+      "within": 18
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 740,
+      "within": 18
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 741,
+      "within": 18
+    },
+    {
+      "name": "Entity",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 743,
+      "within": 18
+    },
+    {
+      "name": "Entity",
+      "qualifier": "NameRef",
+      "kind": "type",
+      "target": null,
+      "line": 743,
+      "within": 18
+    },
+    {
+      "name": "Name",
+      "qualifier": "Term",
+      "kind": "path",
+      "target": null,
+      "line": 743,
+      "within": 18
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 743,
+      "within": 18
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 743,
+      "within": 18
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 755,
+      "within": 18
+    },
+    {
+      "name": "is_specialized",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 756,
+      "within": 18
+    },
+    {
+      "name": "base_path",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 757,
+      "within": 18
+    },
+    {
+      "name": "then_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 757,
+      "within": 18
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 758,
+      "within": 18
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 758,
+      "within": 18
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 758,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 758,
+      "within": 18
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 758,
+      "within": 18
+    },
+    {
+      "name": "can_rewrite",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 759,
+      "within": 18
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 760,
+      "within": 18
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 760,
+      "within": 18
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 760,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 760,
+      "within": 18
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 762,
+      "within": 18
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 762,
+      "within": 18
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 763,
+      "within": 18
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 765,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 766,
+      "within": 18
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 767,
+      "within": 18
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 767,
+      "within": 18
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 768,
+      "within": 18
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 772,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 773,
+      "within": 18
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 773,
+      "within": 18
+    },
+    {
+      "name": "and_then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 778,
+      "within": 18
+    },
+    {
+      "name": "path_segments",
+      "qualifier": "types",
+      "kind": "call",
+      "target": null,
+      "line": 778,
+      "within": 18
+    },
+    {
+      "name": "path_segments",
+      "qualifier": "types",
+      "kind": "path",
+      "target": null,
+      "line": 778,
+      "within": 18
+    },
+    {
+      "name": "types",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 778,
+      "within": 18
+    },
+    {
+      "name": "Namespace",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 779,
+      "within": 18
+    },
+    {
+      "name": "Type",
+      "qualifier": "Namespace",
+      "kind": "path",
+      "target": null,
+      "line": 779,
+      "within": 18
+    },
+    {
+      "name": "resolve",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 779,
+      "within": 18
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 780,
+      "within": 18
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 780,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 784,
+      "within": 18
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 784,
+      "within": 18
+    },
+    {
+      "name": "unwrap_or_default",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 784,
+      "within": 18
+    },
+    {
+      "name": "children",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 786,
+      "within": 18
+    },
+    {
+      "name": "enabled",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 786,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 789,
+      "within": 18
+    },
+    {
+      "name": "identifier",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 792,
+      "within": 18
+    },
+    {
+      "name": "text_of",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 792,
+      "within": 18
+    },
+    {
+      "name": "element",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 793,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 793,
+      "within": 18
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 794,
+      "within": 18
+    },
+    {
+      "name": "bind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 795,
+      "within": 18
+    },
+    {
+      "name": "kind",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 796,
+      "within": 18
+    },
+    {
+      "name": "generics",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 798,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 799,
+      "within": 18
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 800,
+      "within": 18
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 800,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 800,
+      "within": 18
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 800,
+      "within": 18
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 800,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 805,
+      "within": 18
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 806,
+      "within": 18
+    },
+    {
+      "name": "primitive",
+      "qualifier": "values",
+      "kind": "call",
+      "target": null,
+      "line": 810,
+      "within": 18
+    },
+    {
+      "name": "primitive",
+      "qualifier": "values",
+      "kind": "path",
+      "target": null,
+      "line": 810,
+      "within": 18
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 810,
+      "within": 18
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 813,
+      "within": 18
+    },
+    {
+      "name": "evaluate",
+      "qualifier": "values",
+      "kind": "call",
+      "target": null,
+      "line": 813,
+      "within": 18
+    },
+    {
+      "name": "evaluate",
+      "qualifier": "values",
+      "kind": "path",
+      "target": null,
+      "line": 813,
+      "within": 18
+    },
+    {
+      "name": "values",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 813,
+      "within": 18
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 815,
+      "within": 18
+    },
+    {
+      "name": "Value",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 815,
+      "within": 18
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 815,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 815,
+      "within": 18
+    },
+    {
+      "name": "to_string",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 815,
+      "within": 18
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 817,
+      "within": 18
+    },
+    {
+      "name": "Value",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 817,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 817,
+      "within": 18
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 817,
+      "within": 18
+    },
+    {
+      "name": "as_ref",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 821,
+      "within": 18
+    },
+    {
+      "name": "method_binding",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 821,
+      "within": 18
+    },
+    {
+      "name": "World",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 831,
+      "within": 19
+    },
+    {
+      "name": "Scope",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 832,
+      "within": 19
+    },
+    {
+      "name": "Node",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 833,
+      "within": 19
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 835,
+      "within": 19
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 835,
+      "within": 19
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 836,
+      "within": 19
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 837,
+      "within": 19
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 839,
+      "within": 19
+    },
+    {
+      "name": "child_of",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 840,
+      "within": 19
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 840,
+      "within": 19
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 841,
+      "within": 19
+    },
+    {
+      "name": "function_modifiers",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 841,
+      "within": 19
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 841,
+      "within": 19
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 846,
+      "within": 19
+    },
+    {
+      "name": "Entity",
+      "qualifier": "Target",
+      "kind": "path",
+      "target": null,
+      "line": 849,
+      "within": 19
+    },
+    {
+      "name": "Target",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 849,
+      "within": 19
+    },
+    {
+      "name": "and_then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 850,
+      "within": 19
+    },
+    {
+      "name": "find",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 850,
+      "within": 19
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 850,
+      "within": 19
+    },
+    {
+      "name": "child_by_field_name",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 855,
+      "within": 19
+    },
+    {
+      "name": "is_opaque",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 858,
+      "within": 19
+    },
+    {
+      "name": "typed",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 859,
+      "within": 19
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 860,
+      "within": 19
+    },
+    {
+      "name": "DeclaredType",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 861,
+      "within": 19
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 861,
+      "within": 19
+    },
+    {
+      "name": "ty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 862,
+      "within": 19
+    },
+    {
+      "name": "AutoTrait",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 868,
+      "within": 19
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 868,
+      "within": 19
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 868,
+      "within": 19
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 868,
+      "within": 19
+    }
+  ],
+  "imports": [
+    {
+      "local_name": "Attributes",
+      "path": [
+        "attributes",
+        "Attributes"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "BTreeMap",
+      "path": [
+        "std",
+        "collections",
+        "BTreeMap"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "BTreeSet",
+      "path": [
+        "std",
+        "collections",
+        "BTreeSet"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Constant",
+      "path": [
+        "values",
+        "Constant"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "EntityId",
+      "path": [
+        "model",
+        "EntityId"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "EntityKind",
+      "path": [
+        "api",
+        "EntityKind"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "NameRef",
+      "path": [
+        "api",
+        "text",
+        "NameRef"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Namespace",
+      "path": [
+        "resolve",
+        "Namespace"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Node",
+      "path": [
+        "tree_sitter",
+        "Node"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Scope",
+      "path": [
+        "types",
+        "Scope"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Signature",
+      "path": [
+        "api",
+        "Signature"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "SlotClass",
+      "path": [
+        "api",
+        "SlotClass"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "SlotPath",
+      "path": [
+        "api",
+        "SlotPath"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "SlotSegment",
+      "path": [
+        "api",
+        "SlotSegment"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Target",
+      "path": [
+        "resolve",
+        "Target"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Term",
+      "path": [
+        "api",
+        "text",
+        "Term"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "TypeText",
+      "path": [
+        "api",
+        "text",
+        "TypeText"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "World",
+      "path": [
+        "model",
+        "World"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "child_of",
+      "path": [
+        "api",
+        "source",
+        "child_of"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "children",
+      "path": [
+        "api",
+        "source",
+        "children"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "function_modifiers",
+      "path": [
+        "types",
+        "function_modifiers"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "identifier",
+      "path": [
+        "model",
+        "identifier"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "is_flawed",
+      "path": [
+        "api",
+        "source",
+        "is_flawed"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "model",
+      "path": [
+        "model"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "parameter_names",
+      "path": [
+        "types",
+        "parameter_names"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "standard",
+      "path": [
+        "standard"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "values",
+      "path": [
+        "values"
+      ],
+      "kind": "binding"
+    }
+  ],
+  "module_segments": [
+    "api",
+    "rust",
+    "signature"
+  ]
+}
