@@ -1,0 +1,6294 @@
+{
+  "path": "crates/beholder/src/api.rs",
+  "language": "rust",
+  "content_hash": "97c5f7eaf373131c3545de536895795fab184f1a398b53836c5e671e11e33d7c",
+  "tier": 1,
+  "density": 68.13581,
+  "lines": 820,
+  "symbols": [
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:ContextId",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "ContextId",
+      "qualified_path": "ContextId",
+      "discriminator": null,
+      "start_line": 82,
+      "start_column": 0,
+      "end_line": 82,
+      "end_column": 33,
+      "declaration": {
+        "line": 82,
+        "start_column": 11,
+        "end_column": 20
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "79d68a595080a0f4e13cbc4ee24a9cd0bf095cd44cbb4e683cbbe37f7a4aac19",
+      "body_fingerprint": "0e678597deb10c05a82eb7217a307f242556a1cd0165ef45a644fac182c93788"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:<ContextId as From<&str>>::from",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "from",
+      "qualified_path": "<ContextId as From<&str>>::from",
+      "discriminator": null,
+      "start_line": 85,
+      "start_column": 4,
+      "end_line": 87,
+      "end_column": 5,
+      "declaration": {
+        "line": 85,
+        "start_column": 7,
+        "end_column": 11
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "e1855b88b8383ae4c530b11586b5a60f2278500fdd9a77e346861f068c51dad6",
+      "body_fingerprint": "ccd7d0a0a0faa57fcb5a876a52acc7f2464de56103ce27c393bff762355dcf4e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:ContextSpec",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "ContextSpec",
+      "qualified_path": "ContextSpec",
+      "discriminator": null,
+      "start_line": 95,
+      "start_column": 0,
+      "end_line": 102,
+      "end_column": 1,
+      "declaration": {
+        "line": 95,
+        "start_column": 11,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "45c2ca650621a707e8000d9a289738b33992c7b4cda8bfbc74cb8d6ed363189d",
+      "body_fingerprint": "575fcbb89ed166ff3c59cadc4105ff7db63615fb9ac9f34a4a1a5ee4ff1efcaa"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:DistributionSpec",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "DistributionSpec",
+      "qualified_path": "DistributionSpec",
+      "discriminator": null,
+      "start_line": 106,
+      "start_column": 0,
+      "end_line": 109,
+      "end_column": 1,
+      "declaration": {
+        "line": 106,
+        "start_column": 11,
+        "end_column": 27
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "48448f0e7e888db6201c98d740f69a519cfad00caeecbcdedc122a01232d9d05",
+      "body_fingerprint": "260cb77921a3ca947bb2e0e30b9a805375a8239cdd610eff62f9e385e9c7637f"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Layout",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Layout",
+      "qualified_path": "Layout",
+      "discriminator": null,
+      "start_line": 113,
+      "start_column": 0,
+      "end_line": 122,
+      "end_column": 1,
+      "declaration": {
+        "line": 113,
+        "start_column": 9,
+        "end_column": 15
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "17abb1fccfc980f11c5c6a7ea0cc6be7de08274ab2a638229ac5c0b4d36da437",
+      "body_fingerprint": "a28b831df4f2ca2b089b428f268ce7dd9e17b5dc7306ae72d81c5d214fcff272"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:DistributionKey",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "DistributionKey",
+      "qualified_path": "DistributionKey",
+      "discriminator": null,
+      "start_line": 126,
+      "start_column": 0,
+      "end_line": 130,
+      "end_column": 1,
+      "declaration": {
+        "line": 126,
+        "start_column": 11,
+        "end_column": 26
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "5845f82e5f123573cc5219991b29f3d30ef0b2bf5204324ad2e98a1965861d2b",
+      "body_fingerprint": "317d815938238daab5cbef6884116c9eb89e9aa79b5c9328ec3d138a3d3a34a4"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:DistributionKey::new",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "new",
+      "qualified_path": "DistributionKey::new",
+      "discriminator": null,
+      "start_line": 133,
+      "start_column": 4,
+      "end_line": 138,
+      "end_column": 5,
+      "declaration": {
+        "line": 133,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "16aa76ccc9b2824ae63fcb2172eb956ffe7e3c20a54228a2c5cad68655a1868a",
+      "body_fingerprint": "aa9db92f44b1dd7e54f41bf9687ef6f03bfe6d96e555c554238a3c31c5ee7dca"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:EntityKind",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "EntityKind",
+      "qualified_path": "EntityKind",
+      "discriminator": null,
+      "start_line": 144,
+      "start_column": 0,
+      "end_line": 158,
+      "end_column": 1,
+      "declaration": {
+        "line": 144,
+        "start_column": 9,
+        "end_column": 19
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "3430454f00b177e6e0fcfbe42e54d468d0a2bee8f322d6a237a42eaf8f823dfe",
+      "body_fingerprint": "f6e36ebdf4287dbf36cb08e6db4c1151c9ff760fe2feed6e7baf99d2328268da"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:EntityKind::as_str",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "as_str",
+      "qualified_path": "EntityKind::as_str",
+      "discriminator": null,
+      "start_line": 161,
+      "start_column": 4,
+      "end_line": 176,
+      "end_column": 5,
+      "declaration": {
+        "line": 161,
+        "start_column": 11,
+        "end_column": 17
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "24972d5d6b3f23079b318ebf6b4349cab3afbf8a25cd754f38b0df5d6870f61f",
+      "body_fingerprint": "16918320178cdcf1ea172159774b88feb627933fa405cc113fd90792fcea4d1e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:EntityKey",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "EntityKey",
+      "qualified_path": "EntityKey",
+      "discriminator": null,
+      "start_line": 181,
+      "start_column": 0,
+      "end_line": 189,
+      "end_column": 1,
+      "declaration": {
+        "line": 181,
+        "start_column": 11,
+        "end_column": 20
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "6897ed0e3c566004a1a0acf2e7e6dab3ea41003cc1f27ede37a02914b91bd080",
+      "body_fingerprint": "c593d9280c1c7948c05c29dcff8803514e3ff121c17e644c0be018f6b2a4c132"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:<EntityKey as fmt::Display>::fmt",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "fmt",
+      "qualified_path": "<EntityKey as fmt::Display>::fmt",
+      "discriminator": null,
+      "start_line": 192,
+      "start_column": 4,
+      "end_line": 194,
+      "end_column": 5,
+      "declaration": {
+        "line": 192,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "5eb4c0d9ace15abaabb8654ea5384593e1b664602e9e08028b6c2dcddd70e7d1",
+      "body_fingerprint": "1b7550423148c0be135efb8c3af41bec03fd3be629e04f35d71ef1a2ede8f3d4"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Access",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Access",
+      "qualified_path": "Access",
+      "discriminator": null,
+      "start_line": 200,
+      "start_column": 0,
+      "end_line": 204,
+      "end_column": 1,
+      "declaration": {
+        "line": 200,
+        "start_column": 9,
+        "end_column": 15
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "d1ffdf7be60bda34735244118b02ebdcd12f62def4bb9880ffdd2e583c7702e1",
+      "body_fingerprint": "49220891f31a053e6a05f201d6c4646dbc032aefb92f6ab60fd34767b55989a4"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Evidence",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Evidence",
+      "qualified_path": "Evidence",
+      "discriminator": null,
+      "start_line": 209,
+      "start_column": 0,
+      "end_line": 219,
+      "end_column": 1,
+      "declaration": {
+        "line": 209,
+        "start_column": 9,
+        "end_column": 17
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "4a5f98978556a6fddf9b5be8e2bedba2d20132b99377f3d2a1931ce1c38fa9d3",
+      "body_fingerprint": "289f189c147eb3bd97695137ced821ca1b1df9dd39770037a3334f31fbdfa6b8"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:SlotClass",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "SlotClass",
+      "qualified_path": "SlotClass",
+      "discriminator": null,
+      "start_line": 224,
+      "start_column": 0,
+      "end_line": 235,
+      "end_column": 1,
+      "declaration": {
+        "line": 224,
+        "start_column": 9,
+        "end_column": 18
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "0d53a6998b3ccb370d00e1905bc6bf0a73a1dec394b3dd3b741857f30c82c0df",
+      "body_fingerprint": "2b7f51adcc47d3321b2ee8dde82f17d3aa2d99b9fe9131e31fe4c28f3054ac55"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Value",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Value",
+      "qualified_path": "Value",
+      "discriminator": null,
+      "start_line": 240,
+      "start_column": 0,
+      "end_line": 243,
+      "end_column": 1,
+      "declaration": {
+        "line": 240,
+        "start_column": 9,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "ad582fabc3324416bd5bc3f57d7b075e5d393a590ddebf4d31bf6e6be04de027",
+      "body_fingerprint": "1fcba5ff55e5ff0ec9a12394895d05b36f912fae506ef615e49adace0621df74"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:<Value as fmt::Display>::fmt",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "fmt",
+      "qualified_path": "<Value as fmt::Display>::fmt",
+      "discriminator": null,
+      "start_line": 246,
+      "start_column": 4,
+      "end_line": 251,
+      "end_column": 5,
+      "declaration": {
+        "line": 246,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "92ae8fb4938d85e19503f5dc154cb7d38fba2c919f547b2510f1ea197943759e",
+      "body_fingerprint": "382408f2f91d9ec6ee1ad69936c6977bc021971d10ff03912e8b66a9fca8cdef"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:SlotPath",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "SlotPath",
+      "qualified_path": "SlotPath",
+      "discriminator": null,
+      "start_line": 257,
+      "start_column": 0,
+      "end_line": 257,
+      "end_column": 42,
+      "declaration": {
+        "line": 257,
+        "start_column": 11,
+        "end_column": 19
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "bbec93f8b7836a9ae5900005980e040dea3362f353ac0efb4c6cb0ce56411e09",
+      "body_fingerprint": "03c903d1dc354ff7c34d0eda46ab5e9404eeb47773c09a702db665e2879ec64a"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:SlotSegment",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "SlotSegment",
+      "qualified_path": "SlotSegment",
+      "discriminator": null,
+      "start_line": 262,
+      "start_column": 0,
+      "end_line": 275,
+      "end_column": 1,
+      "declaration": {
+        "line": 262,
+        "start_column": 9,
+        "end_column": 20
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "ec2e1d49811eab09c3fc4fad7dc6c48abc21ef56fcad464e29622a828c080a48",
+      "body_fingerprint": "2ce4ef14791d2b51d19837c3fa642f313be9b451ff9912f7bc17b8fb2cabcdfe"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::part",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "part",
+      "qualified_path": "SlotPath::part",
+      "discriminator": null,
+      "start_line": 279,
+      "start_column": 4,
+      "end_line": 281,
+      "end_column": 5,
+      "declaration": {
+        "line": 279,
+        "start_column": 11,
+        "end_column": 15
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "62ed682ca8ee545c5c5b49b31135855340f76a19c7f7136230eb80308ceadfc7",
+      "body_fingerprint": "72c368fbbd6983217ba35362954d6337c69596811baf5ad7e5bdc97b3a1389ec"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::then",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "then",
+      "qualified_path": "SlotPath::then",
+      "discriminator": null,
+      "start_line": 283,
+      "start_column": 4,
+      "end_line": 285,
+      "end_column": 5,
+      "declaration": {
+        "line": 283,
+        "start_column": 18,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "7fca7ae475b6c25fff02907eba83677e310dacbf524df332eed83d5c7100ba49",
+      "body_fingerprint": "558aa45f752201a3cb250ab66c17d6ff68699e09433001b5ee9f3428a5b28ae0"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::index",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "index",
+      "qualified_path": "SlotPath::index",
+      "discriminator": null,
+      "start_line": 287,
+      "start_column": 4,
+      "end_line": 289,
+      "end_column": 5,
+      "declaration": {
+        "line": 287,
+        "start_column": 18,
+        "end_column": 23
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "ae2171ba7eab180a7bf6e9d75952b12a6b3b7064ffd5b66d6f32b0d9cec71dfe",
+      "body_fingerprint": "c7c0a56c4065dddd2b835de621c86199f885f049853c5766ab98ea9b6f28ceca"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::element",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "element",
+      "qualified_path": "SlotPath::element",
+      "discriminator": null,
+      "start_line": 291,
+      "start_column": 4,
+      "end_line": 293,
+      "end_column": 5,
+      "declaration": {
+        "line": 291,
+        "start_column": 18,
+        "end_column": 25
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "51c88a3560e341fdc9ac026c857f0589b5df9dd1e3d9de45a1dd8793b707c37b",
+      "body_fingerprint": "405cb98022e2b18a693ce1efa8a304f2fb5e683c51de7908276110d5e1178753"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::push",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "push",
+      "qualified_path": "SlotPath::push",
+      "discriminator": null,
+      "start_line": 295,
+      "start_column": 4,
+      "end_line": 299,
+      "end_column": 5,
+      "declaration": {
+        "line": 295,
+        "start_column": 18,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "2d29bbd1b3ff9c10d4ff4ef7b0a2839a3ce72c45d65c8ef3ad2fc16da2be271c",
+      "body_fingerprint": "c26b6a1eb09a82c2a5e7367aac36cbb51ff7ac107f90af5f23e690af393400b1"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::render",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "render",
+      "qualified_path": "SlotPath::render",
+      "discriminator": null,
+      "start_line": 302,
+      "start_column": 4,
+      "end_line": 326,
+      "end_column": 5,
+      "declaration": {
+        "line": 302,
+        "start_column": 18,
+        "end_column": 24
+      },
+      "cognitive_complexity": 9,
+      "tier": 1,
+      "content_fingerprint": "01ea6a3df51a50531a8c6471af44c6c5b17221b0d2b2461e4ac59d28c584f2d4",
+      "body_fingerprint": "e5f3300184288b446e6d743a6d975479fb6cc4c74bdd34499eaed9640310b770"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::with_text",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "with_text",
+      "qualified_path": "SlotPath::with_text",
+      "discriminator": null,
+      "start_line": 330,
+      "start_column": 4,
+      "end_line": 332,
+      "end_column": 5,
+      "declaration": {
+        "line": 330,
+        "start_column": 11,
+        "end_column": 20
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "5349664dcb32aa3b946185745eb630aeebbac81fd5593ff43518558c8f942a63",
+      "body_fingerprint": "d1f9e5d2ad28f36274b1623a270a801cb5b8698691e8c6346c78b2791ff160a0"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::root",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "root",
+      "qualified_path": "SlotPath::root",
+      "discriminator": null,
+      "start_line": 335,
+      "start_column": 4,
+      "end_line": 340,
+      "end_column": 5,
+      "declaration": {
+        "line": 335,
+        "start_column": 11,
+        "end_column": 15
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "37f0ed976fa3b014116a8f0a2af5effa222f8fa532e93d892542dc5735d75134",
+      "body_fingerprint": "aece06084350b507efa7ab7091aac4d10c85f5f1ff783571fe0b5e15d06dc82f"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:SlotPath::leaf",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "leaf",
+      "qualified_path": "SlotPath::leaf",
+      "discriminator": null,
+      "start_line": 343,
+      "start_column": 4,
+      "end_line": 352,
+      "end_column": 5,
+      "declaration": {
+        "line": 343,
+        "start_column": 11,
+        "end_column": 15
+      },
+      "cognitive_complexity": 2,
+      "tier": 1,
+      "content_fingerprint": "73227f362f073b27b4f202cf092021e1bd10fa4423d756fd234ade9191dfc9e3",
+      "body_fingerprint": "86c824ac51e37ea65deecd1ccb33d329b6b73bcad922e6b706bcc4af6cc198db"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:<SlotPath as fmt::Display>::fmt",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "fmt",
+      "qualified_path": "<SlotPath as fmt::Display>::fmt",
+      "discriminator": null,
+      "start_line": 356,
+      "start_column": 4,
+      "end_line": 358,
+      "end_column": 5,
+      "declaration": {
+        "line": 356,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "aea1303a63b6af471b4494325d115687faa582249adbb8fdcac2007684d8c75b",
+      "body_fingerprint": "1d5cbdbbc1cb5a3e66e47a368f762629b3992b590600c6cb96b0e7ab55cdf568"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Slot",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Slot",
+      "qualified_path": "Slot",
+      "discriminator": null,
+      "start_line": 363,
+      "start_column": 0,
+      "end_line": 369,
+      "end_column": 1,
+      "declaration": {
+        "line": 363,
+        "start_column": 11,
+        "end_column": 15
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "4ef1cefaad7bfc9c4edbc425f4d9a523ad8caa0a985132ff93628dc345caeadc",
+      "body_fingerprint": "83c45213ff9b8d11e1382981b525af87c7de5a97440e30fe1b124fff7b823563"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Slot::names",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "names",
+      "qualified_path": "Slot::names",
+      "discriminator": null,
+      "start_line": 373,
+      "start_column": 4,
+      "end_line": 386,
+      "end_column": 5,
+      "declaration": {
+        "line": 373,
+        "start_column": 18,
+        "end_column": 23
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "bba6ecb29e82cebe4c8ea297fd66d4b2baa3450b6e99d620be2b659d25fb9ad5",
+      "body_fingerprint": "a1b6cd2b4ca2d7322009be0d62c74f52ecb2b77ade60c28ab47395fcd6a142a9"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Signature",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Signature",
+      "qualified_path": "Signature",
+      "discriminator": null,
+      "start_line": 392,
+      "start_column": 0,
+      "end_line": 394,
+      "end_column": 1,
+      "declaration": {
+        "line": 392,
+        "start_column": 11,
+        "end_column": 20
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "56c637c29736ecf3fcde10aaeaa547ce2f5cf12a4a9c610d66a69b17475d922e",
+      "body_fingerprint": "4591df1aa0bd3be97e7e074e36b6f4cd7d33a357c01f3deb89db1bf9ebd27239"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::shape",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "shape",
+      "qualified_path": "Signature::shape",
+      "discriminator": null,
+      "start_line": 397,
+      "start_column": 4,
+      "end_line": 399,
+      "end_column": 5,
+      "declaration": {
+        "line": 397,
+        "start_column": 18,
+        "end_column": 23
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "27e47c95e3f4643f462db694ba4d6b8602e021407b15a53f64f92e98cac0c2b1",
+      "body_fingerprint": "8c34e8215d8487e9958c2a2a880c2813055c02641920ea66226a457274a15f25"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::text",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "text",
+      "qualified_path": "Signature::text",
+      "discriminator": null,
+      "start_line": 401,
+      "start_column": 4,
+      "end_line": 408,
+      "end_column": 5,
+      "declaration": {
+        "line": 401,
+        "start_column": 18,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "1341342c03d590e98d2bba4d960329c536bf276015f7e84ed684b5e5a634d8ad",
+      "body_fingerprint": "49eead02253a69899b419bded84de1d92746c4c7281caeadecb8e3ec4b626612"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::typed",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "typed",
+      "qualified_path": "Signature::typed",
+      "discriminator": null,
+      "start_line": 410,
+      "start_column": 4,
+      "end_line": 425,
+      "end_column": 5,
+      "declaration": {
+        "line": 410,
+        "start_column": 18,
+        "end_column": 23
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "c1190b509e01a3db6295b41e509deec77598b7d2a0f385297207999b3e8814ec",
+      "body_fingerprint": "b6eb92a389dcd3b9524c1d0e1f74f8fe26f7f8e0ebd37cf6bb674c0f81737b3e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::unknown",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "unknown",
+      "qualified_path": "Signature::unknown",
+      "discriminator": null,
+      "start_line": 427,
+      "start_column": 4,
+      "end_line": 434,
+      "end_column": 5,
+      "declaration": {
+        "line": 427,
+        "start_column": 18,
+        "end_column": 25
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "6d38fb3cbcbd228825a2d7e07e30171bccebedf24d66c6bec97a186df6518ebd",
+      "body_fingerprint": "73d925445ae093d7243dfbd6b5b488ef59acadd6d83f025a3e87b4600158caaa"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::forget",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "forget",
+      "qualified_path": "Signature::forget",
+      "discriminator": null,
+      "start_line": 438,
+      "start_column": 4,
+      "end_line": 445,
+      "end_column": 5,
+      "declaration": {
+        "line": 438,
+        "start_column": 18,
+        "end_column": 24
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "92c3522e8878f57800fb50b3704e1d27b971e9aa1bfe49f7446da04faa6af7c0",
+      "body_fingerprint": "52d350a13bb49c8f016a88d37a56878412c4ca074397662668c4cf715ef8dfff"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::modifiers",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "modifiers",
+      "qualified_path": "Signature::modifiers",
+      "discriminator": null,
+      "start_line": 447,
+      "start_column": 4,
+      "end_line": 451,
+      "end_column": 5,
+      "declaration": {
+        "line": 447,
+        "start_column": 18,
+        "end_column": 27
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "b1cace54e6f4213352582d9a5e4d936b7dc857c22f59f04bdc99010dcdb1c47c",
+      "body_fingerprint": "485cbedebe82a4d4fa17293b8d1c4ae63183c9d7adf70219c79426ad48016c60"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Signature::get",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "get",
+      "qualified_path": "Signature::get",
+      "discriminator": null,
+      "start_line": 455,
+      "start_column": 4,
+      "end_line": 457,
+      "end_column": 5,
+      "declaration": {
+        "line": 455,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "c70967b675ec6a0f35d9b3bf909eab093e8562763ab05fb8225b7f1b0315ba8d",
+      "body_fingerprint": "9037b0f8b6cd143760f6a4c125a5ce78c67b750b29e5fb78aa0835a1e14084b3"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:ApiMember",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "ApiMember",
+      "qualified_path": "ApiMember",
+      "discriminator": null,
+      "start_line": 462,
+      "start_column": 0,
+      "end_line": 472,
+      "end_column": 1,
+      "declaration": {
+        "line": 462,
+        "start_column": 11,
+        "end_column": 20
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "b01e41c3609243ad25025e2e9b70b90f43d857e3ece313289bfeb98c272a15ad",
+      "body_fingerprint": "2ffb1d72a6d0c6b942eaaafa99f1e516e601edbf9e0db632da34f40fa2acc657"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:GapReason",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "GapReason",
+      "qualified_path": "GapReason",
+      "discriminator": null,
+      "start_line": 477,
+      "start_column": 0,
+      "end_line": 501,
+      "end_column": 1,
+      "declaration": {
+        "line": 477,
+        "start_column": 9,
+        "end_column": 18
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "c24402efe47f4606dea419a012658b8fdb790c61256b968bf880c49e2094a407",
+      "body_fingerprint": "b535ee14ef3f3765eadb6c0590407b4838a067a7f8f264ba85d3a99779ca3141"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Gap",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Gap",
+      "qualified_path": "Gap",
+      "discriminator": null,
+      "start_line": 506,
+      "start_column": 0,
+      "end_line": 512,
+      "end_column": 1,
+      "declaration": {
+        "line": 506,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "d367dcc8962adfda88aad2e4f64fecdea0b0e48b214567bc20475b5269f80384",
+      "body_fingerprint": "23cb2338605618aabac929fc2221bb12c489a157d2f1c48ff267c0742fa819b3"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:DistributionApi",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "DistributionApi",
+      "qualified_path": "DistributionApi",
+      "discriminator": null,
+      "start_line": 516,
+      "start_column": 0,
+      "end_line": 523,
+      "end_column": 1,
+      "declaration": {
+        "line": 516,
+        "start_column": 11,
+        "end_column": 26
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "ac26df0bfaba4bad6921098bfce87512c97a85b9c059d7ede3eed4732d83f266",
+      "body_fingerprint": "88bad98044acf2ab5d845f44f80299705b9dfc2ecb3c50e8a92283b3c93564de"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:ApiSnapshot",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "ApiSnapshot",
+      "qualified_path": "ApiSnapshot",
+      "discriminator": null,
+      "start_line": 527,
+      "start_column": 0,
+      "end_line": 532,
+      "end_column": 1,
+      "declaration": {
+        "line": 527,
+        "start_column": 11,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "fdad5402ac40e9de30820cd0aeb8660533aaac6cee5b7958ec25abdc7152f236",
+      "body_fingerprint": "c3e635a7000f3336574f043c557684b1053b2380f36a06a7af4f1dd2b971fc20"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:snapshot",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "snapshot",
+      "qualified_path": "snapshot",
+      "discriminator": null,
+      "start_line": 540,
+      "start_column": 0,
+      "end_line": 583,
+      "end_column": 1,
+      "declaration": {
+        "line": 540,
+        "start_column": 7,
+        "end_column": 15
+      },
+      "cognitive_complexity": 5,
+      "tier": 1,
+      "content_fingerprint": "9f25363eb9469439ffeb378ad372cde0ef5f89ad668de519af9c12fbf352ba02",
+      "body_fingerprint": "880dd150c8dce1efa9bd97a173eeb8c6fc154a8ede2f704d435ae8a90b4be3fa"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Parts",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Parts",
+      "qualified_path": "Parts",
+      "discriminator": null,
+      "start_line": 587,
+      "start_column": 0,
+      "end_line": 587,
+      "end_column": 38,
+      "declaration": {
+        "line": 587,
+        "start_column": 5,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "5c2f29beabbe6058e0570c683d8a274d7ce689b92c6cf0eae653ac8b64baf3e5",
+      "body_fingerprint": "b129fee04fd4c68a67b987c293ec5160c75fb4ff07b9217600e43b9a0c04741a"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:Exposed",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Exposed",
+      "qualified_path": "Exposed",
+      "discriminator": null,
+      "start_line": 590,
+      "start_column": 0,
+      "end_line": 596,
+      "end_column": 1,
+      "declaration": {
+        "line": 590,
+        "start_column": 7,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "989ff6f109d2fab00196c1d735a109d80a006de6ac7292bb11c265037a812ffc",
+      "body_fingerprint": "9178d4d4b18cb708212994146dfaaa8900b175536128cc8a7c2da035aa2578c0"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:Exposed::new",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "new",
+      "qualified_path": "Exposed::new",
+      "discriminator": null,
+      "start_line": 599,
+      "start_column": 4,
+      "end_line": 653,
+      "end_column": 5,
+      "declaration": {
+        "line": 599,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 14,
+      "tier": 1,
+      "content_fingerprint": "31fcf85d1b7df917b8779014342ddc1be78cdda2afc6db23339fc9658aed1f1e",
+      "body_fingerprint": "7bdd648b4ac4fb1a06dcea965c13b0b34186f6d08041b3c4491931083b6d2e96"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:expose",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "expose",
+      "qualified_path": "expose",
+      "discriminator": null,
+      "start_line": 662,
+      "start_column": 0,
+      "end_line": 723,
+      "end_column": 1,
+      "declaration": {
+        "line": 662,
+        "start_column": 3,
+        "end_column": 9
+      },
+      "cognitive_complexity": 15,
+      "tier": 1,
+      "content_fingerprint": "976fb0424193f4eeab1a6b14c895edcfe66f93d1abeae7405926c98e31f953f6",
+      "body_fingerprint": "b7e87998a426215d429030b0c30a6fc9aa16486a9d193e2571e917a80a6a8378"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:digests",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "digests",
+      "qualified_path": "digests",
+      "discriminator": null,
+      "start_line": 730,
+      "start_column": 0,
+      "end_line": 810,
+      "end_column": 1,
+      "declaration": {
+        "line": 730,
+        "start_column": 3,
+        "end_column": 10
+      },
+      "cognitive_complexity": 40,
+      "tier": 1,
+      "content_fingerprint": "cf978acd479bbd1014c717d53f5dbd343b22de6566eff149548ada123a5947f9",
+      "body_fingerprint": "feeab884eb2e5a22ccd1c8f036014e53e945d4a55ded23ef9b40a40ed2fe6ea6"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:digests::Mark",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Mark",
+      "qualified_path": "digests::Mark",
+      "discriminator": null,
+      "start_line": 732,
+      "start_column": 4,
+      "end_line": 736,
+      "end_column": 5,
+      "declaration": {
+        "line": 732,
+        "start_column": 11,
+        "end_column": 15
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "95ae1d381b4f8a065e61427158c8c65e0fcfae37a6be84d4f8776ed68f95593c",
+      "body_fingerprint": "779a148fb60ed017931099019c2aaa74282713dcb9d1e48767bb7b8fabbbeab5"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:has_too_many_paths",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "has_too_many_paths",
+      "qualified_path": "has_too_many_paths",
+      "discriminator": null,
+      "start_line": 814,
+      "start_column": 0,
+      "end_line": 816,
+      "end_column": 1,
+      "declaration": {
+        "line": 814,
+        "start_column": 3,
+        "end_column": 21
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "a1d96ffb9035760835b945dbb61bff7ea631c5c73601fdc4662074ea47c19073",
+      "body_fingerprint": "36029f628468c2f20db1bcb73f55151997a7f3a7da70256a45e81050201f42d5"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:duplicated_names",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "duplicated_names",
+      "qualified_path": "duplicated_names",
+      "discriminator": null,
+      "start_line": 820,
+      "start_column": 0,
+      "end_line": 829,
+      "end_column": 1,
+      "declaration": {
+        "line": 820,
+        "start_column": 3,
+        "end_column": 19
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "bdd33f48dab93b4790cb46cf0fbec2bcd8a349d248e4d5a9ced32afb5f335f65",
+      "body_fingerprint": "9acaae4e277b1b208f4da9dfee3fc3c064345ff5b5c203964ed5fa830fc4693c"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:type:ApiObservation",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "ApiObservation",
+      "qualified_path": "ApiObservation",
+      "discriminator": null,
+      "start_line": 834,
+      "start_column": 0,
+      "end_line": 848,
+      "end_column": 1,
+      "declaration": {
+        "line": 834,
+        "start_column": 9,
+        "end_column": 23
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "3dee686094d420d0e7e98a3889361ada81b236f15857c85fd28b0878ae6d012c",
+      "body_fingerprint": "f2365a8e6620948f8a22481715de2e0da237a60487ad33796ee2db60aa708915"
+    },
+    {
+      "id": "rust:crates/beholder/src/api.rs:function:ApiSnapshot::observations",
+      "path": "crates/beholder/src/api.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "observations",
+      "qualified_path": "ApiSnapshot::observations",
+      "discriminator": null,
+      "start_line": 853,
+      "start_column": 4,
+      "end_line": 881,
+      "end_column": 5,
+      "declaration": {
+        "line": 853,
+        "start_column": 11,
+        "end_column": 23
+      },
+      "cognitive_complexity": 13,
+      "tier": 1,
+      "content_fingerprint": "667c638974c591eee6273db6f5735e831f853f54aac7eba1144ad8c10311c3e9",
+      "body_fingerprint": "c80fae5704225733836d8222c01d4da017591193dc2ed553d52fb9c7827e8653"
+    }
+  ],
+  "occurrences": [
+    {
+      "name": "collections",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 61,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 61,
+      "within": null
+    },
+    {
+      "name": "fmt",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 62,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 62,
+      "within": null
+    },
+    {
+      "name": "Analysis",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": null
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 82,
+      "within": 0
+    },
+    {
+      "name": "ContextId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 84,
+      "within": null
+    },
+    {
+      "name": "From",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 84,
+      "within": null
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 85,
+      "within": 1
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 85,
+      "within": 1
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 86,
+      "within": 1
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 86,
+      "within": 1
+    },
+    {
+      "name": "ContextId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 96,
+      "within": 2
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 98,
+      "within": 2
+    },
+    {
+      "name": "DistributionSpec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 101,
+      "within": 2
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 101,
+      "within": 2
+    },
+    {
+      "name": "DistributionKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 107,
+      "within": 3
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 108,
+      "within": 3
+    },
+    {
+      "name": "RustCrate",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 114,
+      "within": 4
+    },
+    {
+      "name": "GoModule",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 115,
+      "within": 4
+    },
+    {
+      "name": "TypeScriptPackage",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 116,
+      "within": 4
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 120,
+      "within": 4
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 127,
+      "within": 5
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 129,
+      "within": 5
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 129,
+      "within": 5
+    },
+    {
+      "name": "DistributionKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 132,
+      "within": null
+    },
+    {
+      "name": "Into",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 133,
+      "within": 6
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 133,
+      "within": 6
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 133,
+      "within": 6
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 133,
+      "within": 6
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 133,
+      "within": 6
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 134,
+      "within": 6
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 134,
+      "within": 6
+    },
+    {
+      "name": "into",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 135,
+      "within": 6
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 136,
+      "within": 6
+    },
+    {
+      "name": "str",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 136,
+      "within": 6
+    },
+    {
+      "name": "to_owned",
+      "qualifier": "str",
+      "kind": "path",
+      "target": null,
+      "line": 136,
+      "within": 6
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 160,
+      "within": null
+    },
+    {
+      "name": "Module",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 163,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 163,
+      "within": 8
+    },
+    {
+      "name": "Namespace",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 164,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 164,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 165,
+      "within": 8
+    },
+    {
+      "name": "Type",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 165,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 166,
+      "within": 8
+    },
+    {
+      "name": "TypeAlias",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 166,
+      "within": 8
+    },
+    {
+      "name": "Callable",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 167,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 167,
+      "within": 8
+    },
+    {
+      "name": "Field",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 168,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 168,
+      "within": 8
+    },
+    {
+      "name": "Property",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 169,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 169,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 170,
+      "within": 8
+    },
+    {
+      "name": "Variable",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 170,
+      "within": 8
+    },
+    {
+      "name": "Constant",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 171,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 171,
+      "within": 8
+    },
+    {
+      "name": "EnumMember",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 172,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 172,
+      "within": 8
+    },
+    {
+      "name": "Macro",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 173,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 173,
+      "within": 8
+    },
+    {
+      "name": "External",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 174,
+      "within": 8
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 174,
+      "within": 8
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 182,
+      "within": 9
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 186,
+      "within": 9
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 186,
+      "within": 9
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 187,
+      "within": 9
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 188,
+      "within": 9
+    },
+    {
+      "name": "Display",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 191,
+      "within": null
+    },
+    {
+      "name": "Display",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 191,
+      "within": null
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 191,
+      "within": null
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 191,
+      "within": null
+    },
+    {
+      "name": "Formatter",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "Formatter",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "Result",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "write_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 193,
+      "within": 10
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 241,
+      "within": 14
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 242,
+      "within": 14
+    },
+    {
+      "name": "Display",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 245,
+      "within": null
+    },
+    {
+      "name": "Display",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 245,
+      "within": null
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 245,
+      "within": null
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 245,
+      "within": null
+    },
+    {
+      "name": "Formatter",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 246,
+      "within": 15
+    },
+    {
+      "name": "Formatter",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 246,
+      "within": 15
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 246,
+      "within": 15
+    },
+    {
+      "name": "Result",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 246,
+      "within": 15
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 246,
+      "within": 15
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 248,
+      "within": 15
+    },
+    {
+      "name": "Text",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 248,
+      "within": 15
+    },
+    {
+      "name": "write_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 248,
+      "within": 15
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 249,
+      "within": 15
+    },
+    {
+      "name": "Type",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 249,
+      "within": 15
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 249,
+      "within": 15
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 257,
+      "within": 16
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 257,
+      "within": 16
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 264,
+      "within": 17
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 268,
+      "within": 17
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 272,
+      "within": 17
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 273,
+      "within": 17
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 273,
+      "within": 17
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 277,
+      "within": null
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 279,
+      "within": 18
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 279,
+      "within": 18
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 280,
+      "within": 18
+    },
+    {
+      "name": "default",
+      "qualifier": "Self",
+      "kind": "call",
+      "target": null,
+      "line": 280,
+      "within": 18
+    },
+    {
+      "name": "default",
+      "qualifier": "Self",
+      "kind": "path",
+      "target": null,
+      "line": 280,
+      "within": 18
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 280,
+      "within": 18
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 283,
+      "within": 19
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 283,
+      "within": 19
+    },
+    {
+      "name": "Part",
+      "qualifier": "SlotSegment",
+      "kind": "call",
+      "target": null,
+      "line": 284,
+      "within": 19
+    },
+    {
+      "name": "Part",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 284,
+      "within": 19
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 284,
+      "within": 19
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 284,
+      "within": 19
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 284,
+      "within": 19
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 287,
+      "within": 20
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 287,
+      "within": 20
+    },
+    {
+      "name": "Index",
+      "qualifier": "SlotSegment",
+      "kind": "call",
+      "target": null,
+      "line": 288,
+      "within": 20
+    },
+    {
+      "name": "Index",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 288,
+      "within": 20
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 288,
+      "within": 20
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 288,
+      "within": 20
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 291,
+      "within": 21
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 291,
+      "within": 21
+    },
+    {
+      "name": "Element",
+      "qualifier": "SlotSegment",
+      "kind": "call",
+      "target": null,
+      "line": 292,
+      "within": 21
+    },
+    {
+      "name": "Element",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 292,
+      "within": 21
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 292,
+      "within": 21
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 292,
+      "within": 21
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 292,
+      "within": 21
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 295,
+      "within": 22
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 295,
+      "within": 22
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 295,
+      "within": 22
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 296,
+      "within": 22
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 297,
+      "within": 22
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 298,
+      "within": 22
+    },
+    {
+      "name": "Fn",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 302,
+      "within": 23
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 302,
+      "within": 23
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 302,
+      "within": 23
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 303,
+      "within": 23
+    },
+    {
+      "name": "new",
+      "qualifier": "String",
+      "kind": "call",
+      "target": null,
+      "line": 303,
+      "within": 23
+    },
+    {
+      "name": "new",
+      "qualifier": "String",
+      "kind": "path",
+      "target": null,
+      "line": 303,
+      "within": 23
+    },
+    {
+      "name": "Part",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 306,
+      "within": 23
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 306,
+      "within": 23
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 307,
+      "within": 23
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 308,
+      "within": 23
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 310,
+      "within": 23
+    },
+    {
+      "name": "Index",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 312,
+      "within": 23
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 312,
+      "within": 23
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 312,
+      "within": 23
+    },
+    {
+      "name": "Element",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 313,
+      "within": 23
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 313,
+      "within": 23
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 313,
+      "within": 23
+    },
+    {
+      "name": "Base",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 314,
+      "within": 23
+    },
+    {
+      "name": "Base",
+      "qualifier": "SlotSegment",
+      "kind": "type",
+      "target": null,
+      "line": 314,
+      "within": 23
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 314,
+      "within": 23
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 315,
+      "within": 23
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 316,
+      "within": 23
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 316,
+      "within": 23
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 318,
+      "within": 23
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 319,
+      "within": 23
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 319,
+      "within": 23
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 321,
+      "within": 23
+    },
+    {
+      "name": "Fn",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 330,
+      "within": 24
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 330,
+      "within": 24
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 330,
+      "within": 24
+    },
+    {
+      "name": "render",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 331,
+      "within": 24
+    },
+    {
+      "name": "first",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 336,
+      "within": 25
+    },
+    {
+      "name": "Part",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 337,
+      "within": 25
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 337,
+      "within": 25
+    },
+    {
+      "name": "find_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 344,
+      "within": 26
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 344,
+      "within": 26
+    },
+    {
+      "name": "rev",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 344,
+      "within": 26
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 344,
+      "within": 26
+    },
+    {
+      "name": "Part",
+      "qualifier": "SlotSegment",
+      "kind": "path",
+      "target": null,
+      "line": 348,
+      "within": 26
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 348,
+      "within": 26
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 348,
+      "within": 26
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 348,
+      "within": 26
+    },
+    {
+      "name": "Display",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 355,
+      "within": null
+    },
+    {
+      "name": "Display",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 355,
+      "within": null
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 355,
+      "within": null
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 355,
+      "within": null
+    },
+    {
+      "name": "Formatter",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 356,
+      "within": 27
+    },
+    {
+      "name": "Formatter",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 356,
+      "within": 27
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 356,
+      "within": 27
+    },
+    {
+      "name": "Result",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 356,
+      "within": 27
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 356,
+      "within": 27
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 357,
+      "within": 27
+    },
+    {
+      "name": "render",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 357,
+      "within": 27
+    },
+    {
+      "name": "to_string",
+      "qualifier": "TypeText",
+      "kind": "path",
+      "target": null,
+      "line": 357,
+      "within": 27
+    },
+    {
+      "name": "write_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 357,
+      "within": 27
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 364,
+      "within": 28
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 365,
+      "within": 28
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 367,
+      "within": 28
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 367,
+      "within": 28
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 368,
+      "within": 28
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 371,
+      "within": null
+    },
+    {
+      "name": "Item",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 373,
+      "within": 29
+    },
+    {
+      "name": "Iterator",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 373,
+      "within": 29
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 373,
+      "within": 29
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 375,
+      "within": 29
+    },
+    {
+      "name": "Type",
+      "qualifier": "Value",
+      "kind": "path",
+      "target": null,
+      "line": 375,
+      "within": 29
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 375,
+      "within": 29
+    },
+    {
+      "name": "filter_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 378,
+      "within": 29
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 378,
+      "within": 29
+    },
+    {
+      "name": "Base",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 379,
+      "within": 29
+    },
+    {
+      "name": "Base",
+      "qualifier": "SlotSegment",
+      "kind": "type",
+      "target": null,
+      "line": 379,
+      "within": 29
+    },
+    {
+      "name": "SlotSegment",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 379,
+      "within": 29
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 379,
+      "within": 29
+    },
+    {
+      "name": "chain",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 382,
+      "within": 29
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 382,
+      "within": 29
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 382,
+      "within": 29
+    },
+    {
+      "name": "names",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 385,
+      "within": 29
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 393,
+      "within": 30
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 393,
+      "within": 30
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 396,
+      "within": null
+    },
+    {
+      "name": "Into",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 397,
+      "within": 31
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 397,
+      "within": 31
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 397,
+      "within": 31
+    },
+    {
+      "name": "Shape",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 398,
+      "within": 31
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 398,
+      "within": 31
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 398,
+      "within": 31
+    },
+    {
+      "name": "Into",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 401,
+      "within": 32
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 401,
+      "within": 32
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 401,
+      "within": 32
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 401,
+      "within": 32
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 402,
+      "within": 32
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 402,
+      "within": 32
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 405,
+      "within": 32
+    },
+    {
+      "name": "Text",
+      "qualifier": "Value",
+      "kind": "call",
+      "target": null,
+      "line": 405,
+      "within": 32
+    },
+    {
+      "name": "Text",
+      "qualifier": "Value",
+      "kind": "path",
+      "target": null,
+      "line": 405,
+      "within": 32
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 405,
+      "within": 32
+    },
+    {
+      "name": "into",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 405,
+      "within": 32
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 406,
+      "within": 32
+    },
+    {
+      "name": "Resolved",
+      "qualifier": "Evidence",
+      "kind": "path",
+      "target": null,
+      "line": 406,
+      "within": 32
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 410,
+      "within": 33
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 410,
+      "within": 33
+    },
+    {
+      "name": "Term",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 410,
+      "within": 33
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 411,
+      "within": 33
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 414,
+      "within": 33
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 415,
+      "within": 33
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 415,
+      "within": 33
+    },
+    {
+      "name": "is_resolved",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 418,
+      "within": 33
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 419,
+      "within": 33
+    },
+    {
+      "name": "Resolved",
+      "qualifier": "Evidence",
+      "kind": "path",
+      "target": null,
+      "line": 419,
+      "within": 33
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 421,
+      "within": 33
+    },
+    {
+      "name": "Syntactic",
+      "qualifier": "Evidence",
+      "kind": "path",
+      "target": null,
+      "line": 421,
+      "within": 33
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 423,
+      "within": 33
+    },
+    {
+      "name": "Type",
+      "qualifier": "Value",
+      "kind": "call",
+      "target": null,
+      "line": 423,
+      "within": 33
+    },
+    {
+      "name": "Type",
+      "qualifier": "Value",
+      "kind": "path",
+      "target": null,
+      "line": 423,
+      "within": 33
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 423,
+      "within": 33
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 427,
+      "within": 34
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 427,
+      "within": 34
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 428,
+      "within": 34
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 428,
+      "within": 34
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 432,
+      "within": 34
+    },
+    {
+      "name": "Unknown",
+      "qualifier": "Evidence",
+      "kind": "path",
+      "target": null,
+      "line": 432,
+      "within": 34
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 440,
+      "within": 35
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 440,
+      "within": 35
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 442,
+      "within": 35
+    },
+    {
+      "name": "Unknown",
+      "qualifier": "Evidence",
+      "kind": "path",
+      "target": null,
+      "line": 442,
+      "within": 35
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 447,
+      "within": 36
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 447,
+      "within": 36
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 447,
+      "within": 36
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 449,
+      "within": 36
+    },
+    {
+      "name": "element",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 449,
+      "within": 36
+    },
+    {
+      "name": "shape",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 449,
+      "within": 36
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 449,
+      "within": 36
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 455,
+      "within": 37
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 455,
+      "within": 37
+    },
+    {
+      "name": "find",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 456,
+      "within": 37
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 456,
+      "within": 37
+    },
+    {
+      "name": "to_string",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 456,
+      "within": 37
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 463,
+      "within": 38
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 464,
+      "within": 38
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 466,
+      "within": 38
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 466,
+      "within": 38
+    },
+    {
+      "name": "Access",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 467,
+      "within": 38
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 471,
+      "within": 38
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 471,
+      "within": 38
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 508,
+      "within": 40
+    },
+    {
+      "name": "GapReason",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 509,
+      "within": 40
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 511,
+      "within": 40
+    },
+    {
+      "name": "DistributionKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 517,
+      "within": 41
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 519,
+      "within": 41
+    },
+    {
+      "name": "ApiMember",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 521,
+      "within": 41
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 521,
+      "within": 41
+    },
+    {
+      "name": "Gap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 522,
+      "within": 41
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 522,
+      "within": 41
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 528,
+      "within": 42
+    },
+    {
+      "name": "ContextId",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 529,
+      "within": 42
+    },
+    {
+      "name": "DistributionApi",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 531,
+      "within": 42
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 531,
+      "within": 42
+    },
+    {
+      "name": "Analysis",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 540,
+      "within": 43
+    },
+    {
+      "name": "ApiSnapshot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 540,
+      "within": 43
+    },
+    {
+      "name": "ContextSpec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 540,
+      "within": 43
+    },
+    {
+      "name": "Sources",
+      "qualifier": "source",
+      "kind": "path",
+      "target": null,
+      "line": 541,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Sources",
+      "kind": "call",
+      "target": null,
+      "line": 541,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Sources",
+      "kind": "path",
+      "target": null,
+      "line": 541,
+      "within": 43
+    },
+    {
+      "name": "source",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 541,
+      "within": 43
+    },
+    {
+      "name": "duplicated_names",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 542,
+      "within": 43
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 544,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 544,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 544,
+      "within": 43
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 545,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 545,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 545,
+      "within": 43
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 546,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 546,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 546,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 549,
+      "within": 43
+    },
+    {
+      "name": "Rust",
+      "qualifier": "Layout",
+      "kind": "path",
+      "target": null,
+      "line": 549,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 549,
+      "within": 43
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 549,
+      "within": 43
+    },
+    {
+      "name": "Go",
+      "qualifier": "Layout",
+      "kind": "path",
+      "target": null,
+      "line": 550,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 550,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 550,
+      "within": 43
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 550,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 551,
+      "within": 43
+    },
+    {
+      "name": "TypeScript",
+      "qualifier": "Layout",
+      "kind": "path",
+      "target": null,
+      "line": 551,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 551,
+      "within": 43
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 551,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 552,
+      "within": 43
+    },
+    {
+      "name": "Unsupported",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 552,
+      "within": 43
+    },
+    {
+      "name": "Unsupported",
+      "qualifier": "Layout",
+      "kind": "type",
+      "target": null,
+      "line": 552,
+      "within": 43
+    },
+    {
+      "name": "extract",
+      "qualifier": "rust",
+      "kind": "call",
+      "target": null,
+      "line": 555,
+      "within": 43
+    },
+    {
+      "name": "extract",
+      "qualifier": "rust",
+      "kind": "path",
+      "target": null,
+      "line": 555,
+      "within": 43
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 555,
+      "within": 43
+    },
+    {
+      "name": "rust",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 555,
+      "within": 43
+    },
+    {
+      "name": "extract",
+      "qualifier": "go",
+      "kind": "call",
+      "target": null,
+      "line": 556,
+      "within": 43
+    },
+    {
+      "name": "extract",
+      "qualifier": "go",
+      "kind": "path",
+      "target": null,
+      "line": 556,
+      "within": 43
+    },
+    {
+      "name": "go",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 556,
+      "within": 43
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 556,
+      "within": 43
+    },
+    {
+      "name": "extract",
+      "qualifier": "typescript",
+      "kind": "call",
+      "target": null,
+      "line": 557,
+      "within": 43
+    },
+    {
+      "name": "extract",
+      "qualifier": "typescript",
+      "kind": "path",
+      "target": null,
+      "line": 557,
+      "within": 43
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 557,
+      "within": 43
+    },
+    {
+      "name": "typescript",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 557,
+      "within": 43
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 558,
+      "within": 43
+    },
+    {
+      "name": "filter_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 558,
+      "within": 43
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 558,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 562,
+      "within": 43
+    },
+    {
+      "name": "Rust",
+      "qualifier": "Layout",
+      "kind": "path",
+      "target": null,
+      "line": 562,
+      "within": 43
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 562,
+      "within": 43
+    },
+    {
+      "name": "Go",
+      "qualifier": "Layout",
+      "kind": "path",
+      "target": null,
+      "line": 563,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 563,
+      "within": 43
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 563,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 564,
+      "within": 43
+    },
+    {
+      "name": "TypeScript",
+      "qualifier": "Layout",
+      "kind": "path",
+      "target": null,
+      "line": 564,
+      "within": 43
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 564,
+      "within": 43
+    },
+    {
+      "name": "DistributionApi",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 565,
+      "within": 43
+    },
+    {
+      "name": "Layout",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 565,
+      "within": 43
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 565,
+      "within": 43
+    },
+    {
+      "name": "Unsupported",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 565,
+      "within": 43
+    },
+    {
+      "name": "Unsupported",
+      "qualifier": "Layout",
+      "kind": "type",
+      "target": null,
+      "line": 565,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 566,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 567,
+      "within": 43
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 568,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 568,
+      "within": 43
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 568,
+      "within": 43
+    },
+    {
+      "name": "ApiSnapshot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 578,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 579,
+      "within": 43
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 580,
+      "within": 43
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 587,
+      "within": 44
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 587,
+      "within": 44
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 587,
+      "within": 44
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 591,
+      "within": 45
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 593,
+      "within": 45
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 593,
+      "within": 45
+    },
+    {
+      "name": "Exposed",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 598,
+      "within": null
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "Fn",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "Parts",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 599,
+      "within": 46
+    },
+    {
+      "name": "TypeText",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 600,
+      "within": 46
+    },
+    {
+      "name": "render",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 601,
+      "within": 46
+    },
+    {
+      "name": "Entity",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 604,
+      "within": 46
+    },
+    {
+      "name": "Entity",
+      "qualifier": "NameRef",
+      "kind": "type",
+      "target": null,
+      "line": 604,
+      "within": 46
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 604,
+      "within": 46
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 606,
+      "within": 46
+    },
+    {
+      "name": "Entity",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 607,
+      "within": 46
+    },
+    {
+      "name": "Entity",
+      "qualifier": "NameRef",
+      "kind": "type",
+      "target": null,
+      "line": 607,
+      "within": 46
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 607,
+      "within": 46
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 608,
+      "within": 46
+    },
+    {
+      "name": "Unresolved",
+      "qualifier": "NameRef",
+      "kind": "path",
+      "target": null,
+      "line": 608,
+      "within": 46
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 613,
+      "within": 46
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 613,
+      "within": 46
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 613,
+      "within": 46
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 614,
+      "within": 46
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 614,
+      "within": 46
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 615,
+      "within": 46
+    },
+    {
+      "name": "new",
+      "qualifier": "String",
+      "kind": "call",
+      "target": null,
+      "line": 615,
+      "within": 46
+    },
+    {
+      "name": "new",
+      "qualifier": "String",
+      "kind": "path",
+      "target": null,
+      "line": 615,
+      "within": 46
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 616,
+      "within": 46
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 616,
+      "within": 46
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 616,
+      "within": 46
+    },
+    {
+      "name": "leaf",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 621,
+      "within": 46
+    },
+    {
+      "name": "Type",
+      "qualifier": "Value",
+      "kind": "path",
+      "target": null,
+      "line": 627,
+      "within": 46
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 627,
+      "within": 46
+    },
+    {
+      "name": "write",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 627,
+      "within": 46
+    },
+    {
+      "name": "Text",
+      "qualifier": "Value",
+      "kind": "path",
+      "target": null,
+      "line": 628,
+      "within": 46
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 628,
+      "within": 46
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 628,
+      "within": 46
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 629,
+      "within": 46
+    },
+    {
+      "name": "render",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 631,
+      "within": 46
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 632,
+      "within": 46
+    },
+    {
+      "name": "AutoTrait",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 636,
+      "within": 46
+    },
+    {
+      "name": "Evidence",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 636,
+      "within": 46
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 636,
+      "within": 46
+    },
+    {
+      "name": "Unknown",
+      "qualifier": "Evidence",
+      "kind": "path",
+      "target": null,
+      "line": 636,
+      "within": 46
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 638,
+      "within": 46
+    },
+    {
+      "name": "names",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 638,
+      "within": 46
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 645,
+      "within": 46
+    },
+    {
+      "name": "hidden_in",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 645,
+      "within": 46
+    },
+    {
+      "name": "sort",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 648,
+      "within": 46
+    },
+    {
+      "name": "concat",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 649,
+      "within": 46
+    },
+    {
+      "name": "sort",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 650,
+      "within": 46
+    },
+    {
+      "name": "dedup",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 651,
+      "within": 46
+    },
+    {
+      "name": "DistributionApi",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 662,
+      "within": 47
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 662,
+      "within": 47
+    },
+    {
+      "name": "Fn",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 662,
+      "within": 47
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 662,
+      "within": 47
+    },
+    {
+      "name": "Parts",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 662,
+      "within": 47
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 663,
+      "within": 47
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 663,
+      "within": 47
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 663,
+      "within": 47
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 663,
+      "within": 47
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 663,
+      "within": 47
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 663,
+      "within": 47
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 666,
+      "within": 47
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 668,
+      "within": 47
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 668,
+      "within": 47
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 668,
+      "within": 47
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "cloned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "filter_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 669,
+      "within": 47
+    },
+    {
+      "name": "Slot",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 672,
+      "within": 47
+    },
+    {
+      "name": "names",
+      "qualifier": "Slot",
+      "kind": "path",
+      "target": null,
+      "line": 672,
+      "within": 47
+    },
+    {
+      "name": "Entity",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 674,
+      "within": 47
+    },
+    {
+      "name": "Entity",
+      "qualifier": "NameRef",
+      "kind": "type",
+      "target": null,
+      "line": 674,
+      "within": 47
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 674,
+      "within": 47
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 674,
+      "within": 47
+    },
+    {
+      "name": "NameRef",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 675,
+      "within": 47
+    },
+    {
+      "name": "Unresolved",
+      "qualifier": "NameRef",
+      "kind": "path",
+      "target": null,
+      "line": 675,
+      "within": 47
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 678,
+      "within": 47
+    },
+    {
+      "name": "External",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 678,
+      "within": 47
+    },
+    {
+      "name": "Constant",
+      "qualifier": "EntityKind",
+      "kind": "path",
+      "target": null,
+      "line": 679,
+      "within": 47
+    },
+    {
+      "name": "EntityKind",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 679,
+      "within": 47
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 680,
+      "within": 47
+    },
+    {
+      "name": "sort",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 684,
+      "within": 47
+    },
+    {
+      "name": "dedup",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 685,
+      "within": 47
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 690,
+      "within": 47
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 690,
+      "within": 47
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 690,
+      "within": 47
+    },
+    {
+      "name": "Exposed",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 690,
+      "within": 47
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "call",
+      "target": null,
+      "line": 690,
+      "within": 47
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "path",
+      "target": null,
+      "line": 690,
+      "within": 47
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 691,
+      "within": 47
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 691,
+      "within": 47
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 691,
+      "within": 47
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 691,
+      "within": 47
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 691,
+      "within": 47
+    },
+    {
+      "name": "pop",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 697,
+      "within": 47
+    },
+    {
+      "name": "contains_key",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 698,
+      "within": 47
+    },
+    {
+      "name": "describe",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 701,
+      "within": 47
+    },
+    {
+      "name": "Exposed",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 702,
+      "within": 47
+    },
+    {
+      "name": "new",
+      "qualifier": "Exposed",
+      "kind": "call",
+      "target": null,
+      "line": 702,
+      "within": 47
+    },
+    {
+      "name": "new",
+      "qualifier": "Exposed",
+      "kind": "path",
+      "target": null,
+      "line": 702,
+      "within": 47
+    },
+    {
+      "name": "cloned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 703,
+      "within": 47
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 703,
+      "within": 47
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 703,
+      "within": 47
+    },
+    {
+      "name": "insert",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 704,
+      "within": 47
+    },
+    {
+      "name": "digests",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 707,
+      "within": 47
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 709,
+      "within": 47
+    },
+    {
+      "name": "iter_mut",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 709,
+      "within": 47
+    },
+    {
+      "name": "hidden_in",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 714,
+      "within": 47
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 715,
+      "within": 47
+    },
+    {
+      "name": "element",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 715,
+      "within": 47
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "call",
+      "target": null,
+      "line": 715,
+      "within": 47
+    },
+    {
+      "name": "part",
+      "qualifier": "SlotPath",
+      "kind": "path",
+      "target": null,
+      "line": 715,
+      "within": 47
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 716,
+      "within": 47
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 717,
+      "within": 47
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 717,
+      "within": 47
+    },
+    {
+      "name": "text",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 717,
+      "within": 47
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 718,
+      "within": 47
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 718,
+      "within": 47
+    },
+    {
+      "name": "unknown",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 718,
+      "within": 47
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 730,
+      "within": 48
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 730,
+      "within": 48
+    },
+    {
+      "name": "Exposed",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 730,
+      "within": 48
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 730,
+      "within": 48
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 730,
+      "within": 48
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "call",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "path",
+      "target": null,
+      "line": 737,
+      "within": 48
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 738,
+      "within": 48
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 738,
+      "within": 48
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 738,
+      "within": 48
+    },
+    {
+      "name": "Mark",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 738,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "call",
+      "target": null,
+      "line": 738,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "path",
+      "target": null,
+      "line": 738,
+      "within": 48
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 739,
+      "within": 48
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 739,
+      "within": 48
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 739,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 739,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 739,
+      "within": 48
+    },
+    {
+      "name": "keys",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 740,
+      "within": 48
+    },
+    {
+      "name": "contains_key",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 741,
+      "within": 48
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 745,
+      "within": 48
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 745,
+      "within": 48
+    },
+    {
+      "name": "pop",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 746,
+      "within": 48
+    },
+    {
+      "name": "len",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 748,
+      "within": 48
+    },
+    {
+      "name": "Mark",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 749,
+      "within": 48
+    },
+    {
+      "name": "insert",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 754,
+      "within": 48
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 755,
+      "within": 48
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 758,
+      "within": 48
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 759,
+      "within": 48
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 759,
+      "within": 48
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 759,
+      "within": 48
+    },
+    {
+      "name": "get_mut",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 760,
+      "within": 48
+    },
+    {
+      "name": "min",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 761,
+      "within": 48
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 764,
+      "within": 48
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 765,
+      "within": 48
+    },
+    {
+      "name": "get_key_value",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 766,
+      "within": 48
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 766,
+      "within": 48
+    },
+    {
+      "name": "contains_key",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 767,
+      "within": 48
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 767,
+      "within": 48
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 768,
+      "within": 48
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 777,
+      "within": 48
+    },
+    {
+      "name": "rposition",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 777,
+      "within": 48
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 777,
+      "within": 48
+    },
+    {
+      "name": "split_off",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 778,
+      "within": 48
+    },
+    {
+      "name": "sort",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 779,
+      "within": 48
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 780,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "String",
+      "kind": "call",
+      "target": null,
+      "line": 780,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "String",
+      "kind": "path",
+      "target": null,
+      "line": 780,
+      "within": 48
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 782,
+      "within": 48
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 782,
+      "within": 48
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 782,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeSet",
+      "kind": "call",
+      "target": null,
+      "line": 782,
+      "within": 48
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeSet",
+      "kind": "path",
+      "target": null,
+      "line": 782,
+      "within": 48
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 784,
+      "within": 48
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 786,
+      "within": 48
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 787,
+      "within": 48
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 787,
+      "within": 48
+    },
+    {
+      "name": "binary_search",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 790,
+      "within": 48
+    },
+    {
+      "name": "is_err",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 790,
+      "within": 48
+    },
+    {
+      "name": "get",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 794,
+      "within": 48
+    },
+    {
+      "name": "push_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 795,
+      "within": 48
+    },
+    {
+      "name": "as_bytes",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 800,
+      "within": 48
+    },
+    {
+      "name": "hash",
+      "qualifier": "crate",
+      "kind": "path",
+      "target": null,
+      "line": 800,
+      "within": 48
+    },
+    {
+      "name": "hex_sha256",
+      "qualifier": "hash",
+      "kind": "call",
+      "target": null,
+      "line": 800,
+      "within": 48
+    },
+    {
+      "name": "hex_sha256",
+      "qualifier": "hash",
+      "kind": "path",
+      "target": null,
+      "line": 800,
+      "within": 48
+    },
+    {
+      "name": "then",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 800,
+      "within": 48
+    },
+    {
+      "name": "get_mut",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 802,
+      "within": 48
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 805,
+      "within": 48
+    },
+    {
+      "name": "insert",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 805,
+      "within": 48
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 820,
+      "within": 51
+    },
+    {
+      "name": "DistributionSpec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 820,
+      "within": 51
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 820,
+      "within": 51
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 821,
+      "within": 51
+    },
+    {
+      "name": "BTreeMap",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 821,
+      "within": 51
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "call",
+      "target": null,
+      "line": 821,
+      "within": 51
+    },
+    {
+      "name": "new",
+      "qualifier": "BTreeMap",
+      "kind": "path",
+      "target": null,
+      "line": 821,
+      "within": 51
+    },
+    {
+      "name": "entry",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 823,
+      "within": 51
+    },
+    {
+      "name": "or_default",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 823,
+      "within": 51
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 825,
+      "within": 51
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 825,
+      "within": 51
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 825,
+      "within": 51
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 825,
+      "within": 51
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 827,
+      "within": 51
+    },
+    {
+      "name": "DistributionKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 836,
+      "within": 52
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 837,
+      "within": 52
+    },
+    {
+      "name": "Access",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 839,
+      "within": 52
+    },
+    {
+      "name": "DistributionKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 842,
+      "within": 52
+    },
+    {
+      "name": "EntityKey",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 843,
+      "within": 52
+    },
+    {
+      "name": "SlotPath",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 844,
+      "within": 52
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 845,
+      "within": 52
+    },
+    {
+      "name": "Value",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 846,
+      "within": 52
+    },
+    {
+      "name": "ApiSnapshot",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 850,
+      "within": null
+    },
+    {
+      "name": "ApiObservation",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 853,
+      "within": 53
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 853,
+      "within": 53
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 854,
+      "within": 53
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 854,
+      "within": 53
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 854,
+      "within": 53
+    },
+    {
+      "name": "ApiObservation",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 858,
+      "within": 53
+    },
+    {
+      "name": "PublicApiMember",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 858,
+      "within": 53
+    },
+    {
+      "name": "PublicApiMember",
+      "qualifier": "ApiObservation",
+      "kind": "type",
+      "target": null,
+      "line": 858,
+      "within": 53
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 858,
+      "within": 53
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 865,
+      "within": 53
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 865,
+      "within": 53
+    },
+    {
+      "name": "Library",
+      "qualifier": "SlotClass",
+      "kind": "path",
+      "target": null,
+      "line": 867,
+      "within": 53
+    },
+    {
+      "name": "SlotClass",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 867,
+      "within": 53
+    },
+    {
+      "name": "ApiObservation",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 870,
+      "within": 53
+    },
+    {
+      "name": "Signature",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 870,
+      "within": 53
+    },
+    {
+      "name": "Signature",
+      "qualifier": "ApiObservation",
+      "kind": "type",
+      "target": null,
+      "line": 870,
+      "within": 53
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 870,
+      "within": 53
+    }
+  ],
+  "imports": [
+    {
+      "local_name": "Analysis",
+      "path": [
+        "Analysis"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ApiChange",
+      "path": [
+        "compare",
+        "ApiChange"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ApiDelta",
+      "path": [
+        "compare",
+        "ApiDelta"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Assessment",
+      "path": [
+        "assess",
+        "Assessment"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "BTreeMap",
+      "path": [
+        "std",
+        "collections",
+        "BTreeMap"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "BTreeSet",
+      "path": [
+        "std",
+        "collections",
+        "BTreeSet"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Deserialize",
+      "path": [
+        "serde",
+        "Deserialize"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "DistributionAssessment",
+      "path": [
+        "assess",
+        "DistributionAssessment"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "DistributionDelta",
+      "path": [
+        "compare",
+        "DistributionDelta"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Edition",
+      "path": [
+        "rust",
+        "Edition"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "GoModule",
+      "path": [
+        "go",
+        "GoModule"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Judgement",
+      "path": [
+        "assess",
+        "Judgement"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Limit",
+      "path": [
+        "assess",
+        "Limit"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "ModuleMode",
+      "path": [
+        "typescript",
+        "ModuleMode"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "NameRef",
+      "path": [
+        "text",
+        "NameRef"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Outcome",
+      "path": [
+        "assess",
+        "Outcome"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Presence",
+      "path": [
+        "compare",
+        "Presence"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "RustCrate",
+      "path": [
+        "rust",
+        "RustCrate"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Serialize",
+      "path": [
+        "serde",
+        "Serialize"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "SetItem",
+      "path": [
+        "text",
+        "SetItem"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Term",
+      "path": [
+        "text",
+        "Term"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "TypeScriptEntry",
+      "path": [
+        "typescript",
+        "TypeScriptEntry"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "TypeScriptPackage",
+      "path": [
+        "typescript",
+        "TypeScriptPackage"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "TypeText",
+      "path": [
+        "text",
+        "TypeText"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "Verdict",
+      "path": [
+        "assess",
+        "Verdict"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "assess",
+      "path": [
+        "assess",
+        "assess"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "compare",
+      "path": [
+        "compare",
+        "compare"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "fmt",
+      "path": [
+        "std",
+        "fmt"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "go_target_tags",
+      "path": [
+        "go",
+        "go_target_tags"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "rust_target_cfg",
+      "path": [
+        "rust",
+        "rust_target_cfg"
+      ],
+      "kind": "binding"
+    }
+  ],
+  "module_segments": [
+    "api"
+  ]
+}
