@@ -1,0 +1,2542 @@
+{
+  "path": "crates/beholder/src/api/rust/attributes.rs",
+  "language": "rust",
+  "content_hash": "a02e9b641d8de710d3ae13a44d9e768bb31eb725d825ec38c4299f99a4bc2e02",
+  "tier": 1,
+  "density": 36.33295,
+  "lines": 331,
+  "symbols": [
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:type:Meta",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Meta",
+      "qualified_path": "Meta",
+      "discriminator": null,
+      "start_line": 8,
+      "start_column": 0,
+      "end_line": 12,
+      "end_column": 1,
+      "declaration": {
+        "line": 8,
+        "start_column": 18,
+        "end_column": 22
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "9bee56ac824dc30f198cc817660fc94f6c60f18d22554f4a4961b6d69f2f2a8b",
+      "body_fingerprint": "b2318740c937bcb6b02d84bed49736600eb9e836d71523d51e538f227437b6ed"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:<Meta as fmt::Display>::fmt",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "fmt",
+      "qualified_path": "<Meta as fmt::Display>::fmt",
+      "discriminator": null,
+      "start_line": 15,
+      "start_column": 4,
+      "end_line": 25,
+      "end_column": 5,
+      "declaration": {
+        "line": 15,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 2,
+      "tier": 1,
+      "content_fingerprint": "6d5f0857fcfadfd33b42c522eebde7535f11d47e2685b4c9cd80b2f5b8d43481",
+      "body_fingerprint": "8f7e9b0269eb5239f50b49eff06063967b76655e3d8c36e0c2cdcaa28c058a14"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Meta::parse",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "parse",
+      "qualified_path": "Meta::parse",
+      "discriminator": null,
+      "start_line": 30,
+      "start_column": 4,
+      "end_line": 33,
+      "end_column": 5,
+      "declaration": {
+        "line": 30,
+        "start_column": 11,
+        "end_column": 16
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "97e9ee8016fb6d5372d6076531f6e14f2d2736997f753e3c8bb55d05931c77c1",
+      "body_fingerprint": "e93ace144a091b5fcefbed644790e5f44726d32c7686fff0a8988d0ce77b8200"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Meta::unset_options",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "unset_options",
+      "qualified_path": "Meta::unset_options",
+      "discriminator": null,
+      "start_line": 37,
+      "start_column": 4,
+      "end_line": 73,
+      "end_column": 5,
+      "declaration": {
+        "line": 37,
+        "start_column": 11,
+        "end_column": 24
+      },
+      "cognitive_complexity": 2,
+      "tier": 1,
+      "content_fingerprint": "2df6789f5ff852ef2cba219518f02ec8d6c2e0963ed7e8a4ddf384f6a6b2d02b",
+      "body_fingerprint": "7702f67c062d5d1cb1413f312d8eef3db822c6f8328aef7e8710c069c850187e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Meta::missing_options",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "missing_options",
+      "qualified_path": "Meta::missing_options",
+      "discriminator": null,
+      "start_line": 77,
+      "start_column": 4,
+      "end_line": 86,
+      "end_column": 5,
+      "declaration": {
+        "line": 77,
+        "start_column": 7,
+        "end_column": 22
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "36ba388190b285de270bc7cc9fbc3f27fda2ee8047e852cc4b62e6984d4e3713",
+      "body_fingerprint": "6b37e8a52e151275ad47482222d7f936c06003403377c133ec12a2cc598c08d4"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Meta::holds",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "holds",
+      "qualified_path": "Meta::holds",
+      "discriminator": null,
+      "start_line": 89,
+      "start_column": 4,
+      "end_line": 102,
+      "end_column": 5,
+      "declaration": {
+        "line": 89,
+        "start_column": 11,
+        "end_column": 16
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "01532fd9c1a91cd13887aea4f290c41bbaaf81d2dbd212c84e36a74e6183d10c",
+      "body_fingerprint": "fa33d7cc4832419c98a5f1438ba8f4897305fe3ca17875108866ae8c541f7b7a"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:type:Tokens",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Tokens",
+      "qualified_path": "Tokens",
+      "discriminator": null,
+      "start_line": 105,
+      "start_column": 0,
+      "end_line": 105,
+      "end_column": 62,
+      "declaration": {
+        "line": 105,
+        "start_column": 5,
+        "end_column": 11
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "b51e6ea636e62e5ba280e565aae2fd8b58fdb585fb78a8ccfe203042d1c6090b",
+      "body_fingerprint": "48d1104abf67b717f51b1987b9e5d795dff364b983ff4ed1e0938aa6a0425fc4"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:tokens",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "tokens",
+      "qualified_path": "tokens",
+      "discriminator": null,
+      "start_line": 107,
+      "start_column": 0,
+      "end_line": 134,
+      "end_column": 1,
+      "declaration": {
+        "line": 107,
+        "start_column": 3,
+        "end_column": 9
+      },
+      "cognitive_complexity": 18,
+      "tier": 1,
+      "content_fingerprint": "9793f49287547a5573017e6a32d64985704762c9ae7811046ab65a93a2b92736",
+      "body_fingerprint": "f1a067b23e409183f838d42a92e0338289c6b7a2a279d83722228d8aef08dd59"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:meta",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "meta",
+      "qualified_path": "meta",
+      "discriminator": null,
+      "start_line": 136,
+      "start_column": 0,
+      "end_line": 171,
+      "end_column": 1,
+      "declaration": {
+        "line": 136,
+        "start_column": 3,
+        "end_column": 7
+      },
+      "cognitive_complexity": 8,
+      "tier": 1,
+      "content_fingerprint": "259d56721c872745713dd6cc5d6730eb6480c302023f0531a4b9b9e8a984f6d8",
+      "body_fingerprint": "0b5fb49e8a0fad2f8c1b24543dce5ffbe49e672bda9e4dc89895a71be7e9a70c"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:type:Attributes",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "type",
+      "name": "Attributes",
+      "qualified_path": "Attributes",
+      "discriminator": null,
+      "start_line": 175,
+      "start_column": 0,
+      "end_line": 175,
+      "end_column": 44,
+      "declaration": {
+        "line": 175,
+        "start_column": 18,
+        "end_column": 28
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "54dd175a2d0de4e59b6c925e9e3527cd0bc211fe0148cb65cbf56f4fcb198fa6",
+      "body_fingerprint": "06d9e0a1db75159aabfb152d924a2bb8644c24f6b06a24c80d731cc388295aed"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::add",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "add",
+      "qualified_path": "Attributes::add",
+      "discriminator": null,
+      "start_line": 180,
+      "start_column": 4,
+      "end_line": 195,
+      "end_column": 5,
+      "declaration": {
+        "line": 180,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 6,
+      "tier": 1,
+      "content_fingerprint": "3d139a762c1e89440ffb2d94466075c6c82640665c5a557cf1cbf3731c5c60e4",
+      "body_fingerprint": "e6ff1589b5e35a8e920c5962150d19bbd3a17423bc38e6b32c6c7d46352a21ff"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::enabled",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "enabled",
+      "qualified_path": "Attributes::enabled",
+      "discriminator": null,
+      "start_line": 197,
+      "start_column": 4,
+      "end_line": 200,
+      "end_column": 5,
+      "declaration": {
+        "line": 197,
+        "start_column": 11,
+        "end_column": 18
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "a3825ee234431c27aba7ba64e3152835482cf68f35a5dce0962f71a3bf72a94c",
+      "body_fingerprint": "d44396990ed7d52a83d669ad31475645e1ea7a33ff406d5311b2c0a8c19d90a1"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::unset_options",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "unset_options",
+      "qualified_path": "Attributes::unset_options",
+      "discriminator": null,
+      "start_line": 204,
+      "start_column": 4,
+      "end_line": 224,
+      "end_column": 5,
+      "declaration": {
+        "line": 204,
+        "start_column": 11,
+        "end_column": 24
+      },
+      "cognitive_complexity": 3,
+      "tier": 1,
+      "content_fingerprint": "595d3272144261507121ceeaff927a295b60e64b1aa356085adabfd16c1ba49e",
+      "body_fingerprint": "42d743e7536e97f3c08bb116c7fb1ae113d1002aa979377a508c2252aaa0c42f"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::can_rewrite",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "can_rewrite",
+      "qualified_path": "Attributes::can_rewrite",
+      "discriminator": null,
+      "start_line": 228,
+      "start_column": 4,
+      "end_line": 230,
+      "end_column": 5,
+      "declaration": {
+        "line": 228,
+        "start_column": 11,
+        "end_column": 22
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "da0c1fd723b085be6d08597c86443a2e9afab6d2d6af8a04cd46c408e100d5df",
+      "body_fingerprint": "44a64365f9b02f61c62882a427b9b4f0ba19d6c6b404f0c55b6509e7f37e2c74"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::named",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "named",
+      "qualified_path": "Attributes::named",
+      "discriminator": null,
+      "start_line": 232,
+      "start_column": 4,
+      "end_line": 234,
+      "end_column": 5,
+      "declaration": {
+        "line": 232,
+        "start_column": 11,
+        "end_column": 16
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "37012ddc5380ef375adea270520dbcd07d6e656b98b9ef02e758c5955db4c1cc",
+      "body_fingerprint": "24cb3b3042dca1930afce9925c748b2b91716c40ea4aabcc90990874f2af4ea5"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::has",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "has",
+      "qualified_path": "Attributes::has",
+      "discriminator": null,
+      "start_line": 236,
+      "start_column": 4,
+      "end_line": 238,
+      "end_column": 5,
+      "declaration": {
+        "line": 236,
+        "start_column": 11,
+        "end_column": 14
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "59e6bf913c257578d69bbb64cd0712cddcdab1446b1e7768221ac6a1fc6b500b",
+      "body_fingerprint": "6e70e5b991c37e954e791913900ab275f3406517f032d80c8b183606eeb0f73f"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::derives",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "derives",
+      "qualified_path": "Attributes::derives",
+      "discriminator": null,
+      "start_line": 240,
+      "start_column": 4,
+      "end_line": 243,
+      "end_column": 5,
+      "declaration": {
+        "line": 240,
+        "start_column": 11,
+        "end_column": 18
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "0eb4ace2008aaa1674f16b81c8e474496a1399a28302f50e8337dcafebcce36d",
+      "body_fingerprint": "a59b5a4a6bb3d2cd83cf00a066193425e55c3a314d07bab8fb9078a3925d26a1"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:Attributes::macros",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "macros",
+      "qualified_path": "Attributes::macros",
+      "discriminator": null,
+      "start_line": 248,
+      "start_column": 4,
+      "end_line": 256,
+      "end_column": 5,
+      "declaration": {
+        "line": 248,
+        "start_column": 11,
+        "end_column": 17
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "a73193832ed5569114e96019cc29c95381de3077a652d8b5b8bf95ae135c52ae",
+      "body_fingerprint": "d5bd8a660fb6b7f2af8f98726f03dd4dbad0288a8a9062bdf1d90a60643fb9b5"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:changes_an_api",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "changes_an_api",
+      "qualified_path": "changes_an_api",
+      "discriminator": null,
+      "start_line": 260,
+      "start_column": 0,
+      "end_line": 265,
+      "end_column": 1,
+      "declaration": {
+        "line": 260,
+        "start_column": 3,
+        "end_column": 17
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "9de7d84ce41a55e071e1876b9cc4c497823d42e902c745b51957fd94c7d232b2",
+      "body_fingerprint": "8fd8d9a0a4dcadac9362f38a8176bc5774060b6a2329cc68d32196e1f21d8fb5"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:is_builtin",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "is_builtin",
+      "qualified_path": "is_builtin",
+      "discriminator": null,
+      "start_line": 267,
+      "start_column": 0,
+      "end_line": 327,
+      "end_column": 1,
+      "declaration": {
+        "line": 267,
+        "start_column": 3,
+        "end_column": 13
+      },
+      "cognitive_complexity": 1,
+      "tier": 1,
+      "content_fingerprint": "555d5a998190aa97cb13ee51ea3dacb53e66f96fecf7cb8cada43b8f2d27b324",
+      "body_fingerprint": "f77a278e2cd638e03fcd56701120ba23801c6c7bfb822737a7d4ac08f0d6f338"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:tests::cfg",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "cfg",
+      "qualified_path": "tests::cfg",
+      "discriminator": null,
+      "start_line": 333,
+      "start_column": 4,
+      "end_line": 335,
+      "end_column": 5,
+      "declaration": {
+        "line": 333,
+        "start_column": 7,
+        "end_column": 10
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "05ab23c407ad88435a6041a47b7c31aeb001481a6c6d8dbaa44a3d94f4093dbe",
+      "body_fingerprint": "49d0bb0be16f4bd4087fba934fcb1028a0d6b15cd0ff01fcdffc59611c236b9e"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:tests::predicates_read_names_values_and_combinations",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "predicates_read_names_values_and_combinations",
+      "qualified_path": "tests::predicates_read_names_values_and_combinations",
+      "discriminator": null,
+      "start_line": 338,
+      "start_column": 4,
+      "end_line": 344,
+      "end_column": 5,
+      "declaration": {
+        "line": 338,
+        "start_column": 7,
+        "end_column": 52
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "1f4d36bea26f9d4ac32c644fe0517c2892f134938a39f8b8c50d6af58ff43660",
+      "body_fingerprint": "b9002a5cc393cff74f19fdb081d8b611e9a5bff709fe816ea8a1193b8889bb6c"
+    },
+    {
+      "id": "rust:crates/beholder/src/api/rust/attributes.rs:function:tests::cfg_attr_adds_its_attributes_only_when_it_holds",
+      "path": "crates/beholder/src/api/rust/attributes.rs",
+      "language": "rust",
+      "kind": "function",
+      "name": "cfg_attr_adds_its_attributes_only_when_it_holds",
+      "qualified_path": "tests::cfg_attr_adds_its_attributes_only_when_it_holds",
+      "discriminator": null,
+      "start_line": 347,
+      "start_column": 4,
+      "end_line": 355,
+      "end_column": 5,
+      "declaration": {
+        "line": 347,
+        "start_column": 7,
+        "end_column": 54
+      },
+      "cognitive_complexity": 0,
+      "tier": 1,
+      "content_fingerprint": "8e3eb734b5310496aa2b4925379f1fe3e35732c996522ed6928284b359e19e8a",
+      "body_fingerprint": "ba7aa07017ed06048987526d361399f6643da48a363a15b00ce899f7c269fc3d"
+    }
+  ],
+  "occurrences": [
+    {
+      "name": "BTreeSet",
+      "qualifier": "collections",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "collections",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 3,
+      "within": null
+    },
+    {
+      "name": "fmt",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 4,
+      "within": null
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 4,
+      "within": null
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 9,
+      "within": 0
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 10,
+      "within": 0
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 10,
+      "within": 0
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 11,
+      "within": 0
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 11,
+      "within": 0
+    },
+    {
+      "name": "Display",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": null
+    },
+    {
+      "name": "Display",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": null
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": null
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 14,
+      "within": null
+    },
+    {
+      "name": "Formatter",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 15,
+      "within": 1
+    },
+    {
+      "name": "Formatter",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 15,
+      "within": 1
+    },
+    {
+      "name": "Result",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 15,
+      "within": 1
+    },
+    {
+      "name": "Result",
+      "qualifier": "fmt",
+      "kind": "type",
+      "target": null,
+      "line": 15,
+      "within": 1
+    },
+    {
+      "name": "fmt",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 15,
+      "within": 1
+    },
+    {
+      "name": "write_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 16,
+      "within": 1
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 20,
+      "within": 1
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "ToString",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "to_string",
+      "qualifier": "ToString",
+      "kind": "path",
+      "target": null,
+      "line": 21,
+      "within": 1
+    },
+    {
+      "name": "Ok",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 24,
+      "within": 1
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 28,
+      "within": null
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 30,
+      "within": 2
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "self_type",
+      "target": "enclosing_scope",
+      "line": 30,
+      "within": 2
+    },
+    {
+      "name": "Self",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 30,
+      "within": 2
+    },
+    {
+      "name": "into_iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 31,
+      "within": 2
+    },
+    {
+      "name": "peekable",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 31,
+      "within": 2
+    },
+    {
+      "name": "tokens",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 31,
+      "within": 2
+    },
+    {
+      "name": "meta",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 32,
+      "within": 2
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 37,
+      "within": 3
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 37,
+      "within": 3
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 37,
+      "within": 3
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 59,
+      "within": 3
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 60,
+      "within": 3
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 60,
+      "within": 3
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 60,
+      "within": 3
+    },
+    {
+      "name": "unset_options",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 63,
+      "within": 3
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 65,
+      "within": 3
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 65,
+      "within": 3
+    },
+    {
+      "name": "starts_with",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 65,
+      "within": 3
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": 3
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 66,
+      "within": 3
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 66,
+      "within": 3
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 77,
+      "within": 4
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 77,
+      "within": 4
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 77,
+      "within": 4
+    },
+    {
+      "name": "unset_options",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 78,
+      "within": 4
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 79,
+      "within": 4
+    },
+    {
+      "name": "cloned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 80,
+      "within": 4
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 80,
+      "within": 4
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 80,
+      "within": 4
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 81,
+      "within": 4
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 84,
+      "within": 4
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 84,
+      "within": 4
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 84,
+      "within": 4
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 89,
+      "within": 5
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 89,
+      "within": 5
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 90,
+      "within": 5
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 91,
+      "within": 5
+    },
+    {
+      "name": "all",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 92,
+      "within": 5
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 92,
+      "within": 5
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 93,
+      "within": 5
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 93,
+      "within": 5
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 94,
+      "within": 5
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 94,
+      "within": 5
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 98,
+      "within": 5
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 99,
+      "within": 5
+    },
+    {
+      "name": "IntoIter",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "IntoIter",
+      "qualifier": "vec",
+      "kind": "type",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "Peekable",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "Peekable",
+      "qualifier": "iter",
+      "kind": "type",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "iter",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "std",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "vec",
+      "qualifier": "std",
+      "kind": "path",
+      "target": null,
+      "line": 105,
+      "within": 6
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 107,
+      "within": 7
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 107,
+      "within": 7
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 108,
+      "within": 7
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 108,
+      "within": 7
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 108,
+      "within": 7
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 108,
+      "within": 7
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 108,
+      "within": 7
+    },
+    {
+      "name": "chars",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 109,
+      "within": 7
+    },
+    {
+      "name": "peekable",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 109,
+      "within": 7
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 110,
+      "within": 7
+    },
+    {
+      "name": "is_whitespace",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 111,
+      "within": 7
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 114,
+      "within": 7
+    },
+    {
+      "name": "from",
+      "qualifier": "String",
+      "kind": "call",
+      "target": null,
+      "line": 114,
+      "within": 7
+    },
+    {
+      "name": "from",
+      "qualifier": "String",
+      "kind": "path",
+      "target": null,
+      "line": 114,
+      "within": 7
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 116,
+      "within": 7
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 117,
+      "within": 7
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 119,
+      "within": 7
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 119,
+      "within": 7
+    },
+    {
+      "name": "is_alphanumeric",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 124,
+      "within": 7
+    },
+    {
+      "name": "is_alphanumeric",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 126,
+      "within": 7
+    },
+    {
+      "name": "next_if",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 126,
+      "within": 7
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 128,
+      "within": 7
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 131,
+      "within": 7
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 136,
+      "within": 8
+    },
+    {
+      "name": "Option",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 136,
+      "within": 8
+    },
+    {
+      "name": "Tokens",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 136,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 137,
+      "within": 8
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 138,
+      "within": 8
+    },
+    {
+      "name": "peek",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 138,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 139,
+      "within": 8
+    },
+    {
+      "name": "meta",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 140,
+      "within": 8
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 142,
+      "within": 8
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 143,
+      "within": 8
+    },
+    {
+      "name": "trim_start_matches",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 143,
+      "within": 8
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 144,
+      "within": 8
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 144,
+      "within": 8
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 144,
+      "within": 8
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 147,
+      "within": 8
+    },
+    {
+      "name": "as_str",
+      "qualifier": "String",
+      "kind": "path",
+      "target": null,
+      "line": 147,
+      "within": 8
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 147,
+      "within": 8
+    },
+    {
+      "name": "peek",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 147,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 149,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 150,
+      "within": 8
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 151,
+      "within": 8
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 151,
+      "within": 8
+    },
+    {
+      "name": "trim_matches",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 151,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 154,
+      "within": 8
+    },
+    {
+      "name": "peek",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 155,
+      "within": 8
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 156,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 158,
+      "within": 8
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 162,
+      "within": 8
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 164,
+      "within": 8
+    },
+    {
+      "name": "meta",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 164,
+      "within": 8
+    },
+    {
+      "name": "Some",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 170,
+      "within": 8
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 175,
+      "within": 9
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 175,
+      "within": 9
+    },
+    {
+      "name": "Attributes",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 177,
+      "within": null
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 180,
+      "within": 10
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 180,
+      "within": 10
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 180,
+      "within": 10
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 182,
+      "within": 10
+    },
+    {
+      "name": "split_first",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 185,
+      "within": 10
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 188,
+      "within": 10
+    },
+    {
+      "name": "add",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 190,
+      "within": 10
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 190,
+      "within": 10
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "is_empty",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "missing_options",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 192,
+      "within": 10
+    },
+    {
+      "name": "push",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 193,
+      "within": 10
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 197,
+      "within": 11
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 197,
+      "within": 11
+    },
+    {
+      "name": "all",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 198,
+      "within": 11
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 198,
+      "within": 11
+    },
+    {
+      "name": "all",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 199,
+      "within": 11
+    },
+    {
+      "name": "holds",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 199,
+      "within": 11
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 199,
+      "within": 11
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 204,
+      "within": 12
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 204,
+      "within": 12
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 204,
+      "within": 12
+    },
+    {
+      "name": "enabled",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 205,
+      "within": 12
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 206,
+      "within": 12
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 206,
+      "within": 12
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 206,
+      "within": 12
+    },
+    {
+      "name": "first",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 208,
+      "within": 12
+    },
+    {
+      "name": "missing_options",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 209,
+      "within": 12
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 212,
+      "within": 12
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 212,
+      "within": 12
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 212,
+      "within": 12
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 212,
+      "within": 12
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 212,
+      "within": 12
+    },
+    {
+      "name": "unset_options",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 215,
+      "within": 12
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 217,
+      "within": 12
+    },
+    {
+      "name": "cloned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 218,
+      "within": 12
+    },
+    {
+      "name": "extend",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 218,
+      "within": 12
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 218,
+      "within": 12
+    },
+    {
+      "name": "enabled",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 219,
+      "within": 12
+    },
+    {
+      "name": "Vec",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 222,
+      "within": 12
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "call",
+      "target": null,
+      "line": 222,
+      "within": 12
+    },
+    {
+      "name": "new",
+      "qualifier": "Vec",
+      "kind": "path",
+      "target": null,
+      "line": 222,
+      "within": 12
+    },
+    {
+      "name": "has",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 229,
+      "within": 13
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 229,
+      "within": 13
+    },
+    {
+      "name": "macros",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 229,
+      "within": 13
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 229,
+      "within": 13
+    },
+    {
+      "name": "Item",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 232,
+      "within": 14
+    },
+    {
+      "name": "Iterator",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 232,
+      "within": 14
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 232,
+      "within": 14
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 233,
+      "within": 14
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 233,
+      "within": 14
+    },
+    {
+      "name": "is_some",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 237,
+      "within": 15
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 237,
+      "within": 15
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 237,
+      "within": 15
+    },
+    {
+      "name": "Item",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 240,
+      "within": 16
+    },
+    {
+      "name": "Iterator",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 240,
+      "within": 16
+    },
+    {
+      "name": "flat_map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 241,
+      "within": 16
+    },
+    {
+      "name": "named",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 241,
+      "within": 16
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 242,
+      "within": 16
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 242,
+      "within": 16
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 242,
+      "within": 16
+    },
+    {
+      "name": "Item",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 248,
+      "within": 17
+    },
+    {
+      "name": "Iterator",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 248,
+      "within": 17
+    },
+    {
+      "name": "any",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 249,
+      "within": 17
+    },
+    {
+      "name": "derives",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 249,
+      "within": 17
+    },
+    {
+      "name": "derive",
+      "qualifier": "standard",
+      "kind": "call",
+      "target": null,
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "derive",
+      "qualifier": "standard",
+      "kind": "path",
+      "target": null,
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "is_none",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "next",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "rsplit",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "standard",
+      "qualifier": "super",
+      "kind": "path",
+      "target": null,
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "unwrap_or",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 251,
+      "within": 17
+    },
+    {
+      "name": "filter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 252,
+      "within": 17
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 252,
+      "within": 17
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 252,
+      "within": 17
+    },
+    {
+      "name": "as_str",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 254,
+      "within": 17
+    },
+    {
+      "name": "is_builtin",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 255,
+      "within": 17
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 260,
+      "within": 18
+    },
+    {
+      "name": "is_builtin",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 264,
+      "within": 18
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 323,
+      "within": 19
+    },
+    {
+      "name": "is_some_and",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 324,
+      "within": 19
+    },
+    {
+      "name": "split_once",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 324,
+      "within": 19
+    },
+    {
+      "name": "contains",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 326,
+      "within": 19
+    },
+    {
+      "name": "BTreeSet",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 333,
+      "within": 20
+    },
+    {
+      "name": "String",
+      "qualifier": null,
+      "kind": "type",
+      "target": null,
+      "line": 333,
+      "within": 20
+    },
+    {
+      "name": "collect",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 334,
+      "within": 20
+    },
+    {
+      "name": "iter",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 334,
+      "within": 20
+    },
+    {
+      "name": "map",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 334,
+      "within": 20
+    },
+    {
+      "name": "to_owned",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 334,
+      "within": 20
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 340,
+      "within": 21
+    },
+    {
+      "name": "parse",
+      "qualifier": "Meta",
+      "kind": "call",
+      "target": null,
+      "line": 340,
+      "within": 21
+    },
+    {
+      "name": "parse",
+      "qualifier": "Meta",
+      "kind": "path",
+      "target": null,
+      "line": 340,
+      "within": 21
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 340,
+      "within": 21
+    },
+    {
+      "name": "Meta",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 348,
+      "within": 22
+    },
+    {
+      "name": "parse",
+      "qualifier": "Meta",
+      "kind": "call",
+      "target": null,
+      "line": 348,
+      "within": 22
+    },
+    {
+      "name": "parse",
+      "qualifier": "Meta",
+      "kind": "path",
+      "target": null,
+      "line": 348,
+      "within": 22
+    },
+    {
+      "name": "Attributes",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 349,
+      "within": 22
+    },
+    {
+      "name": "default",
+      "qualifier": "Attributes",
+      "kind": "call",
+      "target": null,
+      "line": 349,
+      "within": 22
+    },
+    {
+      "name": "default",
+      "qualifier": "Attributes",
+      "kind": "path",
+      "target": null,
+      "line": 349,
+      "within": 22
+    },
+    {
+      "name": "add",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 350,
+      "within": 22
+    },
+    {
+      "name": "cfg",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 350,
+      "within": 22
+    },
+    {
+      "name": "clone",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 350,
+      "within": 22
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 350,
+      "within": 22
+    },
+    {
+      "name": "Attributes",
+      "qualifier": null,
+      "kind": "path",
+      "target": null,
+      "line": 352,
+      "within": 22
+    },
+    {
+      "name": "default",
+      "qualifier": "Attributes",
+      "kind": "call",
+      "target": null,
+      "line": 352,
+      "within": 22
+    },
+    {
+      "name": "default",
+      "qualifier": "Attributes",
+      "kind": "path",
+      "target": null,
+      "line": 352,
+      "within": 22
+    },
+    {
+      "name": "add",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 353,
+      "within": 22
+    },
+    {
+      "name": "cfg",
+      "qualifier": null,
+      "kind": "call",
+      "target": null,
+      "line": 353,
+      "within": 22
+    },
+    {
+      "name": "unwrap",
+      "qualifier": null,
+      "kind": "method",
+      "target": "scoped",
+      "line": 353,
+      "within": 22
+    }
+  ],
+  "imports": [
+    {
+      "local_name": "BTreeSet",
+      "path": [
+        "std",
+        "collections",
+        "BTreeSet"
+      ],
+      "kind": "binding"
+    },
+    {
+      "local_name": "fmt",
+      "path": [
+        "std",
+        "fmt"
+      ],
+      "kind": "binding"
+    }
+  ],
+  "module_segments": [
+    "api",
+    "rust",
+    "attributes"
+  ]
+}
