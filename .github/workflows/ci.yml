@@ -63,4 +63,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
+          # Use a matching runner-cached Node before querying the remote manifest.
+          check-latest: false
       - run: npm test --prefix npm
