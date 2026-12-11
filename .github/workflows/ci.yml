@@ -29,7 +29,7 @@ jobs:
           go install github.com/go-task/task/v3/cmd/task@v3.54.0
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           go install github.com/mikefarah/yq/v4@v4.54.1
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2
         with:
           tool: shellcheck
           fallback: none
