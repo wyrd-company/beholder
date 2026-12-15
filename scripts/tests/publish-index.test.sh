@@ -79,7 +79,8 @@ run_fetch "$work/first" > "$work/cold" 2>&1 || fail "a cold start must not fail"
 grep -q 'cold start' "$work/cold" || fail "the cold start should say so: $(cat "$work/cold")"
 if grep -q '::warning' "$work/cold"; then fail "an empty remote is not a fault"; fi
 
-run_publish "$work/first" | grep -q 'no index to publish' \
+run_publish "$work/first" > "$work/unindexed" || fail "an unindexed repository should not fail"
+grep -q 'no index to publish' "$work/unindexed" \
   || fail "an unindexed repository should have nothing to publish"
 
 # A remote that cannot be reached looks the same from a distance and is not the
@@ -119,7 +120,8 @@ fi
 grep -q 'not accepted here' "$work/publish-guarded" \
   || fail "the remote's reason should be shown: $(cat "$work/publish-guarded")"
 
-run_publish "$work/first" | grep -q 'published' || fail "the first publish should succeed"
+run_publish "$work/first" > "$work/first-publish" || fail "the first publish should succeed"
+grep -q 'published' "$work/first-publish" || fail "the first publish should report success"
 
 # A second machine cold-starts from the remote and finds the work already done.
 clone second
@@ -142,7 +144,8 @@ printf 'two\n' >> "$work/second/assets/data.txt"
 git -C "$work/second" commit -qam 'update data'
 ( cd "$work/second" && "$beholder" index --store --use-store --out-dir "$work/output" ) > "$work/reuse" 2>&1
 grep -Eq '[1-9][0-9]* reused' "$work/reuse" || fail "unchanged files should reuse earlier index results"
-run_publish "$work/second" | grep -q 'published' || fail "the second machine should publish"
+run_publish "$work/second" > "$work/second-publish" || fail "the second machine should publish"
+grep -q 'published' "$work/second-publish" || fail "the second publish should report success"
 second_head="$(git -C "$work/second" rev-parse HEAD)"
 winner_tip="$(git -C "$work/second" rev-parse refs/beholder/index)"
 

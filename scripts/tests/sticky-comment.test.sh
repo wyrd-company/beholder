@@ -99,8 +99,9 @@ printf '%s\n### beholder\n\nthird push\n' "$marker" > "$BODY"
 grep -q '^edited ' "$work/out3" || fail "the third run should edit"
 
 [ "$(count)" = 1 ] || fail "three pushes should still be one comment"
-bodies | grep -q 'third push' || fail "the comment should hold the latest body"
-if bodies | grep -q 'second push'; then fail "an edit should replace, not append"; fi
+edited_body="$(bodies)" || fail "the edited comment body should be readable"
+grep -q 'third push' <<< "$edited_body" || fail "the comment should hold the latest body"
+if grep -q 'second push' <<< "$edited_body"; then fail "an edit should replace, not append"; fi
 
 # A push that falls below the threshold: the body is empty, and the comment
 # already standing is corrected rather than left making a stale claim.
@@ -108,7 +109,8 @@ if bodies | grep -q 'second push'; then fail "an edit should replace, not append
 "$script" > "$work/out4"
 grep -q '^edited ' "$work/out4" || fail "a quiet run should correct the comment it left"
 [ "$(count)" = 1 ] || fail "a quiet run must not add a comment"
-bodies | grep -q 'nothing crossed the threshold' || fail "the quiet body should be in place"
+quiet_body="$(bodies)" || fail "the quiet comment body should be readable"
+grep -q 'nothing crossed the threshold' <<< "$quiet_body" || fail "the quiet body should be in place"
 
 # And on a pull request where beholder never had anything to say, silence means
 # no comment at all.
