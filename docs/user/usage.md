@@ -100,6 +100,8 @@ indexing retains its existing scope. Git ignores, infrastructure exclusions,
 and configured exclusions still apply. The configured `only_paths` substring
 inclusion list also remains in effect.
 
+Beholder reads the repository's `.gitignore` files when selecting files from a working tree or a commit. It skips individual lines with invalid UTF-8 or patterns that fail to parse and continues applying the valid rules.
+
 `--only` cannot be combined with `--store`. Selected analysis is local JSONL;
 it cannot replace the full stored index. Selection is part of the configuration
 fingerprint, so `--use-store` only reuses results with the same selection.

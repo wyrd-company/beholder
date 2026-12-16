@@ -12,7 +12,7 @@
 //! different files for the same content then a symbol could appear or vanish
 //! purely because of which command asked.
 
-use std::path::Path;
+use std::{io::BufRead, path::Path};
 
 use anyhow::{Context, Result};
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
@@ -261,35 +261,36 @@ fn revision_ignores(
     repo: &gix::Repository,
     tree: &gix::Tree<'_>,
 ) -> Result<Vec<(String, Gitignore)>> {
-    let mut sources = Vec::new();
+    let mut matchers = Vec::new();
 
     for_each_blob(repo, tree, &mut |path, blob| {
         if path == ".gitignore" || path.ends_with("/.gitignore") {
-            if let Ok(text) = std::str::from_utf8(blob) {
-                let directory = path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
-                sources.push((directory.to_owned(), text.to_owned()));
+            let directory = path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
+            let mut builder = GitignoreBuilder::new("");
+            // Match the worktree parser's line handling, including partial errors.
+            for (index, line) in blob.lines().enumerate() {
+                let Ok(line) = line else {
+                    continue;
+                };
+                let pattern = if index == 0 {
+                    line.trim_start_matches('\u{feff}')
+                } else {
+                    &line
+                };
+                let _ = builder.add_line(None, pattern);
             }
+            matchers.push((
+                directory.to_owned(),
+                builder
+                    .build()
+                    .with_context(|| format!("building an ignore matcher in {directory:?}"))?,
+            ));
         }
         Ok(())
     })?;
 
     // Shallowest first, so a deeper file is evaluated last and wins.
-    sources.sort_by_key(|(directory, _)| (directory.matches('/').count(), directory.clone()));
-
-    let mut matchers = Vec::with_capacity(sources.len());
-
-    for (directory, text) in &sources {
-        let mut builder = GitignoreBuilder::new("");
-        for line in text.lines() {
-            builder
-                .add_line(None, line)
-                .with_context(|| format!("parsing .gitignore in {directory:?}"))?;
-        }
-        matchers.push((
-            directory.clone(),
-            builder.build().context("building an ignore matcher")?,
-        ));
-    }
+    matchers.sort_by_key(|(directory, _)| (directory.matches('/').count(), directory.clone()));
 
     Ok(matchers)
 }
@@ -542,6 +543,49 @@ mod tests {
         assert_eq!(
             worktree,
             vec!["docs/notes.md", "src/main.rs", "src/nested/lib.rs"]
+        );
+    }
+
+    #[test]
+    fn both_walkers_apply_gitignore_patterns_consistently() {
+        let (dir, repo) = fixture(&[
+            ("classified5.rs", ""),
+            ("classifieda.rs", ""),
+            ("spaced.rs", ""),
+            ("split/part.rs", ""),
+        ]);
+        write(
+            dir.path(),
+            ".gitignore",
+            "spaced.rs   \nclassified[[:digit:]].rs\nsplit[!x]part.rs\n!\n",
+        );
+        commit_all(dir.path(), "add ignore rules");
+
+        let config = Config::default();
+        let expected = ["classifieda.rs", "split/part.rs"];
+        assert_eq!(paths(walk_worktree(dir.path(), &config).unwrap()), expected);
+        assert_eq!(
+            paths(read_revision(&repo, "HEAD", &config).unwrap()),
+            expected
+        );
+    }
+
+    #[test]
+    fn both_walkers_keep_valid_gitignore_rules_around_malformed_lines() {
+        let (dir, repo) = fixture(&[("before.rs", ""), ("after.rs", ""), ("keep.rs", "")]);
+        std::fs::write(
+            dir.path().join(".gitignore"),
+            b"\xef\xbb\xbfbefore.rs\r\n\xff\r\ndangling\\\r\nafter.rs",
+        )
+        .unwrap();
+        commit_all(dir.path(), "add malformed ignore rules");
+
+        let config = Config::default();
+        let expected = ["keep.rs"];
+        assert_eq!(paths(walk_worktree(dir.path(), &config).unwrap()), expected);
+        assert_eq!(
+            paths(read_revision(&repo, "HEAD", &config).unwrap()),
+            expected
         );
     }
 
