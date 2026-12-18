@@ -964,6 +964,10 @@ mod transport {
     pub fn ensure_tls_provider() {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
+            #[allow(
+                deprecated,
+                reason = "ring avoids the aws-lc-rs native build requirements"
+            )]
             let _ = rustls::crypto::ring::default_provider().install_default();
         });
     }
