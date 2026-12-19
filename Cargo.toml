@@ -29,7 +29,7 @@ anyhow = "1"
 # So the TLS stack is chosen here instead: reqwest with `rustls-no-provider`, and
 # rustls with `ring`. `beholder::store::ensure_tls_provider` supplies the
 # provider that `rustls-no-provider` deliberately leaves unset.
-gix = { version = "0.90", features = [
+gix = { version = "0.91", features = [
     "blocking-network-client",
     "blocking-http-transport-reqwest",
 ] }
