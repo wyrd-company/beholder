@@ -23,6 +23,8 @@ Every result declares the tier that produced it:
 - **Tier 2 — resolved references.** Uses heuristic resolution from imports and
   identifier occurrences, or accepts an external resolved index.
 
+For files with syntax errors, tier 1 uses the structure the parser can recover. Parser updates can change which symbols and references Beholder reports for those files. When recovery behavior changes, Beholder recomputes stored analysis on demand.
+
 Resolver accuracy has been measured for Rust. Go and TypeScript resolution have
 not yet been measured, so Beholder reports their accuracy as unknown.
 

@@ -222,6 +222,46 @@ fn a_stored_analysis_under_a_different_schema_or_tool_version_is_not_reused() {
 }
 
 #[test]
+fn parser_recovery_changes_invalidate_stored_results() {
+    let fixture = Fixture::new();
+    let store = Store::open(&fixture.repo);
+    let source = fixture.commit(
+        "work.ts",
+        "import { helper } from './helpers';\n\
+         function before() {}\n\
+         function work(x: boolean) { if (x) { helper(); } else §§§ other(); } }\n\
+         function after() { work(true); }\n",
+    );
+    let config = config();
+    let files = beholder::walk::read_revision(&fixture.repo, &source.to_string(), &config).unwrap();
+    let fresh = analysis::run(&files, &config);
+
+    // Use the language fingerprint emitted before the tree-sitter 0.27.3 update.
+    let mut previous = fresh.clone();
+    previous.fingerprint.language_table =
+        "da69067a56f93e5b87efc482670ee7e2cd68e4be526e793d73f89ec0a6eb4295".into();
+    store.write(source, &previous).unwrap();
+    assert!(store
+        .find(source, &previous.fingerprint, &config)
+        .unwrap()
+        .is_some());
+    assert!(store
+        .find(source, &fresh.fingerprint, &config)
+        .unwrap()
+        .is_none());
+
+    let previous_cache = store.phase1_cache(&previous.fingerprint).unwrap();
+    let (_, previous_stats) = analysis::run_with_cache(&files, &config, &previous_cache);
+    assert_eq!(previous_stats.reused, 1);
+
+    let cache = store.phase1_cache(&fresh.fingerprint).unwrap();
+    let (recomputed, stats) = analysis::run_with_cache(&files, &config, &cache);
+    assert_eq!(stats.reused, 0);
+    assert_eq!(stats.computed, 1);
+    assert_eq!(recomputed, fresh);
+}
+
+#[test]
 fn phase1_results_are_reused_only_for_unchanged_content() {
     let fixture = Fixture::new();
     let store = Store::open(&fixture.repo);

@@ -372,12 +372,14 @@ pub fn by_id(id: &str) -> Option<&'static LanguageDef> {
     LANGUAGES.iter().find(|lang| lang.id == id)
 }
 
-/// Identity of the language table and its queries.
+/// Identity of the language table, its queries, and parser recovery behavior.
 ///
-/// Changing a query changes analysis output, so it must invalidate stored
-/// results the same way a tool version bump does.
+/// Changes to queries or parser recovery can change analysis output, so they
+/// must invalidate stored results.
 pub fn table_fingerprint() -> String {
-    let mut material = String::new();
+    // Tree-sitter 0.27.3 can recover different syntax trees from the same
+    // malformed input. Update this marker when parser behavior changes again.
+    let mut material = String::from("tree-sitter recovery 0.27.3\0");
     for lang in LANGUAGES {
         material.push_str(lang.id);
         material.push('\0');
