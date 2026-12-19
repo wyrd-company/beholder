@@ -1123,6 +1123,34 @@ fn a_bare_name_that_older_yaml_reads_as_a_boolean_is_a_string() {
     );
 }
 
+#[test]
+fn nonstandard_scalar_spellings_are_strings() {
+    let value =
+        parse_yaml("[tRuE, NuLl, .iNF, .nAn, -.nan, 0B10, 0O10, 0X10, True, Null, 0x10]").unwrap();
+    assert_eq!(
+        value,
+        json!(["tRuE", "NuLl", ".iNF", ".nAn", "-.nan", "0B10", "0O10", "0X10", true, null, 16])
+    );
+    for scalar in [".inf", ".nan"] {
+        assert!(parse_yaml(scalar).is_err(), "accepted {scalar}");
+    }
+}
+
+#[test]
+fn quoted_scalar_continuations_require_space_indentation() {
+    for quote in ['\'', '"'] {
+        let input = |indent| format!("outer:\n  value: {quote}first\n{indent}second{quote}\n");
+        assert_eq!(
+            parse_yaml(&input("    ")).unwrap(),
+            json!({"outer": {"value": "first second"}})
+        );
+        for indent in ["  ", "\t"] {
+            let text = input(indent);
+            assert!(parse_yaml(&text).is_err(), "accepted {text:?}");
+        }
+    }
+}
+
 /// An alternative's site gets the same locator checks as any other site.
 #[test]
 fn an_alternative_site_is_an_ordinary_locator() {

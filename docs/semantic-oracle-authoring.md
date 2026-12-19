@@ -12,6 +12,10 @@ an indexer or read index output: a dataset states what the author derived
 from source, build configuration and the language specification, and the
 tools only compute coordinates and digests and check the result.
 
+Write boolean and null values as `true`, `false` and `null`, and use decimal for numbers. Quote text that could be read as another type. The oracle reads spellings such as `tRuE`, `NuLl`, `.iNF`, `.nAn`, `-.nan` and `0X10` as strings. The validator reads YAML into JSON values, so it rejects non-finite floats such as `.inf` and `.nan`.
+
+Use spaces to indent quoted scalar continuations and multiline flow collections. Indent continuation lines and closing quotes, `]` or `}` past the enclosing block's indentation.
+
 ## The fixture corpus
 
 The fixture projects and their datasets live in the repository

@@ -88,9 +88,10 @@ pub const PROFILES: [Profile; 6] = [
 ];
 
 /// Parses one YAML 1.2 document into a JSON value. Booleans follow YAML 1.2, so
-/// that a type parameter named `N` is a string.
+/// that a type parameter named `N` is a string. Quoted scalar continuations
+/// must be indented with spaces.
 pub fn parse_yaml(text: &str) -> Result<Value> {
-    let options = serde_saphyr::options! { strict_booleans: true };
+    let options = serde_saphyr::options! { strict_booleans: true, strict_indentation: true };
     serde_saphyr::from_str_with_options(text, options).map_err(|error| anyhow!("{error}"))
 }
 
