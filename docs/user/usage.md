@@ -74,7 +74,7 @@ beholder store --rebuild-onto "$(git rev-parse FETCH_HEAD)"
 ```
 
 Beholder does not push. Publish with `git push`; see
-[Stored results](stored-results).
+[Stored results](stored-results.md).
 
 ## Select files for indexing
 
