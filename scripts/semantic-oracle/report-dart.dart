@@ -876,7 +876,7 @@ Future<void> main(List<String> arguments) async {
     'release': version,
     'tool': {
       'name': 'package:analyzer',
-      'version': '14.7.0, Dart SDK $version',
+      'version': '14.8.0, Dart SDK $version',
     },
     'covers': covers,
     'members': [for (var path in paths) members[path]!.toJson()],
