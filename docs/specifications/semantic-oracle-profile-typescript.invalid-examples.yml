@@ -98,6 +98,12 @@ cases:
     fails-at: /extensions/typescript:type-only/0
     keyword: required
     member: reference
+  - name: entry-subpath-with-line-terminator
+    reason: A package entry subpath cannot contain a line terminator.
+    base: semantic-oracle-profile-typescript.example.yml
+    patch: [{op: replace, path: /extensions/typescript:entry/0/subpath, value: "./shape\rs"}]
+    fails-at: /extensions/typescript:entry/0/subpath
+    keyword: pattern
   - name: augments-without-site
     reason: A `typescript:augments` fact names the augmentation block's name site.
     base: semantic-oracle-profile-typescript.example.yml

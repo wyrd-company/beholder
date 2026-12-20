@@ -12,6 +12,7 @@
 # member the error is about, or the list of members. `also` lists any
 # further error, by location, keyword and the same `member` rule, that the
 # same defect causes; no other error occurs.
+# A failed subschema can leave otherwise recognized members unevaluated, so `also` records those secondary `unevaluatedProperties` errors.
 #
 # A dangling id reference, a duplicate id, context lists that do not
 # partition an entity's contexts, and a locator that does not match its
@@ -267,6 +268,8 @@ cases:
     fails-at: /units/0
     keyword: required
     member: name
+    also:
+      - {at: /units/0, keyword: unevaluatedProperties, member: [distribution, id, root]}
   - name: distribution-with-unknown-member
     reason: A distribution has no member besides id, kind, name and version.
     base: semantic-oracle-profile-rust.example.yml
@@ -639,30 +642,40 @@ cases:
     patch: [{op: replace, path: /public-api/signatures/1/returns, value: 7}]
     fails-at: /public-api/signatures/1/returns
     keyword: anyOf
+    also:
+      - {at: /public-api/signatures/1, keyword: unevaluatedProperties, member: returns}
   - name: inferred-slot-with-another-member
     reason: '`{inferred}` holds one type text and nothing else.'
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/1/returns, value: {inferred: u32, source: rustc}}]
     fails-at: /public-api/signatures/1/returns
     keyword: anyOf
+    also:
+      - {at: /public-api/signatures/1, keyword: unevaluatedProperties, member: returns}
   - name: value-slot-number
     reason: A value is one string, so that equal values are equal strings.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/0/value, value: 0}]
     fails-at: /public-api/signatures/0/value
     keyword: anyOf
+    also:
+      - {at: /public-api/signatures/0, keyword: unevaluatedProperties, member: [type, value]}
   - name: empty-parameter-list
     reason: A callable with no parameters has no `parameters` slot.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/6/parameters, value: []}]
     fails-at: /public-api/signatures/6/parameters
     keyword: minItems
+    also:
+      - {at: /public-api/signatures/6, keyword: unevaluatedProperties, member: [abi, modifiers, parameters, returns]}
   - name: empty-parameter
     reason: A parameter has at least one slot.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/6/parameters/0, value: {}}]
     fails-at: /public-api/signatures/6/parameters/0
     keyword: minProperties
+    also:
+      - {at: /public-api/signatures/6, keyword: unevaluatedProperties, member: [abi, modifiers, parameters, returns]}
   - name: parameter-unknown-slot
     reason: The model defines no parameter slot `position`.
     base: semantic-oracle-profile-rust.example.yml
@@ -670,6 +683,8 @@ cases:
     fails-at: /public-api/signatures/6/parameters/0
     keyword: additionalProperties
     member: position
+    also:
+      - {at: /public-api/signatures/6, keyword: unevaluatedProperties, member: [abi, modifiers, parameters, returns]}
   - name: type-parameter-without-kind
     reason: A type parameter states its kind.
     base: semantic-oracle-profile-rust.example.yml
@@ -677,12 +692,16 @@ cases:
     fails-at: /public-api/signatures/4/type-parameters/0
     keyword: required
     member: kind
+    also:
+      - {at: /public-api/signatures/4, keyword: unevaluatedProperties, member: [auto-traits, type-parameters, where]}
   - name: type-parameter-unknown-kind
     reason: A type parameter's kind is `type`, `lifetime` or `const`.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/4/type-parameters/0/kind, value: region}]
     fails-at: /public-api/signatures/4/type-parameters/0/kind
     keyword: enum
+    also:
+      - {at: /public-api/signatures/4, keyword: unevaluatedProperties, member: [auto-traits, type-parameters, where]}
   - name: const-parameter-without-type
     reason: A const parameter states its type.
     base: semantic-oracle-profile-rust.example.yml
@@ -690,18 +709,24 @@ cases:
     fails-at: /public-api/signatures/4/type-parameters/0
     keyword: required
     member: type
+    also:
+      - {at: /public-api/signatures/4, keyword: unevaluatedProperties, member: [auto-traits, type-parameters, where]}
   - name: type-on-a-type-parameter
     reason: Only a const parameter has `type`.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: add, path: /public-api/signatures/4/type-parameters/0/type, value: usize}]
     fails-at: /public-api/signatures/4/type-parameters/0/type
     keyword: falseSchema
+    also:
+      - {at: /public-api/signatures/4, keyword: unevaluatedProperties, member: [auto-traits, type-parameters, where]}
   - name: duplicate-modifier
     reason: '`modifiers` is a set.'
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/2/modifiers, value: [non_exhaustive, non_exhaustive]}]
     fails-at: /public-api/signatures/2/modifiers
     keyword: uniqueItems
+    also:
+      - {at: /public-api/signatures/2, keyword: unevaluatedProperties, member: [auto-traits, modifiers]}
   - name: base-without-type
     reason: A base entry is keyed by its `type`.
     base: semantic-oracle-profile-rust.example.yml
@@ -709,12 +734,16 @@ cases:
     fails-at: /public-api/signatures/7/bases/0
     keyword: required
     member: type
+    also:
+      - {at: /public-api/signatures/7, keyword: unevaluatedProperties, member: [auto-traits, bases]}
   - name: binding-with-type-and-value
     reason: A binding sets a type or a value.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: add, path: /public-api/signatures/7/bases/0/bindings, value: [{name: Key, type: u32, value: '1'}]}]
     fails-at: /public-api/signatures/7/bases/0/bindings/0
     keyword: oneOf
+    also:
+      - {at: /public-api/signatures/7, keyword: unevaluatedProperties, member: [auto-traits, bases]}
   - name: implementation-without-self-type
     reason: An `impl` slot states its self type.
     base: semantic-oracle-profile-rust.example.yml
@@ -722,24 +751,32 @@ cases:
     fails-at: /public-api/signatures/6/impl
     keyword: required
     member: self-type
+    also:
+      - {at: /public-api/signatures/6, keyword: unevaluatedProperties, member: [abi, impl, modifiers, parameters, returns]}
   - name: single-overload
     reason: '`overloads` is for an entity with several signatures.'
     base: semantic-oracle-profile-typescript.example.yml
     patch: [{op: replace, path: /public-api/signatures/1, value: {entity: shapes.Circle.area, overloads: [{returns: number}]}}]
     fails-at: /public-api/signatures/1/overloads
     keyword: minItems
+    also:
+      - {at: /public-api/signatures/1, keyword: unevaluatedProperties, member: overloads}
   - name: overloads-beside-a-signature
     reason: A record with `overloads` holds its signatures there.
     base: semantic-oracle-profile-typescript.example.yml
     patch: [{op: add, path: /public-api/signatures/1/overloads, value: [{returns: number}, {returns: string}]}]
     fails-at: /public-api/signatures/1/returns
     keyword: falseSchema
+    also:
+      - {at: /public-api/signatures/1, keyword: unevaluatedProperties, member: [overloads, returns]}
   - name: negative-base-position
     reason: A base's `position` is an index.
     base: semantic-oracle-profile-python.example.yml
     patch: [{op: replace, path: /public-api/signatures/1/bases/0/position, value: -1}]
     fails-at: /public-api/signatures/1/bases/0/position
     keyword: minimum
+    also:
+      - {at: /public-api/signatures/1, keyword: unevaluatedProperties, member: bases}
   - name: single-alternative
     reason: '`alternatives` is for several possible definitions.'
     base: semantic-oracle-profile-python.example.yml
@@ -778,6 +815,8 @@ cases:
     patch: [{op: add, path: /public-api/signatures/4/delete, value: {type: None}}]
     fails-at: /public-api/signatures/4/delete
     keyword: const
+    also:
+      - {at: /public-api/signatures/4, keyword: unevaluatedProperties, member: [delete, type]}
   - name: modifiers-beside-overloads
     reason: The modifiers of an overloaded callable are on each of its signatures.
     base: semantic-oracle-profile-typescript.example.yml
@@ -787,6 +826,8 @@ cases:
         value: {entity: shapes.Circle.area, modifiers: [static], overloads: [{returns: number}, {returns: string}]}
     fails-at: /public-api/signatures/1/modifiers
     keyword: falseSchema
+    also:
+      - {at: /public-api/signatures/1, keyword: unevaluatedProperties, member: [modifiers, overloads]}
   - name: implementation-entry-without-self-type
     reason: An `implementations` entry is keyed by its `type` and `self-type`.
     base: semantic-oracle-profile-rust.example.yml
@@ -794,9 +835,13 @@ cases:
     fails-at: /public-api/signatures/10/implementations/0
     keyword: required
     member: self-type
+    also:
+      - {at: /public-api/signatures/10, keyword: unevaluatedProperties, member: implementations}
   - name: binding-without-a-fact
     reason: A binding sets a type or a value, or states a method's auto traits.
     base: semantic-oracle-profile-rust.example.yml
     patch: [{op: replace, path: /public-api/signatures/7/bases/0/bindings/0, value: {name: describe}}]
     fails-at: /public-api/signatures/7/bases/0/bindings/0
     keyword: oneOf
+    also:
+      - {at: /public-api/signatures/7, keyword: unevaluatedProperties, member: [auto-traits, bases]}
