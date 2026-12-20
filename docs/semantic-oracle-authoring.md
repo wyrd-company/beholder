@@ -12,7 +12,7 @@ an indexer or read index output: a dataset states what the author derived
 from source, build configuration and the language specification, and the
 tools only compute coordinates and digests and check the result.
 
-Write boolean and null values as `true`, `false` and `null`, and use decimal for numbers. Quote text that could be read as another type. The oracle reads spellings such as `tRuE`, `NuLl`, `.iNF`, `.nAn`, `-.nan` and `0X10` as strings. The validator reads YAML into JSON values, so it rejects non-finite floats such as `.inf` and `.nan`.
+Write boolean and null values as `true`, `false` and `null`, and use decimal for numbers. Quote text that could be read as another type. The oracle reads spellings such as `tRuE`, `NuLl`, `.iNF`, `.nAn`, `-.nan` and `0X10` as strings. Use a lowercase radix prefix on an explicitly tagged integer such as `!!int 0x10`. The validator reads YAML into JSON values, so it rejects non-finite floats such as `.inf` and `.nan` and integers outside the range from −2^63 through 2^64 − 1.
 
 Use spaces to indent quoted scalar continuations and multiline flow collections. Indent continuation lines and closing quotes, `]` or `}` past the enclosing block's indentation.
 
