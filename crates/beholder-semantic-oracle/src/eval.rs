@@ -1888,19 +1888,38 @@ impl DatasetIndex {
         // Tier 1a: when document source is available, parse the receiver expression
         // immediately before `call_site` with balanced delimiters (`()`, `{}`, `<>`)
         // so nested calls like `new A(new B()).f()` and `new A(42).f()` resolve to
-        // `A` while separate statements like `new A(); b.f()` resolve to `b`.
+        // `A`, explicit casts like `((T)new A(new B())).f()` resolve to the cast
+        // type `T`, and separate statements like `new A(); b.f()` resolve to `b`.
         if let Some(src) = self.doc_sources.get(&call_site.path) {
-            if let Some((sl, sc, el, ec)) = find_source_receiver_span(src, call_site) {
-                if let Some(recv_ref) = self.context_refs.iter().find(|r| {
-                    r.from == from
-                        && r.site.path == call_site.path
-                        && r.site.start_line == sl
-                        && r.site.start_col == sc
-                        && r.site.end_line == el
-                        && r.site.end_col == ec
-                }) {
-                    return self.ref_receiver_type(recv_ref);
+            match find_source_receiver(src, call_site) {
+                SourceReceiver::ExplicitType(sl, sc, el, ec) => {
+                    return self
+                        .context_refs
+                        .iter()
+                        .find(|r| {
+                            r.from == from
+                                && r.site.path == call_site.path
+                                && r.site.start_line == sl
+                                && r.site.start_col == sc
+                                && r.site.end_line == el
+                                && r.site.end_col == ec
+                        })
+                        .and_then(|r| self.ref_receiver_type(r));
                 }
+                SourceReceiver::ExprHead(sl, sc, el, ec) => {
+                    if let Some(recv_ref) = self.context_refs.iter().find(|r| {
+                        r.from == from
+                            && r.site.path == call_site.path
+                            && r.site.start_line == sl
+                            && r.site.start_col == sc
+                            && r.site.end_line == el
+                            && r.site.end_col == ec
+                    }) {
+                        return self.ref_receiver_type(recv_ref);
+                    }
+                }
+                SourceReceiver::Opaque => return None,
+                SourceReceiver::None => {}
             }
         } else {
             // Tier 1b (no source text available): accept only strictly un-nestable
@@ -5428,17 +5447,29 @@ fn sites_match_with_alt_span(
     }
 }
 
+enum SourceReceiver {
+    /// No member/path operator precedes the call site.
+    None,
+    /// An explicit cast or complex expression whose static type cannot be
+    /// inferred by falling back to prior statements in `from`.
+    Opaque,
+    /// An explicit cast target type span `(T)expr` — authoritative (no Tier 2 fallback).
+    ExplicitType(usize, usize, usize, usize),
+    /// Head identifier span of the receiver expression (may be an unreferenced
+    /// local variable such as `c` in `c.area()`, which allows Tier 2 fallback).
+    ExprHead(usize, usize, usize, usize),
+}
+
 /// Scans backward from `call_site` in `src` with balanced delimiters (`()`, `{}`,
-/// `<>`) to find the 1-based `(start_line, start_col, end_line, end_col)` span of
-/// the receiver expression's head identifier (for example `A` in `new A(new B()).f()`,
-/// `new A(42).f()`, `A { x: 1 }.f()`, `A.f()`, or `a` in `a.f()`).
-fn find_source_receiver_span(
-    src: &SourceText,
-    call_site: &Site,
-) -> Option<(usize, usize, usize, usize)> {
+/// `<>`) to identify the receiver expression's static type source (preserving
+/// explicit casts such as `((T)new A(new B())).f()` and rejecting opaque binary/
+/// conditional expressions).
+fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
     let mut chars: Vec<(usize, usize, char)> = Vec::new();
     for line_no in 1..=call_site.start_line {
-        let line_text = src.line(line_no)?;
+        let Some(line_text) = src.line(line_no) else {
+            return SourceReceiver::None;
+        };
         for (idx, ch) in line_text.chars().enumerate() {
             let col = idx + 1;
             if line_no == call_site.start_line && col >= call_site.start_col {
@@ -5496,6 +5527,25 @@ fn find_source_receiver_span(
             }
             false
         };
+    let collect_ident_span = |chars: &[(usize, usize, char)],
+                              end_idx: usize|
+     -> Option<(usize, usize, usize, usize, usize)> {
+        let mut start = end_idx;
+        while start > 0 && is_ident(chars[start - 1].2) {
+            start -= 1;
+        }
+        if start == end_idx {
+            return None;
+        }
+        if start >= 2 && chars[start - 2].2 == 'r' && chars[start - 1].2 == '#' {
+            start -= 2;
+        } else if start >= 1 && chars[start - 1].2 == '@' {
+            start -= 1;
+        }
+        let (sl, sc, _) = chars[start];
+        let (el, lc, _) = chars[end_idx - 1];
+        Some((start, sl, sc, el, lc + 1))
+    };
 
     let mut i = chars.len();
     skip_ws(&chars, &mut i);
@@ -5508,69 +5558,168 @@ fn find_source_receiver_span(
     } else if i >= 1 && chars[i - 1].2 == '.' {
         i -= 1;
     } else {
-        return None;
+        return SourceReceiver::None;
     }
 
+    let mut unwrapped_parens = 0usize;
     loop {
         skip_ws(&chars, &mut i);
         if i == 0 {
-            return None;
+            return SourceReceiver::None;
         }
         match chars[i - 1].2 {
             ')' => {
                 let close_pos = i;
                 if !balance_backward(&chars, &mut i, '(', ')') {
-                    return None;
+                    return SourceReceiver::Opaque;
                 }
                 let open_pos = i;
                 skip_ws(&chars, &mut i);
                 if i > 0 && chars[i - 1].2 == '>' {
                     if !balance_backward(&chars, &mut i, '<', '>') {
-                        return None;
+                        return SourceReceiver::Opaque;
                     }
                     skip_ws(&chars, &mut i);
                 }
                 if i > 0 && is_ident(chars[i - 1].2) {
                     break;
                 }
-                // Parenthesized receiver expression like `(new A()).f()`: inspect inside.
+                // Parenthesized receiver expression like `(new A()).f()` or `((T)new A()).f()`:
+                // inspect inside the parentheses.
                 if close_pos > open_pos + 1 {
+                    unwrapped_parens += 1;
                     i = close_pos - 1;
                     continue;
                 }
-                return None;
+                return SourceReceiver::Opaque;
             }
             '}' => {
                 if !balance_backward(&chars, &mut i, '{', '}') {
-                    return None;
+                    return SourceReceiver::Opaque;
                 }
             }
             '>' => {
                 if !balance_backward(&chars, &mut i, '<', '>') {
-                    return None;
+                    return SourceReceiver::Opaque;
                 }
             }
             ch if is_ident(ch) => break,
-            _ => return None,
+            _ => return SourceReceiver::Opaque,
         }
     }
 
-    let end_idx = i;
-    while i > 0 && is_ident(chars[i - 1].2) {
-        i -= 1;
+    let Some((mut head_start, sl, sc, el, ec)) = collect_ident_span(&chars, i) else {
+        return SourceReceiver::Opaque;
+    };
+
+    // Walk left past qualifier chains (`Ns.A` / `crate::A`) and `new` keyword to
+    // check whether a C# cast `(Type)` or conditional/coalescing operator wraps
+    // this receiver expression.
+    loop {
+        let mut prev = head_start;
+        skip_ws(&chars, &mut prev);
+        if prev >= 2 && chars[prev - 2].2 == ':' && chars[prev - 1].2 == ':' {
+            prev -= 2;
+            skip_ws(&chars, &mut prev);
+            if let Some((ns_start, ..)) = collect_ident_span(&chars, prev) {
+                head_start = ns_start;
+                continue;
+            }
+        } else if prev >= 1 && chars[prev - 1].2 == '.' {
+            prev -= 1;
+            skip_ws(&chars, &mut prev);
+            if let Some((ns_start, ..)) = collect_ident_span(&chars, prev) {
+                head_start = ns_start;
+                continue;
+            }
+        }
+        break;
     }
-    if i == end_idx {
-        return None;
+
+    let mut before_expr = head_start;
+    skip_ws(&chars, &mut before_expr);
+    // Check for `new` keyword (C# `new A(...)`) or `as` keyword (`expr as T`).
+    if let Some((kw_start, ..)) = collect_ident_span(&chars, before_expr) {
+        let kw: String = chars[kw_start..before_expr].iter().map(|c| c.2).collect();
+        if kw == "as" {
+            // `expr as T` -> the head identifier `T` IS the explicit cast type!
+            return SourceReceiver::ExplicitType(sl, sc, el, ec);
+        }
+        if kw == "new" {
+            before_expr = kw_start;
+            skip_ws(&chars, &mut before_expr);
+        }
     }
-    // Include Rust `r#` or C# `@` verbatim identifier prefixes if present.
-    if i >= 2 && chars[i - 2].2 == 'r' && chars[i - 1].2 == '#' {
-        i -= 2;
-    } else if i >= 1 && chars[i - 1].2 == '@' {
-        i -= 1;
+
+    // Check at this expression boundary and across any enclosing unwrapped `(` levels
+    // (for example `((T)(new A(new B()))).f()`) for an explicit C# prefix cast `(T)`
+    // or a ternary/null-coalescing operator (`?` / `:`).
+    let mut remaining_parens = unwrapped_parens;
+    loop {
+        if before_expr > 0 && chars[before_expr - 1].2 == ')' {
+            let cast_close = before_expr;
+            let mut cast_open = cast_close;
+            if balance_backward(&chars, &mut cast_open, '(', ')') {
+                // Exclude control-flow headers such as `if (cond) new A().f();`.
+                let mut before_cast = cast_open;
+                skip_ws(&chars, &mut before_cast);
+                let is_control_header =
+                    collect_ident_span(&chars, before_cast).is_some_and(|(kw_start, ..)| {
+                        let kw: String = chars[kw_start..before_cast].iter().map(|c| c.2).collect();
+                        matches!(
+                            kw.as_str(),
+                            "if" | "while"
+                                | "for"
+                                | "foreach"
+                                | "using"
+                                | "lock"
+                                | "fixed"
+                                | "catch"
+                                | "switch"
+                                | "when"
+                        )
+                    });
+                if !is_control_header {
+                    let mut inner = cast_close - 1;
+                    skip_ws(&chars, &mut inner);
+                    // Strip optional nullable `?` or generic args `<...>` on the cast target type.
+                    if inner > cast_open && chars[inner - 1].2 == '?' {
+                        inner -= 1;
+                        skip_ws(&chars, &mut inner);
+                    }
+                    if inner > cast_open && chars[inner - 1].2 == '>' {
+                        let mut g = inner;
+                        if balance_backward(&chars, &mut g, '<', '>') && g > cast_open {
+                            inner = g;
+                            skip_ws(&chars, &mut inner);
+                        }
+                    }
+                    if let Some((_, csl, csc, cel, cec)) = collect_ident_span(&chars, inner) {
+                        return SourceReceiver::ExplicitType(csl, csc, cel, cec);
+                    }
+                    return SourceReceiver::Opaque;
+                }
+            } else {
+                return SourceReceiver::Opaque;
+            }
+        }
+
+        // Reject ternary/null-coalescing RHS (`cond ? a : b`) as opaque so we never
+        // attribute the whole expression's static type to only its right operand.
+        if before_expr > 0 && matches!(chars[before_expr - 1].2, '?' | ':') {
+            return SourceReceiver::Opaque;
+        }
+
+        if remaining_parens > 0 && before_expr > 0 && chars[before_expr - 1].2 == '(' {
+            before_expr -= 1;
+            remaining_parens -= 1;
+            skip_ws(&chars, &mut before_expr);
+            continue;
+        }
+        break;
     }
-    let (sl, sc, _) = chars[i];
-    let (el, lc, _) = chars[end_idx - 1];
-    Some((sl, sc, el, lc + 1))
+
+    SourceReceiver::ExprHead(sl, sc, el, ec)
 }
 
 fn value_has_stale_locator(v: &Value, stale_docs: &BTreeSet<String>) -> bool {

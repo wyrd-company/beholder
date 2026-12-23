@@ -3839,4 +3839,147 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
             .wrong_target,
         1
     );
+
+    // (b4) Parenthesized `(new A(new B())).f()` vs explicit cast `((T)new A(new B())).f()` and `((A)x).f()`:
+    // Uncast parenthesized expression credits `A.f`; cast to `T` makes `T` the static type and rejects `A.f` & `B.f`.
+    let mut ds_cs_paren = ds_cs_ctor.clone();
+    ds_cs_paren["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 6], "end": [1, 7], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 12], "end": [1, 13], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 18], "end": [1, 19], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_paren_a = eval_with_src(
+        &ds_cs_paren,
+        "(new A(new B())).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 18, 1, 19),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_paren_a.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_paren_a.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+
+    let mut ds_cs_cast_t = ds_cs_ctor.clone();
+    ds_cs_cast_t["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 3], "end": [1, 4], "text": "T" }, "from": "caller", "target": "T", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 9], "end": [1, 10], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 15], "end": [1, 16], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 21], "end": [1, 22], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    for candidate in ["A.f", "B.f"] {
+        let rep_cast = eval_with_src(
+            &ds_cs_cast_t,
+            "((T)new A(new B())).f();\n",
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, 21, 1, 22),
+                target: id(candidate),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_cast.groupings.by_fact_kind["reference"].counts.matched, 0,
+            "cast to T must not credit {candidate}"
+        );
+        assert_eq!(
+            rep_cast.groupings.by_fact_kind["reference"]
+                .counts
+                .wrong_target,
+            1
+        );
+    }
+
+    // Cast to `A`: `((A)x).f()` has static receiver type `A` -> credits `A.f`, rejects `B.f`.
+    let mut ds_cs_cast_a = ds_cs_ctor.clone();
+    ds_cs_cast_a["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 3], "end": [1, 4], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 8], "end": [1, 9], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_cast_a = eval_with_src(
+        &ds_cs_cast_a,
+        "((A)x).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 8, 1, 9),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_cast_a.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_cast_a.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+
+    // Extra parens around cast operand `((T)(new A(new B()))).f()` and control-flow
+    // header `if (cond) new A(new B()).f();`:
+    let mut ds_cs_cast_t_paren = ds_cs_ctor.clone();
+    ds_cs_cast_t_paren["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 3], "end": [1, 4], "text": "T" }, "from": "caller", "target": "T", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 10], "end": [1, 11], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 16], "end": [1, 17], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 23], "end": [1, 24], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_cast_t_paren = eval_with_src(
+        &ds_cs_cast_t_paren,
+        "((T)(new A(new B()))).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 23, 1, 24),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_cast_t_paren.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    let mut ds_cs_if = ds_cs_ctor.clone();
+    ds_cs_if["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 15], "end": [1, 16], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 21], "end": [1, 22], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 26], "end": [1, 27], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_if = eval_with_src(
+        &ds_cs_if,
+        "if (cond) new A(new B()).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 26, 1, 27),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(rep_if.groupings.by_fact_kind["reference"].counts.matched, 1);
+    assert_eq!(
+        rep_if.groupings.by_fact_kind["reference"].counts.equivalent,
+        1
+    );
 }
