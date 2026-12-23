@@ -10,6 +10,9 @@ use beholder::store::{Store, DEFAULT_REF, REFSPEC};
 use beholder::{jsonl, Config};
 use clap::{Args, Parser, Subcommand};
 
+#[cfg(test)]
+mod user_docs;
+
 #[derive(Parser)]
 #[command(name = "beholder", version, about, long_about = None)]
 struct Cli {
@@ -37,8 +40,11 @@ enum Command {
     Store(StoreArgs),
     /// Run delta across a run of revisions and count phantom changes.
     ///
-    /// A phantom is a symbol change reported in a file that did not change. It
-    /// means symbol identity moved when the code did not.
+    /// A phantom is either a symbol change reported in a file whose content did
+    /// not change, or a rename whose qualified name stayed the same even when
+    /// the file changed. Either case means symbol identity shifted without a
+    /// corresponding symbol rename. Exits nonzero when one or more phantoms are
+    /// found.
     AuditIdentity(AuditArgs),
 }
 
@@ -67,6 +73,7 @@ struct DeltaArgs {
     before: String,
     /// Revision to compare to.
     after: String,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// Read and append phase results in the beholder ref.
@@ -76,8 +83,11 @@ struct DeltaArgs {
 
 #[derive(Args)]
 struct ReportArgs {
+    /// Revision to compare from.
     before: String,
+    /// Revision to compare to.
     after: String,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// Which fan-in to weight by. Damped is the default; raw is for auditing
@@ -93,7 +103,7 @@ struct ReportArgs {
     /// Read and append phase results in the beholder ref.
     #[arg(long)]
     use_store: bool,
-    /// What to render when nothing crossed the threshold.
+    /// What to render in Markdown format when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
@@ -104,8 +114,10 @@ struct RenderArgs {
     /// this is `-` or absent.
     #[arg(long)]
     from: Option<PathBuf>,
+    /// How to render the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
+    /// What to render in Markdown format when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
@@ -122,12 +134,12 @@ enum Format {
     Markdown,
 }
 
-/// What a surface should be handed when a report has nothing to say.
+/// What a Markdown review surface should be handed when a report has nothing to say.
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum WhenQuiet {
-    /// Render nothing. Empty output is how a surface learns to stay silent.
+    /// Render nothing for Markdown output. Empty output is how a comment surface learns to stay silent.
     Omit,
-    /// Render a body saying so, for a comment that already exists and would
+    /// Render a Markdown body saying so, for a comment that already exists and would
     /// otherwise keep making a claim about code that has since changed.
     Note,
 }
@@ -151,20 +163,26 @@ impl From<Basis> for beholder::risk::FanInBasis {
 struct GitprArgs {
     /// Snapshot id. Defaults to the only open snapshot.
     pr: Option<String>,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
+    /// Which fan-in to weight by.
     #[arg(long, value_enum, default_value_t = Basis::Damped)]
     basis: Basis,
+    /// Percentile at or above which a change is surfaced.
     #[arg(long, default_value_t = beholder::risk::DEFAULT_THRESHOLD)]
     threshold: f64,
+    /// How to render the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
+    /// What to render in Markdown format when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
 
 #[derive(Args)]
 struct StoreArgs {
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// How many index commits to list.
@@ -190,6 +208,7 @@ struct AuditArgs {
     /// Revision to walk back from.
     #[arg(default_value = "HEAD")]
     revision: String,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// How many commits back to walk.

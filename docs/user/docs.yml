@@ -1,16 +1,25 @@
+# yaml-language-server: $schema=https://wyrd.foo/schemas/docs/v1.json
 schemaVersion: 1
 assets:
+  - assets/demo.gif
   - assets/report.png
+  - assets/install.png
+  - assets/select-files.gif
+  - assets/github-action.png
+  - assets/stored-results.gif
   - assets/brand/mark-light.svg
   - assets/brand/mark-dark.svg
   - assets/brand/favicon.svg
   - assets/brand/social-image.png
+  - examples/beholder-config.toml
+  - examples/beholder-pr-workflow.yml
+  - examples/beholder-publish-index.yml
 products:
   beholder:
     name: beholder
     version: 0.1.1
     docs-version: 0.1.0
-    tagline: See structural risk and dependency relationships in code.
+    tagline: 'Structural code index: symbols, complexity, and change-scoped risk.'
     blurb: >-
       A Rust library and CLI that indexes symbols, complexity, references, and cohesion, then compares revisions to rank the structural risk in a change.
     status: preview
@@ -20,23 +29,19 @@ products:
     logo-dark: assets/brand/mark-dark.svg
     favicon: assets/brand/favicon.svg
     social-image: assets/brand/social-image.png
-    # DRAFT highlights, pending the approved text from the highlights task.
     highlights:
-      - >-
-          Indexes symbols, nesting-weighted complexity, references and cohesion from the working tree.
-      - >-
-          Compares two revisions by stable symbol identity and ranks the riskiest changed symbols first.
-      - >-
-          Renders one analysis as text, JSON, SARIF annotations or a pull request comment.
-      - >-
-          Stores analysis in a custom Git ref, so results travel with the repository and need no service.
-      - >-
-          Runs as a GitHub Action that annotates a pull request and keeps one sticky comment.
+      - Indexes symbols, nesting-weighted complexity, references, and cohesion from any Git working tree or revision.
+      - Compares two revisions by stable symbol identity and ranks the riskiest changed symbols first within each language.
+      - Renders one analysis as text, JSON, SARIF annotations, or a sticky pull request comment.
+      - Stores analysis in refs/beholder/index so results travel with Git and need no hosted index service.
+      - Ships as a CLI, a Rust library crate, an npm launcher, and a composite GitHub Action.
     media:
+      - src: assets/demo.gif
+        caption: Indexing a repository, computing a revision delta, and ranking the riskiest changed symbol.
+        alt: Terminal recording showing beholder index, beholder delta, and beholder report ranking a changed Rust function by complexity delta and fan-in.
       - src: assets/report.png
         caption: A ranked report of the riskiest symbols between two revisions.
-        alt: >-
-          Terminal output of beholder report listing changed symbols by risk percentile.
+        alt: Terminal output of beholder report HEAD~1 HEAD --threshold 0 ranking clamp with complexity +4 and fan-in 1.
     kinds:
       - kind: cli
         install:
@@ -58,3 +63,24 @@ products:
               - linux
               - windows
             command: npm install --global @wyrd-company/beholder
+    nav:
+      - section: Users
+        groups:
+          - group: Tutorials
+            pages: [getting-started]
+          - group: How-to guides
+            pages: [install, select-files, github-action, stored-results]
+          - group: Explanation
+            pages: [overview]
+          - group: References
+            pages: [command-line]
+      - section: Developers
+        groups:
+          - group: Tutorials
+            pages: [rust-library-tutorial]
+          - group: How-to guides
+            pages: [use-stored-results-from-rust]
+          - group: Explanation
+            pages: [phase-boundary-and-tiers]
+          - group: References
+            pages: [rust-library]

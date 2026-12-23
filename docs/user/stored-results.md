@@ -4,125 +4,78 @@ title: Stored results
 order: 5
 ---
 
-Beholder stores generated analysis in `refs/beholder/index`, an ordinary custom Git ref outside `refs/heads/*`. The results are not workspace files, and no service or hosted artifact store is required.
+Beholder stores generated analysis in `refs/beholder/index`, an ordinary custom Git ref outside `refs/heads/*`. Results travel with Git and need no workspace clutter or hosted index service.
 
-Content addresses and symbol fingerprints use SHA-256 encoded as 64 lowercase hexadecimal characters, including leading zeroes. File addresses hash the Git blob framing (`blob <byte length>\0`) followed by the file bytes.
+## Inspect and populate the local store
 
-## Transport the ref
+Write analysis for a clean `HEAD` commit to `refs/beholder/index`:
 
-Move the ref between clones with Git:
-
-```bash
-git fetch origin +refs/beholder/*:refs/beholder/*
-git push origin +refs/beholder/*:refs/beholder/*
+```sh
+beholder index --store --use-store
 ```
 
-The leading `+` lets Git update a non-branch ref. To publish without overwriting another writer, push the index without `+`:
+List recent commits on the local stored-index ref:
 
-```bash
-git push origin refs/beholder/index:refs/beholder/index
+```sh
+beholder store
+beholder store --limit 10
 ```
 
-Beholder can fetch the ref itself. It keeps local index commits on top of what it fetched:
+```text
+ref:     refs/beholder/index
+refspec: +refs/beholder/*:refs/beholder/*
+tip:     <index-sha>
+<index-sha> <- source <head-sha> (beholder <version>)
+```
 
-```bash
+![Terminal recording showing beholder index --store --use-store populating refs/beholder/index, beholder store printing the ref tip and source commit, and beholder index --use-store reusing cached phase 1 results.](assets/stored-results.gif)
+
+In the recording, `beholder index --store --use-store` writes the index commit, `beholder store` prints the ref name, refspec, current tip, and `<index-sha> <- source <head-sha> (beholder <version>)` history line, and a follow-up `beholder index --use-store` reuses the cached phase 1 results.
+
+`beholder index --use-store` reuses valid cached phase 1 results without writing to `refs/beholder/index`; add `--store` (`beholder index --store --use-store`) to write the completed analysis to the ref. By contrast, `beholder delta --use-store` and `beholder report --use-store` both reuse cached results and append newly generated revision analyses to `refs/beholder/index`.
+
+## Fetch and publish the ref
+
+Fetch the ref using Beholder, keeping local index commits replayed on top of what was fetched:
+
+```sh
 beholder store --fetch origin
 ```
 
-Beholder does not push. Its fetch uses the repository's Git configuration, but not URL-scoped `http.<url>.*` keys. If your credential is stored as `http.<url>.extraHeader`, as `actions/checkout` stores its token, fetch with Git.
+Beholder never pushes. Publish the ref with Git without overwriting another writer:
 
-## Concurrent writers
+```sh
+git push origin refs/beholder/index:refs/beholder/index
+```
 
-Local ref updates use compare-and-swap. A rejected push means another writer published first. Fetch their tip, rebuild your index commits on it, and push again:
+To fetch or mirror the ref directly with Git (for example when credentials are configured through URL-scoped `http.<url>.extraHeader`, which `actions/checkout` uses and `beholder store --fetch` does not read):
 
-```bash
+```sh
+git fetch origin +refs/beholder/*:refs/beholder/*
+```
+
+## Reconcile concurrent writers
+
+Local ref updates use compare-and-swap. When `git push origin refs/beholder/index:refs/beholder/index` is rejected because another writer published first, fetch their tip, rebuild your local index commits onto it, and push again:
+
+```sh
 git fetch --refmap= origin refs/beholder/index
 beholder store --rebuild-onto "$(git rev-parse FETCH_HEAD)"
 git push origin refs/beholder/index:refs/beholder/index
 ```
 
-The Action does this for you. Its push is never forced, and only a rejected ref starts a rebuild. Other push failures stop the publish step.
+The [GitHub Action](github-action.md#publish-stored-results-after-main-ci) performs this fetch, rebuild, and retry automatically without force-pushing.
 
-## Index history
+## Index commit layout
 
-An index commit names the source commit it describes as its first parent and the preceding index commit as its second parent. The first index commit has only the source parent. Walking the second-parent chain gives the index history.
-
-Its tree contains:
+Each index commit records the source commit it describes as its first parent and the preceding index commit as its second parent (the first index commit has only the source parent). Its tree holds:
 
 ```text
 meta.json                 fingerprint and source commit
-phase1/<repo path>.json   one phase-one result per analyzed file
-phase2.json               whole-set analysis
+phase1/<repo path>.json   one phase 1 result per analyzed file
+phase2.json               whole-repository phase 2 analysis
 ```
 
-## Derived cache, not authority
+Content addresses and symbol fingerprints use SHA-256 encoded as 64 lowercase hexadecimal characters. File hashes match Git blob framing (`blob <byte length>\0` followed by file bytes).
 
-Stored results are reusable work, not source of truth. Beholder checks the source commit, schema and tool versions, configuration, language metadata, paths, file set, and content hashes before reuse. Missing results are generated and appended; stale or mismatched results are ignored and recomputed.
-
-## Action workflows
-
-The Beholder action compares a pull request head with its merge base, uploads SARIF annotations, and maintains one sticky pull request comment.
-
-```yaml
-permissions:
-  contents: read
-  pull-requests: write
-  security-events: write
-
-jobs:
-  report:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - id: beholder
-        uses: wyrd-company/beholder@main
-      - uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: ${{ steps.beholder.outputs.sarif }}
-```
-
-`contents: read` lets the action fetch source and stored results, `pull-requests: write` lets it update the sticky comment, and `security-events: write` lets GitHub accept the SARIF file.
-
-The action stays silent when no changed symbol crosses the risk threshold. If a comment from an earlier push exists, it updates that comment so it no longer describes stale code. Beholder reports findings but does not gate the build.
-
-The action fetches stored results before analysis. Publishing is opt-in: `publish-index` defaults to `false`. `mode` defaults to `report`. A repository with no stored index simply performs a normal cold start.
-
-For fork PRs, the token is read-only. Set `comment: false` and skip SARIF upload when write permissions are unavailable; JSON and SARIF files are still generated. Do not use `pull_request_target` to execute untrusted PR code with write access.
-
-## Publish after main CI
-
-The user chooses where publication runs. This workflow requires only `contents: write`, so that it can fetch and push the index. It checks out the successful main push SHA, rather than the workflow's default checkout SHA.
-
-```yaml
-name: Publish Beholder index
-on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
-permissions:
-  contents: write
-concurrency:
-  group: beholder-index
-  cancel-in-progress: false
-jobs:
-  index:
-    if: >-
-      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-      - uses: wyrd-company/beholder@main
-        with:
-          mode: index
-          publish-index: 'true'
-```
-
-`mode: index` runs `beholder index --store --use-store` on the checked-out commit. It needs no `base` or `head`, creates no report or comment, and leaves report outputs empty. Valid file results remain reusable when earlier CI runs failed or were skipped. A repository without an index starts cold.
-
-The action script owns `git push`, which is never forced. Only a rejected ref starts a rebuild: the script fetches the remote tip into `FETCH_HEAD` and runs `beholder store --rebuild-onto <tip>` to rebuild local index commits onto it, then pushes again. Any other push failure stops the step. Beholder does not start a git process.
+Stored results are a derived cache, never source of truth. Beholder verifies the source commit, schema and tool versions, configuration fingerprint, language table, file set, and content hashes before reuse; missing or stale results are recomputed automatically. See [Phase boundary and tiers](phase-boundary-and-tiers.md) for how cache invalidation works, and [Command line](command-line.md#beholder-store) for all `beholder store` flags.

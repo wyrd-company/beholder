@@ -52,20 +52,21 @@ use crate::delta::{ChangeKind, Delta, SymbolChange};
 use crate::graph::Degree;
 use crate::resolve::Accuracy;
 
-/// Which fan-in a ranking weights by.
+/// Which fan-in weighting a report uses to score changed symbols.
 ///
-/// Both are produced for every report. The production basis is not settled;
-/// measurement rejected filtering to high confidence alone, and the two
-/// candidates left are compared on real changes rather than on statistics.
+/// Each [`Report`] records both total and high-confidence distinct resolved
+/// caller counts (`fan_in` and `fan_in_high_confidence`) on every
+/// [`RankedChange`], and ranks changes using the single selected [`FanInBasis`]
+/// weight (`FanInBasis::Damped` is the CLI default).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FanInBasis {
-    /// Every resolved edge. The benchmark: it tracks the oracle's ordering
-    /// best, and carries the collision noise that comes with that.
+    /// Every distinct resolved caller weighted equally. Useful for auditing
+    /// and benchmarking against resolver measurements.
     Raw,
-    /// Every edge, with the low-confidence contribution damped rather than
-    /// discarded. Low-confidence fan-in is where the resolver's errors
-    /// concentrate, but discarding it loses more signal than it removes noise.
+    /// Distinct high-confidence resolved callers plus the square root of
+    /// distinct low-confidence resolved callers, dampening collision noise
+    /// without discarding heuristic signal.
     Damped,
 }
 
@@ -149,7 +150,8 @@ pub struct Report {
 }
 
 impl Report {
-    /// Changes a surface should actually show.
+    /// Changes a surface should actually show: those with `score > 0` and
+    /// `percentile >= threshold_percentile`.
     ///
     /// The threshold governs everything. A change below it never surfaces, on
     /// any surface, whatever its rank — that is what makes the threshold a
@@ -343,10 +345,9 @@ fn language_of(id: &str) -> String {
 // Human rendering
 // ---------------------------------------------------------------------------
 
-/// Render a report for a person to read.
+/// Render a report as plain text for a person to read.
 ///
-/// The surfaces in step 7 render the same [`Report`]; this exists so the
-/// ranking can be judged before any of them are built.
+/// JSON, SARIF, and Markdown renderers consume the same [`Report`].
 pub fn render(report: &Report) -> String {
     use std::fmt::Write;
 

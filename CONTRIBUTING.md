@@ -47,6 +47,7 @@ Useful focused tasks:
 
 ```sh
 task format                 # Format Rust, Markdown, and YAML files
+task docs:generate          # Regenerate CLI and Rust library reference pages in docs/user/
 task lint                   # Run formatting checks, clippy, cargo-deny, rumdl, ryl, and workflow/script lints
 task test                   # Run the full Cargo workspace test suite
 task test:npm               # Run the npm launcher test suite
@@ -57,9 +58,9 @@ task release:check          # Run version consistency and packaging dry runs
 
 Run a single Rust test with `cargo test --locked -p <crate> <test_name>`. List all repository tasks with `task`.
 
-## Recording the README demo
+## Recording the terminal captures
 
-The animated terminal demo in `docs/user/assets/demo.gif` is generated with [VHS](https://github.com/charmbracelet/vhs) from `docs/demo/demo.tape`. Regenerate it whenever CLI report output changes:
+The published terminal recordings (`docs/user/assets/demo.gif`, `docs/user/assets/select-files.gif`, `docs/user/assets/stored-results.gif`) and screenshots (`docs/user/assets/report.png`, `docs/user/assets/install.png`, `docs/user/assets/github-action.png`) are generated with [VHS](https://github.com/charmbracelet/vhs) from the matching tapes under `docs/demo/`. Regenerate them whenever CLI output changes:
 
 ```sh
 task demo
