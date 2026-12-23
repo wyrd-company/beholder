@@ -34,8 +34,8 @@ Adding or removing any file can change references, degrees, or percentiles for s
 
 `beholder::risk::rank` combines a symbol's complexity delta with its fan-in, then assigns risk percentiles strictly within each language so raw complexity scores from different languages are never compared against each other.
 
-- `FanInBasis::Damped` (the default) adds full weight for high-confidence references plus `sqrt(low_confidence)` so common name collisions do not crowd out real changes while still preserving signal from unresolved dynamic calls.
-- `FanInBasis::Raw` sums all resolved references without damping, useful for auditing and benchmarking.
+- `FanInBasis::Damped` (the default) counts each distinct high-confidence resolved caller once plus `sqrt(low_confidence_resolved_callers)` so low-confidence name-collision matches do not crowd out real changes while still preserving signal from heuristic matches. Unresolved calls produce no edge and do not contribute to fan-in.
+- `FanInBasis::Raw` counts every distinct resolved caller equally without damping (multiple calls from the same source symbol count once), useful for auditing and benchmarking.
 - When a symbol carries `WeightCaveat::TraitMethodFanInUnreliable`, its fan-in is reported transparently rather than multiplied into its risk score because heuristic dispatch resolution on trait methods can point in the wrong direction.
 - Every `Report` carries the resolver `Accuracy` measurement for each language (measured for Rust; explicitly reported as unknown where unmeasured).
 

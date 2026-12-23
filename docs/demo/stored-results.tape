@@ -24,21 +24,26 @@ Type `git add src/lib.rs && git commit -q -m 'Initial implementation'`
 Enter
 Type `clear`
 Enter
-Sleep 400ms
+Wait
+Sleep 300ms
 Show
 
 Type "beholder index --store --use-store"
 Enter
-Sleep 1.2s
+Wait
+Sleep 1s
 
 Type "beholder store"
 Enter
-Sleep 1.8s
+Wait
+Sleep 1.5s
 
 Type "beholder index --use-store"
 Enter
+Wait
 Sleep 2s
 
 Hide
 Type `rm -rf "$STORE_DIR"`
 Enter
+Wait

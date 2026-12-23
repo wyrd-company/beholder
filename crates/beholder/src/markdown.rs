@@ -5,7 +5,8 @@
 //! has to render byte-identical text, or every push would look like an edit.
 //! Nothing here reads the clock, the run number, or the surface it is posted to.
 //!
-//! Silence is a first-class outcome. A report with nothing above the threshold
+//! Silence is a first-class outcome. A report with no positive-score change at
+//! or above the threshold (`score > 0` and `percentile >= threshold_percentile`)
 //! renders [`None`], and the surface posts nothing at all.
 
 use crate::risk::{RankedChange, Report, WeightCaveat};

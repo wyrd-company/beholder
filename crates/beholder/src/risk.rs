@@ -149,7 +149,8 @@ pub struct Report {
 }
 
 impl Report {
-    /// Changes a surface should actually show.
+    /// Changes a surface should actually show: those with `score > 0` and
+    /// `percentile >= threshold_percentile`.
     ///
     /// The threshold governs everything. A change below it never surfaces, on
     /// any surface, whatever its rank — that is what makes the threshold a

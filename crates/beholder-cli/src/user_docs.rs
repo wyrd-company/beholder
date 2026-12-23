@@ -117,7 +117,7 @@ fn render_subcommand(out: &mut String, prefix: &str, cmd: &clap::Command) {
                 .unwrap_or_else(|| arg.get_id().as_str().to_uppercase());
             let required = if arg.is_required_set() { "Yes" } else { "No" };
             let default = format_defaults(arg);
-            let desc = format_arg_desc(arg);
+            let desc = format_arg_desc(cmd, arg);
             writeln!(
                 out,
                 "| `<{name}>` | {required} | {default} | {} |",
@@ -171,7 +171,7 @@ fn render_subcommand(out: &mut String, prefix: &str, cmd: &clap::Command) {
                 String::new()
             };
             let default = format_defaults(arg);
-            let desc = format_arg_desc(arg);
+            let desc = format_arg_desc(cmd, arg);
             writeln!(
                 out,
                 "| {flag_col} | {value_col} | {default} | {} |",
@@ -196,7 +196,7 @@ fn format_defaults(arg: &clap::Arg) -> String {
     }
 }
 
-fn format_arg_desc(arg: &clap::Arg) -> String {
+fn format_arg_desc(cmd: &clap::Command, arg: &clap::Arg) -> String {
     let mut parts = Vec::new();
     if let Some(h) = arg.get_long_help().or_else(|| arg.get_help()) {
         let cleaned = normalize_prose(&h.to_string());
@@ -206,6 +206,36 @@ fn format_arg_desc(arg: &clap::Arg) -> String {
     }
     if matches!(arg.get_action(), clap::ArgAction::Append) {
         parts.push("May be repeated.".to_owned());
+    }
+    let format_flag = |other: &clap::Arg| {
+        if let Some(long) = other.get_long() {
+            format!("`--{long}`")
+        } else if let Some(short) = other.get_short() {
+            format!("`-{short}`")
+        } else {
+            format!("`<{}>`", other.get_id().as_str().to_uppercase())
+        }
+    };
+    let mut conflicts: Vec<String> = cmd
+        .get_arg_conflicts_with(arg)
+        .into_iter()
+        .filter(|other| other.get_id() != arg.get_id())
+        .map(format_flag)
+        .collect();
+    for other in cmd.get_arguments() {
+        if other.get_id() != arg.get_id()
+            && cmd
+                .get_arg_conflicts_with(other)
+                .into_iter()
+                .any(|c| c.get_id() == arg.get_id())
+        {
+            conflicts.push(format_flag(other));
+        }
+    }
+    conflicts.sort();
+    conflicts.dedup();
+    if !conflicts.is_empty() {
+        parts.push(format!("Cannot be used with {}.", conflicts.join(", ")));
     }
     let possible: Vec<String> = arg
         .get_possible_values()
@@ -953,20 +983,25 @@ fn parse_pub_signature(
 }
 
 fn first_paragraph(lines: &[String]) -> String {
-    let mut parts = Vec::new();
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
     for line in lines {
         if line.is_empty() {
-            if !parts.is_empty() {
-                break;
+            if !current.is_empty() {
+                paragraphs.push(clean_rustdoc(&current.join(" ")));
+                current.clear();
             }
             continue;
         }
         if line.starts_with('#') || line.starts_with("```") {
             break;
         }
-        parts.push(line.as_str());
+        current.push(line.as_str());
     }
-    clean_rustdoc(&parts.join(" "))
+    if !current.is_empty() {
+        paragraphs.push(clean_rustdoc(&current.join(" ")));
+    }
+    paragraphs.join(" ")
 }
 
 fn clean_rustdoc(text: &str) -> String {
@@ -1199,6 +1234,7 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
     let pages = markdown_pages(&dir);
     for page in &pages {
         let body = read_text_lf(page);
+        let rendered_body = strip_html_comments(&body);
         let links = extract_markdown_links(&body);
         for target in links.rendered_targets {
             if target.starts_with("http://")
@@ -1216,10 +1252,11 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
             if let Ok(stripped) = resolved.strip_prefix(&dir) {
                 let normalized = stripped.to_string_lossy().replace('\\', "/");
                 page_linked_assets.insert(normalized.clone());
-                // Match wyrd.foo's publisher `usedAssets` literal-relative-path requirement.
+                // Match wyrd.foo's publisher `usedAssets` literal-relative-path requirement
+                // on rendered (non-commented) content.
                 let expected_literal =
                     relative_posix_path(page.parent().unwrap(), &dir.join(&normalized));
-                if rel == expected_literal && body.contains(&expected_literal) {
+                if rel == expected_literal && rendered_body.contains(&expected_literal) {
                     page_literal_assets.insert(normalized);
                 }
             }
@@ -1352,7 +1389,8 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
 
 #[test]
 fn published_examples_are_valid() {
-    let examples = user_docs_dir().join("examples");
+    let dir = user_docs_dir();
+    let examples = dir.join("examples");
 
     let cfg_text = read_text_lf(&examples.join("beholder-config.toml"));
     let cfg = beholder::Config::from_toml(&cfg_text).expect("parse beholder-config.toml");
@@ -1360,15 +1398,54 @@ fn published_examples_are_valid() {
     assert!(!cfg.ignored_paths.is_empty());
     assert!(!cfg.only_paths.is_empty());
 
-    for name in ["beholder-pr-workflow.yml", "beholder-publish-index.yml"] {
-        let text = read_text_lf(&examples.join(name));
+    // Embedded TOML block in select-files.md must match the validated downloadable config.
+    let select_md = read_text_lf(&dir.join("select-files.md"));
+    let toml_blocks = extract_fenced_blocks(&select_md, "toml");
+    assert_eq!(
+        toml_blocks.len(),
+        1,
+        "expected one TOML block in select-files.md"
+    );
+    assert_eq!(
+        toml_blocks[0].trim(),
+        cfg_text.trim(),
+        "embedded TOML block in select-files.md drifted from examples/beholder-config.toml"
+    );
+    beholder::Config::from_toml(&toml_blocks[0])
+        .expect("parse embedded TOML block in select-files.md");
+
+    let pr_wf = read_text_lf(&examples.join("beholder-pr-workflow.yml"));
+    let pub_wf = read_text_lf(&examples.join("beholder-publish-index.yml"));
+    for (name, text) in [
+        ("beholder-pr-workflow.yml", &pr_wf),
+        ("beholder-publish-index.yml", &pub_wf),
+    ] {
         let wf: Value =
-            serde_saphyr::from_str(&text).unwrap_or_else(|e| panic!("parse {name}: {e}"));
+            serde_saphyr::from_str(text).unwrap_or_else(|e| panic!("parse {name}: {e}"));
         assert!(wf["name"].is_string(), "{name}: missing name");
         assert!(wf["on"].is_object(), "{name}: missing on");
         assert!(wf["permissions"].is_object(), "{name}: missing permissions");
         assert!(wf["jobs"].is_object(), "{name}: missing jobs");
     }
+
+    // Embedded workflow YAML blocks in github-action.md must match the validated downloads.
+    let ga_md = read_text_lf(&dir.join("github-action.md"));
+    let yaml_blocks = extract_fenced_blocks(&ga_md, "yaml");
+    assert_eq!(
+        yaml_blocks.len(),
+        2,
+        "expected two YAML workflow blocks in github-action.md"
+    );
+    assert_eq!(
+        yaml_blocks[0].trim(),
+        pr_wf.trim(),
+        "PR workflow block in github-action.md drifted from examples/beholder-pr-workflow.yml"
+    );
+    assert_eq!(
+        yaml_blocks[1].trim(),
+        pub_wf.trim(),
+        "Publish-index workflow block in github-action.md drifted from examples/beholder-publish-index.yml"
+    );
 }
 
 #[test]
@@ -1582,17 +1659,73 @@ struct MarkdownLinks {
     unresolved_refs: Vec<String>,
 }
 
+/// Strips HTML comments (`<!-- ... -->`) outside fenced code blocks and inline
+/// code spans so commented-out Markdown/HTML markup is never credited as rendered.
+fn strip_html_comments(body: &str) -> String {
+    let content = strip_front_matter(body);
+    let mut out = String::with_capacity(content.len());
+    let mut in_fence = false;
+    let mut in_comment = false;
+
+    for line in content.lines() {
+        let trimmed = line.trim_start();
+        if !in_comment && trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+        if in_fence {
+            out.push_str(line);
+            out.push('\n');
+            continue;
+        }
+
+        let bytes = line.as_bytes();
+        let mut i = 0;
+        let mut in_code = false;
+        while i < bytes.len() {
+            if in_comment {
+                if bytes[i..].starts_with(b"-->") {
+                    in_comment = false;
+                    i += 3;
+                } else {
+                    i += 1;
+                }
+                continue;
+            }
+            if bytes[i] == b'`' {
+                in_code = !in_code;
+                out.push('`');
+                i += 1;
+                continue;
+            }
+            if !in_code && bytes[i..].starts_with(b"<!--") {
+                in_comment = true;
+                i += 4;
+                continue;
+            }
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+        out.push('\n');
+    }
+    out
+}
+
 /// Extracts all inline links/images, autolinks (`<https://...>`), bare GFM URLs,
 /// HTML `href`/`src` attributes, and reference link definitions (`[label]: target`),
 /// tracking which reference definitions are actually used by rendered links/images.
 fn extract_markdown_links(body: &str) -> MarkdownLinks {
+    let cleaned = strip_html_comments(body);
     let mut all_targets = Vec::new();
     let mut rendered_targets = Vec::new();
     let mut ref_defs: BTreeMap<String, String> = BTreeMap::new();
     let mut ref_uses: Vec<String> = Vec::new();
     let mut in_fence = false;
 
-    for line in strip_front_matter(body).lines() {
+    for line in cleaned.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("```") {
             in_fence = !in_fence;
@@ -1734,7 +1867,7 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
     // and not followed by `(`, `[`, or `:`.
     if !ref_defs.is_empty() {
         let mut in_fence = false;
-        for line in strip_front_matter(body).lines() {
+        for line in cleaned.lines() {
             let trimmed = line.trim_start();
             if trimmed.starts_with("```") {
                 in_fence = !in_fence;
@@ -1789,40 +1922,68 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
 
 fn extract_html_tag_destinations(tag_inner: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let lower = tag_inner.to_ascii_lowercase();
-    for attr in ["href=", "src="] {
-        let mut search_from = 0usize;
-        while let Some(rel) = lower[search_from..].find(attr) {
-            let pos = search_from + rel;
-            let boundary_ok = pos == 0 || lower.as_bytes()[pos - 1].is_ascii_whitespace();
-            let val_start = pos + attr.len();
-            if boundary_ok && val_start < tag_inner.len() {
-                let rest = tag_inner[val_start..].trim_start();
-                let (dest, consumed) = if let Some(after_q) = rest.strip_prefix('"') {
-                    if let Some(end) = after_q.find('"') {
-                        (&after_q[..end], end + 2)
-                    } else {
-                        ("", rest.len())
-                    }
-                } else if let Some(after_q) = rest.strip_prefix('\'') {
-                    if let Some(end) = after_q.find('\'') {
-                        (&after_q[..end], end + 2)
-                    } else {
-                        ("", rest.len())
-                    }
-                } else {
-                    let end = rest
-                        .find(|c: char| c.is_ascii_whitespace() || c == '/')
-                        .unwrap_or(rest.len());
-                    (&rest[..end], end)
-                };
-                if !dest.is_empty() {
-                    out.push(dest.to_owned());
-                }
-                search_from = val_start + consumed.max(1);
-            } else {
-                search_from = val_start;
+    let trimmed = tag_inner.trim();
+    if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.starts_with('!') {
+        return out;
+    }
+    let bytes = trimmed.as_bytes();
+    let mut i = 0;
+    // Skip tag name
+    while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'/' {
+        i += 1;
+    }
+    while i < bytes.len() {
+        while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let name_start = i;
+        while i < bytes.len()
+            && !bytes[i].is_ascii_whitespace()
+            && bytes[i] != b'='
+            && bytes[i] != b'/'
+        {
+            i += 1;
+        }
+        let attr_name = &trimmed[name_start..i];
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() || bytes[i] != b'=' {
+            continue;
+        }
+        i += 1; // '='
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let val = if bytes[i] == b'"' || bytes[i] == b'\'' {
+            let quote = bytes[i];
+            i += 1;
+            let val_start = i;
+            while i < bytes.len() && bytes[i] != quote {
+                i += 1;
             }
+            let slice = &trimmed[val_start..i];
+            if i < bytes.len() {
+                i += 1;
+            }
+            slice
+        } else {
+            let val_start = i;
+            while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'/' {
+                i += 1;
+            }
+            &trimmed[val_start..i]
+        };
+        if (attr_name.eq_ignore_ascii_case("href") || attr_name.eq_ignore_ascii_case("src"))
+            && !val.is_empty()
+        {
+            out.push(val.to_owned());
         }
     }
     out
@@ -1837,18 +1998,34 @@ fn relative_posix_path(from_dir: &Path, to_file: &Path) -> String {
 
 #[test]
 fn link_and_rust_reference_guards_catch_edge_cases() {
-    // 1. Bare GFM design URL and HTML link destinations are detected.
+    // 1. Bare GFM design URL (including unpublished root docs outside subdirectories)
+    // and HTML link destinations (including whitespace around `=`) are detected.
     let links = extract_markdown_links(
-        "See https://github.com/wyrd-company/beholder/blob/main/docs/specifications/semantic-oracle-model.yml and <a href=\"missing.md\">More</a>.\n",
+        "See https://github.com/wyrd-company/beholder/blob/main/docs/specifications/semantic-oracle-model.yml, https://github.com/wyrd-company/beholder/blob/main/docs/exercising-the-action.md, and <a href = \"missing.md\">More</a>.\n",
     );
     assert!(
-        links.all_targets.iter().any(|t| is_design_document_url(t)),
-        "expected bare GFM design URL to be flagged: {:?}",
+        links
+            .all_targets
+            .iter()
+            .any(|t| t.contains("semantic-oracle-model.yml") && is_design_document_url(t)),
+        "expected bare GFM spec URL to be flagged: {:?}",
         links.all_targets
     );
     assert!(
+        links
+            .all_targets
+            .iter()
+            .any(|t| t.contains("exercising-the-action.md") && is_design_document_url(t)),
+        "expected unpublished builder doc URL to be flagged: {:?}",
+        links.all_targets
+    );
+    assert!(is_design_document_url(
+        "https://github.com/wyrd-company/beholder/blob/main/docs/brand.md"
+    ));
+    assert!(!is_design_document_url("https://docs.rs/beholder"));
+    assert!(
         links.all_targets.iter().any(|t| t == "missing.md"),
-        "expected HTML href to be extracted: {:?}",
+        "expected HTML href with whitespace around `=` to be extracted: {:?}",
         links.all_targets
     );
 
@@ -1863,7 +2040,14 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
         .rendered_targets
         .contains(&"examples/beholder-config.toml".to_owned()));
 
-    // 3. Re-exported `beholder::store::ensure_tls_provider` emits its signature & doc, and `Oid` is expanded.
+    // 3. Commented-out link/download markup is stripped from rendered links and literal asset checks.
+    let commented_src = "<!-- [beholder-config.toml](examples/beholder-config.toml) -->\n";
+    let commented = extract_markdown_links(commented_src);
+    assert!(commented.rendered_targets.is_empty());
+    assert!(!strip_html_comments(commented_src).contains("examples/beholder-config.toml"));
+
+    // 4. Re-exported `beholder::store::ensure_tls_provider` emits its signature & doc, `Oid` is expanded,
+    // and multi-paragraph `Report::surfaced` doc retains the zero-score condition.
     let rust_ref = generate_rust_library();
     assert!(
         rust_ref.contains("pub fn ensure_tls_provider()"),
@@ -1881,26 +2065,47 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
         rust_ref.contains("gix::ObjectId"),
         "expected expanded `gix::ObjectId` in rust-library.md"
     );
+    assert!(
+        rust_ref.contains("score > 0")
+            && rust_ref.contains("score of zero means no complexity moved"),
+        "Report::surfaced generated summary must include positive-score and zero-score rules"
+    );
+
+    // 5. Generated CLI reference includes Clap `conflicts_with` constraints.
+    let cli_ref = generate_command_line();
+    assert!(
+        cli_ref.contains("Cannot be used with `--store`")
+            && cli_ref.contains("Cannot be used with `--only`"),
+        "CLI reference missing --only/--store conflict"
+    );
+    assert!(
+        cli_ref.contains("Cannot be used with `--rebuild-onto`")
+            && cli_ref.contains("Cannot be used with `--fetch`"),
+        "CLI reference missing --fetch/--rebuild-onto conflict"
+    );
 }
 
 fn is_design_document_url(target: &str) -> bool {
-    const FORBIDDEN_SEGMENTS: [&str; 13] = [
-        "docs/specifications",
-        "docs/technical-designs",
-        "docs/adrs",
-        "docs/architecture",
-        "docs/plans",
-        "docs/research",
-        "docs/spikes",
-        "docs/evidence",
-        "docs/terms",
-        "docs/publishing.md",
-        "docs/adding-a-language.md",
-        "docs/resolver-accuracy.md",
-        "docs/semantic-oracle-authoring.md",
-    ];
     let lower = target.to_ascii_lowercase();
-    FORBIDDEN_SEGMENTS.iter().any(|seg| lower.contains(seg))
+    let without_frag = lower.split('#').next().unwrap_or(&lower);
+    let without_query = without_frag.split('?').next().unwrap_or(without_frag);
+    // Reject any link to this repository's unpublished docs under `docs/` (everything
+    // outside `docs/user/`), whether written as a GitHub/raw URL or relative path.
+    if let Some(pos) = without_query.find("/docs/") {
+        let after = &without_query[pos + "/docs/".len()..];
+        let is_own_repo = (!without_query.starts_with("http://")
+            && !without_query.starts_with("https://"))
+            || without_query.contains("wyrd-company/beholder/");
+        if is_own_repo && !after.starts_with("user/") && after != "user" {
+            return true;
+        }
+    }
+    if let Some(after) = without_query.strip_prefix("docs/") {
+        if !after.starts_with("user/") && after != "user" {
+            return true;
+        }
+    }
+    false
 }
 
 fn normalize_path(path: &Path) -> PathBuf {

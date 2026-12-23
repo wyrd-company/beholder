@@ -12,7 +12,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 35ms
 
 Hide
-Type `SEL_DIR=$(mktemp -d /tmp/beholder-select.XXXXXX) && cd "$SEL_DIR"`
+Type `SEL_DIR=$(mktemp -d /tmp/beholder-select.XXXXXX) && OUT_DIR=$(mktemp -d /tmp/beholder-select-out.XXXXXX) && cd "$SEL_DIR"`
 Enter
 Type `git init -q && git config user.name 'Demo Author' && git config user.email 'demo@example.com'`
 Enter
@@ -26,29 +26,36 @@ Type `git add . && git commit -q -m 'Initial files'`
 Enter
 Type `clear`
 Enter
-Sleep 400ms
+Wait
+Sleep 300ms
 Show
 
-Type "beholder index --only src/lib --out-dir /tmp/beholder-selected"
+Type `beholder index --only src/lib --out-dir "$OUT_DIR/selected"`
 Enter
-Sleep 1.2s
+Wait
+Sleep 900ms
 
-Type `cat /tmp/beholder-selected/files.jsonl`
+Type `cat "$OUT_DIR/selected/files.jsonl"`
 Enter
-Sleep 1.8s
+Wait
+Sleep 1.5s
 
 Type `printf 'ignored_paths = ["generated/"]\n' > beholder.toml`
 Enter
-Sleep 600ms
+Wait
+Sleep 500ms
 
-Type "beholder index --out-dir /tmp/beholder-filtered"
+Type `beholder index --out-dir "$OUT_DIR/filtered"`
 Enter
-Sleep 1.2s
+Wait
+Sleep 900ms
 
-Type `cat /tmp/beholder-filtered/files.jsonl`
+Type `cat "$OUT_DIR/filtered/files.jsonl"`
 Enter
+Wait
 Sleep 2s
 
 Hide
-Type `rm -rf "$SEL_DIR" /tmp/beholder-selected /tmp/beholder-filtered`
+Type `rm -rf "$SEL_DIR" "$OUT_DIR"`
 Enter
+Wait

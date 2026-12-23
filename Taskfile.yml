@@ -20,7 +20,8 @@ tasks:
   test:oracle-schema:
     desc: Check the semantic-oracle schemas, validator and authoring commands
     summary: |
-      Validates every valid example dataset in docs/specifications with a
+      Validates every valid example dataset in
+      crates/beholder-semantic-oracle/tests/fixtures/schema-examples/ with a
       Draft 2020-12 validator, confirms that every invalid example fails with
       exactly the errors it names, and runs the validator, audit, locator and
       CLI tests against a small fixture project. `test` runs the same checks

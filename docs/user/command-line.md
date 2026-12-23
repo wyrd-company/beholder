@@ -33,9 +33,9 @@ beholder index [OPTIONS] [ROOT]
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--only` | `<PATH>` |  | Select an exact file or directory subtree; repeat for multiple selectors May be repeated. |
+| `--only` | `<PATH>` |  | Select an exact file or directory subtree; repeat for multiple selectors May be repeated. Cannot be used with `--store`. |
 | `--out-dir` | `<OUT_DIR>` |  | Directory to write JSONL into. Defaults to the repository root |
-| `--store` |  | `false` | Write results to the beholder ref |
+| `--store` |  | `false` | Write results to the beholder ref Cannot be used with `--only`. |
 | `--use-store` |  | `false` | Reuse stored phase 1 results where they are valid |
 
 ## `beholder delta`
@@ -140,8 +140,8 @@ beholder store [OPTIONS]
 | --- | --- | --- | --- |
 | `--root` | `<ROOT>` | `.` | Repository root. Defaults to the current directory |
 | `--limit` | `<LIMIT>` | `20` | How many index commits to list |
-| `--fetch` | `<REMOTE>` |  | Fetch the index from this remote first, keeping local index commits on top of it. Beholder never pushes. Publish with `git push REMOTE refs/beholder/index:refs/beholder/index`, which is never forced. |
-| `--rebuild-onto` | `<TIP>` |  | Rebuild the local index commits this tip does not have onto it. For a push that was rejected because another writer got there first: fetch their tip with git, pass it here, and push again. |
+| `--fetch` | `<REMOTE>` |  | Fetch the index from this remote first, keeping local index commits on top of it. Beholder never pushes. Publish with `git push REMOTE refs/beholder/index:refs/beholder/index`, which is never forced. Cannot be used with `--rebuild-onto`. |
+| `--rebuild-onto` | `<TIP>` |  | Rebuild the local index commits this tip does not have onto it. For a push that was rejected because another writer got there first: fetch their tip with git, pass it here, and push again. Cannot be used with `--fetch`. |
 
 ## `beholder audit-identity`
 

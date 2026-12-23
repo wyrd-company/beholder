@@ -10,7 +10,7 @@ Before we start, install `beholder` ([Installation](install.md)) and verify that
 
 ![Terminal recording showing beholder index, beholder delta, and beholder report ranking a changed Rust function by complexity delta and fan-in.](assets/demo.gif)
 
-In the recording, we run `beholder index` to produce JSONL index files, `beholder delta HEAD~1 HEAD` to inspect changed symbols between two commits, and `beholder report HEAD~1 HEAD` to rank the riskiest changed symbol first.
+In this separate example recording (`score`, complexity `+8` at the default 80th-percentile threshold), we run `beholder index`, `beholder delta HEAD~1 HEAD`, and `beholder report HEAD~1 HEAD`. The walkthrough below builds a fresh `clamp` repository step by step so you can run each command yourself.
 
 ## Create a sample repository
 
