@@ -37,6 +37,6 @@ Adding or removing any file can change references, degrees, or percentiles for s
 - `FanInBasis::Damped` (the default) counts each distinct high-confidence resolved caller once plus `sqrt(low_confidence_resolved_callers)` so low-confidence name-collision matches do not crowd out real changes while still preserving signal from heuristic matches. Unresolved calls produce no edge and do not contribute to fan-in.
 - `FanInBasis::Raw` counts every distinct resolved caller equally without damping (multiple calls from the same source symbol count once), useful for auditing and benchmarking.
 - When a symbol carries `WeightCaveat::TraitMethodFanInUnreliable`, its fan-in is reported transparently rather than multiplied into its risk score because heuristic dispatch resolution on trait methods can point in the wrong direction.
-- Every `Report` carries the resolver `Accuracy` measurement for each language (measured for Rust; explicitly reported as unknown where unmeasured).
+- Every `Report` carries the resolver `Accuracy` measurement for each language present in the after revision (measured for Rust; explicitly reported as unknown where unmeasured). When a commit deletes the last file of a language, its symbols still appear in `changes` without a corresponding `accuracy` entry.
 
 For exact signatures of these types, see [Rust library](rust-library.md). For user-facing CLI workflows, see [Overview](overview.md) and [Stored results](stored-results.md).

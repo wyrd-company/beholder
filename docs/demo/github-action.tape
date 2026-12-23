@@ -10,7 +10,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 1ms
 
 Hide
-Type `GA_DIR=$(mktemp -d /tmp/beholder-ga.XXXXXX) && cd "$GA_DIR" || { rm -rf "${GA_DIR:-}"; exit 1; }`
+Type `unset GA_DIR; GA_DIR=$(mktemp -d /tmp/beholder-ga.XXXXXX) && cd "$GA_DIR" || { [ -z "${GA_DIR:-}" ] || rm -rf "$GA_DIR"; exit 1; }`
 Enter
 Type `git init -q && git config user.name 'Demo Author' && git config user.email 'demo@example.com'`
 Enter

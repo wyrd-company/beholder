@@ -145,7 +145,7 @@ beholder store [OPTIONS]
 
 ## `beholder audit-identity`
 
-Run delta across a run of revisions and count phantom changes. A phantom is a symbol change reported in a file that did not change. It means symbol identity moved when the code did not.
+Run delta across a run of revisions and count phantom changes. A phantom is either a symbol change reported in a file whose content did not change, or a rename whose qualified name stayed the same even when the file changed. Either case means symbol identity shifted without a corresponding symbol rename. Exits nonzero when one or more phantoms are found.
 
 ```sh
 beholder audit-identity [OPTIONS] [REVISION]

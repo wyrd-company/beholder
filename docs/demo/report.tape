@@ -10,7 +10,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 1ms
 
 Hide
-Type `REPORT_DIR=$(mktemp -d /tmp/beholder-report.XXXXXX) && cd "$REPORT_DIR" || { rm -rf "${REPORT_DIR:-}"; exit 1; }`
+Type `unset REPORT_DIR; REPORT_DIR=$(mktemp -d /tmp/beholder-report.XXXXXX) && cd "$REPORT_DIR" || { [ -z "${REPORT_DIR:-}" ] || rm -rf "$REPORT_DIR"; exit 1; }`
 Enter
 Type `git init -q && git config user.name 'Demo Author' && git config user.email 'demo@example.com'`
 Enter

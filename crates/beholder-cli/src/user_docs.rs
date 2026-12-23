@@ -1756,18 +1756,13 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
             continue;
         }
 
-        // Reference link definition: `[label]: target`
+        // Reference link definition: `[label]: target` (with optional quoted/parenthesized title)
         if let Some(rest) = trimmed.strip_prefix('[') {
             if let Some((label, after)) = rest.split_once("]:") {
                 if !label.is_empty() && !label.contains(']') {
-                    let target = after
-                        .split_whitespace()
-                        .next()
-                        .unwrap_or("")
-                        .trim_matches(|c| c == '<' || c == '>');
-                    if !target.is_empty() {
-                        ref_defs.insert(label.trim().to_ascii_lowercase(), target.to_owned());
-                        all_targets.push(target.to_owned());
+                    if let Some((target, _)) = parse_link_destination_and_title(after, false) {
+                        ref_defs.insert(label.trim().to_ascii_lowercase(), target.clone());
+                        all_targets.push(target);
                         continue;
                     }
                 }
@@ -1843,34 +1838,17 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                     i = end;
                     continue;
                 }
-                // Inline link `[text](target)` — requires a matching opening `[`.
+                // Inline link `[text](target)` — requires a matching opening `[` and
+                // a syntactically complete CommonMark destination + optional title.
                 if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') && open_brackets > 0 {
                     open_brackets -= 1;
                     let start = i + 2;
-                    let mut depth = 1usize;
-                    let mut j = start;
-                    while j < bytes.len() && depth > 0 {
-                        match bytes[j] {
-                            b'(' => depth += 1,
-                            b')' => depth -= 1,
-                            _ => {}
-                        }
-                        if depth > 0 {
-                            j += 1;
-                        }
-                    }
-                    if depth == 0 {
-                        let raw = line[start..j].trim();
-                        let target = raw
-                            .split_whitespace()
-                            .next()
-                            .unwrap_or("")
-                            .trim_matches(|c| c == '<' || c == '>');
-                        if !target.is_empty() {
-                            all_targets.push(target.to_owned());
-                            rendered_targets.push(target.to_owned());
-                        }
-                        i = j + 1;
+                    if let Some((target, consumed)) =
+                        parse_link_destination_and_title(&line[start..], true)
+                    {
+                        all_targets.push(target.clone());
+                        rendered_targets.push(target);
+                        i = start + consumed;
                         continue;
                     }
                 }
@@ -2120,7 +2098,7 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
         "CLI reference missing --fetch/--rebuild-onto conflict"
     );
 
-    // 6. Broken inline link missing opening `[` is NOT credited as a rendered link.
+    // 6. Broken inline links (missing opening `[` or unterminated title quote) are NOT credited.
     let broken_inline = extract_markdown_links(
         "Download beholder-config.toml](examples/beholder-config.toml) here.\n",
     );
@@ -2129,6 +2107,21 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
         "missing opening `[` must not be credited as a rendered link: {:?}",
         broken_inline.rendered_targets
     );
+    let broken_title = extract_markdown_links(
+        "Download [beholder-config.toml](examples/beholder-config.toml \"download) here.\n",
+    );
+    assert!(
+        broken_title.rendered_targets.is_empty(),
+        "unterminated title quote must not be credited as a rendered link: {:?}",
+        broken_title.rendered_targets
+    );
+    let valid_title = extract_markdown_links(
+        "Download [beholder-config.toml](examples/beholder-config.toml \"download\") here.\n",
+    );
+    assert_eq!(
+        valid_title.rendered_targets,
+        vec!["examples/beholder-config.toml"]
+    );
 
     // 7. Headings inside HTML comments produce no fragment anchor.
     let commented_heading =
@@ -2136,18 +2129,164 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
     assert!(!commented_heading.contains("publish-stored-results-after-main-ci"));
     assert!(commented_heading.contains("real-heading"));
 
-    // 8. Tutorial CLI line validator accepts valid invocations and rejects typos like `--threshol`.
+    // 8. Tutorial CLI line validator accepts valid invocations and rejects typos,
+    // invalid path selectors, and unterminated quotes.
     assert!(validate_beholder_cli_line("beholder report HEAD~1 HEAD --threshold 0").is_ok());
     assert!(validate_beholder_cli_line("beholder --help").is_ok());
+    assert!(validate_beholder_cli_line("beholder index --only src/lib").is_ok());
+    assert!(validate_beholder_cli_line(
+        "beholder store --rebuild-onto \"$(git rev-parse FETCH_HEAD)\""
+    )
+    .is_ok());
     assert!(validate_beholder_cli_line("beholder report HEAD~1 HEAD --threshol 0").is_err());
+    assert!(validate_beholder_cli_line("beholder index --only ../src/lib").is_err());
+    assert!(validate_beholder_cli_line(
+        "beholder store --rebuild-onto \"$(git rev-parse FETCH_HEAD)"
+    )
+    .is_err());
 
-    // 9. Rust reference has no stale planning notes ("step 7" / "Both are produced for every report").
+    // 9. Rust reference has no stale planning notes ("step 7" / "Both are produced for every report"),
+    // and cross-repository source-host design URLs are rejected while public product links pass.
     assert!(!rust_ref.contains("step 7"));
     assert!(!rust_ref.contains("Both are produced for every report"));
+    assert!(is_design_document_url(
+        "https://github.com/wyrd-company/wyrd.foo/blob/main/docs/technical-designs/publishing.yml"
+    ));
+    assert!(!is_design_document_url(
+        "https://github.com/wyrd-company/beholder"
+    ));
+    assert!(!is_design_document_url(
+        "https://github.com/wyrd-company/wyrd.foo"
+    ));
+}
+
+/// Parses a CommonMark link destination and optional title (`"..."`, `'...'`, or `(...)`).
+/// When `stop_at_close_paren` is true (inline link `[text](...)`), consumes through the
+/// closing `)` and returns `(destination, bytes_consumed)`. When false (reference link
+/// definition `[label]: ...`), requires the remainder of the line to be valid.
+fn parse_link_destination_and_title(
+    input: &str,
+    stop_at_close_paren: bool,
+) -> Option<(String, usize)> {
+    let bytes = input.as_bytes();
+    let mut j = 0;
+    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t') {
+        j += 1;
+    }
+    if j >= bytes.len() {
+        return None;
+    }
+
+    let dest = if bytes[j] == b'<' {
+        j += 1;
+        let dest_start = j;
+        while j < bytes.len() && bytes[j] != b'>' {
+            if bytes[j] == b'\\' && j + 1 < bytes.len() {
+                j += 2;
+                continue;
+            }
+            if bytes[j] == b'<' || bytes[j] == b'\n' || bytes[j] == b'\r' {
+                return None;
+            }
+            j += 1;
+        }
+        if j >= bytes.len() {
+            return None;
+        }
+        let d = &input[dest_start..j];
+        j += 1; // consume '>'
+        d
+    } else {
+        let dest_start = j;
+        let mut paren_depth = 0usize;
+        while j < bytes.len() {
+            let b = bytes[j];
+            if b.is_ascii_whitespace() {
+                break;
+            }
+            if b == b'\\' && j + 1 < bytes.len() {
+                j += 2;
+                continue;
+            }
+            if b == b'(' {
+                paren_depth += 1;
+            } else if b == b')' {
+                if paren_depth == 0 {
+                    if stop_at_close_paren {
+                        break;
+                    }
+                    return None;
+                }
+                paren_depth -= 1;
+            }
+            j += 1;
+        }
+        if paren_depth != 0 {
+            return None;
+        }
+        &input[dest_start..j]
+    };
+
+    if dest.is_empty() {
+        return None;
+    }
+
+    let after_dest = j;
+    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t') {
+        j += 1;
+    }
+
+    if stop_at_close_paren {
+        if j < bytes.len() && bytes[j] == b')' {
+            return Some((dest.to_owned(), j + 1));
+        }
+    } else if j == bytes.len() {
+        return Some((dest.to_owned(), j));
+    }
+
+    // Optional link title must be separated from destination by whitespace and closed cleanly.
+    if j == after_dest || j >= bytes.len() || !matches!(bytes[j], b'"' | b'\'' | b'(') {
+        return None;
+    }
+    let close_delim = if bytes[j] == b'(' { b')' } else { bytes[j] };
+    j += 1;
+    while j < bytes.len() {
+        if bytes[j] == b'\\' && j + 1 < bytes.len() {
+            j += 2;
+            continue;
+        }
+        if close_delim == b')' && bytes[j] == b'(' {
+            return None;
+        }
+        if bytes[j] == close_delim {
+            break;
+        }
+        j += 1;
+    }
+    if j >= bytes.len() {
+        return None;
+    }
+    j += 1; // consume closing title delimiter
+
+    while j < bytes.len() && matches!(bytes[j], b' ' | b'\t') {
+        j += 1;
+    }
+    if stop_at_close_paren {
+        if j < bytes.len() && bytes[j] == b')' {
+            Some((dest.to_owned(), j + 1))
+        } else {
+            None
+        }
+    } else if j == bytes.len() {
+        Some((dest.to_owned(), j))
+    } else {
+        None
+    }
 }
 
 /// Tokenizes a single shell `beholder ...` invocation (stopping at shell redirections
-/// or pipes) and validates it against Clap's `Cli` definition without executing it.
+/// or pipes) and validates it against Clap's `Cli` definition plus pure argument checks
+/// (such as `Config::select_paths`) without executing it.
 fn validate_beholder_cli_line(line: &str) -> Result<(), String> {
     let mut tokens = Vec::new();
     let mut cur = String::new();
@@ -2155,9 +2294,35 @@ fn validate_beholder_cli_line(line: &str) -> Result<(), String> {
     let mut chars = line.chars().peekable();
     while let Some(ch) = chars.next() {
         match quote {
-            Some(q) if ch == q => quote = None,
-            Some(_) => cur.push(ch),
+            Some('\'') => {
+                if ch == '\'' {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                }
+            }
+            Some('"') => {
+                if ch == '\\' {
+                    if let Some(next) = chars.next() {
+                        cur.push(next);
+                    } else {
+                        return Err(format!("trailing backslash in quoted command: {line}"));
+                    }
+                } else if ch == '"' {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                }
+            }
+            Some(_) => unreachable!(),
             None => match ch {
+                '\\' => {
+                    if let Some(next) = chars.next() {
+                        cur.push(next);
+                    } else {
+                        return Err(format!("trailing backslash in command: {line}"));
+                    }
+                }
                 '\'' | '"' => quote = Some(ch),
                 '>' | '<' | '|' | ';' => break,
                 '&' if chars.peek() == Some(&'&') => break,
@@ -2170,11 +2335,22 @@ fn validate_beholder_cli_line(line: &str) -> Result<(), String> {
             },
         }
     }
+    if let Some(q) = quote {
+        return Err(format!("unterminated {q} quote in command: {line}"));
+    }
     if !cur.is_empty() {
         tokens.push(cur);
     }
-    match Cli::command().try_get_matches_from(tokens) {
-        Ok(_) => Ok(()),
+    match <Cli as clap::Parser>::try_parse_from(&tokens) {
+        Ok(cli) => {
+            if let crate::Command::Index(args) = cli.command {
+                let mut config = beholder::Config::default();
+                config
+                    .select_paths(&args.only)
+                    .map_err(|e| format!("invalid --only selector in `{line}`: {e}"))?;
+            }
+            Ok(())
+        }
         Err(e)
             if matches!(
                 e.kind(),
@@ -2205,6 +2381,31 @@ fn is_design_document_url(target: &str) -> bool {
     if let Some(after) = without_query.strip_prefix("docs/") {
         if !after.starts_with("user/") && after != "user" {
             return true;
+        }
+    }
+    // Reject known design/specification/planning document paths in source-host URLs
+    // regardless of repository (while preserving ordinary public product links).
+    let is_source_host = without_query.starts_with("https://github.com/")
+        || without_query.starts_with("http://github.com/")
+        || without_query.starts_with("https://raw.githubusercontent.com/")
+        || without_query.starts_with("https://gitlab.com/")
+        || without_query.starts_with("https://bitbucket.org/");
+    if is_source_host {
+        for segment in [
+            "/docs/technical-designs",
+            "/docs/designs",
+            "/docs/design",
+            "/docs/specifications",
+            "/docs/specs",
+            "/docs/plans",
+            "/docs/adr",
+            "/docs/adrs",
+            "/docs/rfcs",
+            "/docs/rfc",
+        ] {
+            if without_query.ends_with(segment) || without_query.contains(&format!("{segment}/")) {
+                return true;
+            }
         }
     }
     false

@@ -123,5 +123,5 @@ beholder render --from report.json --format markdown > comment.md
 
 - Filter which files Beholder indexes in [Select files to index](select-files.md).
 - Run Beholder automatically on pull requests in [GitHub Action](github-action.md).
-- Reuse analysis across runs with [Stored results](stored-results.md).
+- Reuse analysis across runs with [Stored results](stored-results.md) (if you continue in this sample repository, move or remove `.beholder-out/` and the rendered report files first so `HEAD` is clean).
 - Look up every subcommand and option in [Command line](command-line.md).
