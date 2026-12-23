@@ -9,11 +9,7 @@ relationships:
     - semantic-oracle-profile-rust
     - semantic-oracle-profile-typescript
 objective: >-
-  Give Beholder an independently authored, language-neutral statement of what
-  each fixture project's source means, so that any indexer, including
-  Beholder's own, is measured for accuracy and completeness against explicit
-  expectations by fact kind, context and API boundary, through adapters,
-  without index output becoming the truth it is measured against.
+  Give Beholder an independently authored, language-neutral statement of what each fixture project's source means, so that any indexer, including Beholder's own, is measured for accuracy and completeness against explicit expectations by fact kind, context and API boundary, through adapters, without index output becoming the truth it is measured against.
 background:
   current-design: |
     Beholder measures its heuristic resolver against an external resolved
@@ -42,38 +38,19 @@ background:
     - Visibility as declared differs from what a consumer can reach, and public API differs from both; no artifact separates the three.
 design-challenges:
   independence: >-
-    Expected facts come from source, build configuration, language
-    specifications and reference compilers. Nothing an evaluated indexer
-    produces can enter a dataset, including as a starting point that authors
-    correct.
+    Expected facts come from source, build configuration, language specifications and reference compilers. Nothing an evaluated indexer produces can enter a dataset, including as a starting point that authors correct.
   one-model-six-languages: >-
-    One vocabulary has to carry Rust crates and modules, C# assemblies and
-    merged namespaces, Go packages and build constraints, Python's dynamic
-    import system and stubs, TypeScript's per-file modules and conditional
-    package exports, and Dart libraries, parts and configurable imports,
-    without flattening a language rule into a misleading common fact.
+    One vocabulary has to carry Rust crates and modules, C# assemblies and merged namespaces, Go packages and build constraints, Python's dynamic import system and stubs, TypeScript's per-file modules and conditional package exports, and Dart libraries, parts and configurable imports, without flattening a language rule into a misleading common fact.
   identity-without-indexer-symbols: >-
-    Entities need identity that an adapter can match from any index format,
-    that survives a file compiled twice, and that does not borrow SCIP symbol
-    strings or Beholder ids.
+    Entities need identity that an adapter can match from any index format, that survives a file compiled twice, and that does not borrow SCIP symbol strings or Beholder ids.
   context-dependence: >-
-    A token can denote different targets, a file can belong to different
-    units, and an entity can exist or not, depending on configured build
-    parameters. Expectations and observations have to be compared within the
-    right context.
+    A token can denote different targets, a file can belong to different units, and an entity can exist or not, depending on configured build parameters. Expectations and observations have to be compared within the right context.
   visibility-layers: >-
-    Declared visibility, effective access at a boundary, and public API
-    membership have to be separate facts that are each checkable and
-    consistent with each other.
+    Declared visibility, effective access at a boundary, and public API membership have to be separate facts that are each checkable and consistent with each other.
   falsifiable-accounting: >-
-    Evaluation has to distinguish missing, unexpected, wrong target, wrong
-    role and wrong value, keep unsupported and out-of-profile observations
-    out of error counts, and never collapse categories into one score.
+    Evaluation has to distinguish missing, unexpected, wrong target, wrong role and wrong value, keep unsupported and out-of-profile observations out of error counts, and never collapse categories into one score.
   bounded-exhaustiveness: >-
-    Every dataset is complete for its required categories across a whole
-    project and every context. The categories have to be large enough to
-    evaluate real indexers and bounded enough that 84 datasets can be
-    authored and independently reviewed.
+    Every dataset is complete for its required categories across a whole project and every context. The categories have to be large enough to evaluate real indexers and bounded enough that 84 datasets can be authored and independently reviewed.
 proposed-design:
   high-level-overview: |
     The semantic oracle has four artifact layers and three processing

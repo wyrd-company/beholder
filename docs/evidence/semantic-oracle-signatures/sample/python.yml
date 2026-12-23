@@ -7,8 +7,8 @@
 # No answer key exists for this project, so ids follow the module path.
 signatures:
   # random sample
-  - entity: redefinition.ClassBodyReplacement             # nothing to state; attribute facts below
-  - entity: redefinition.ClassBodyReplacement.first       # unannotated: no type; no value in profile
+  - entity: redefinition.ClassBodyReplacement  # nothing to state; attribute facts below
+  - entity: redefinition.ClassBodyReplacement.first  # unannotated: no type; no value in profile
   - entity: redefinition.overloaded_handler
     contexts: [typing]
     overloads:
@@ -41,7 +41,7 @@ signatures:
     returns: "dict[str, object]"
   - entity: import_failures.all_import_failure_demos
     returns: "dict[str, object]"
-  - entity: warnings_toolkit.ToolkitWarning               # nothing to state; base type is a relation
+  - entity: warnings_toolkit.ToolkitWarning  # nothing to state; base type is a relation
   - entity: class_construction_failures.demo_slot_dup_in_single_class
     returns: "dict[str, object]"
   - entity: tracing_monitoring.monitoring_demo
@@ -58,15 +58,15 @@ signatures:
     parameters:
       - {name: name, type: str}
     returns: str
-  - entity: redefinition.duplicate_function               # last definition: the binding after import
+  - entity: redefinition.duplicate_function  # last definition: the binding after import
     parameters:
       - {name: value, type: int}
     returns: int
   # chosen hard forms
-  - entity: redefinition.conditional_definition           # no return annotation
+  - entity: redefinition.conditional_definition  # no return annotation
     parameters:
       - {name: flag, type: bool}
-  - entity: static_vs_runtime.checker_negative_assignment # declared type, wrong on purpose in source
+  - entity: static_vs_runtime.checker_negative_assignment  # declared type, wrong on purpose in source
     type: int
   - entity: static_vs_runtime.CheckerNegativeOverride.handle
     parameters:
@@ -77,7 +77,7 @@ signatures:
     parameters:
       - {name: status, type: "@{static_vs_runtime.StatusLiteral}"}
     returns: "str | None"
-  - entity: static_vs_runtime.StatusLiteral               # no annotation, no TypeAlias form: a variable by the profile
+  - entity: static_vs_runtime.StatusLiteral  # no annotation, no TypeAlias form: a variable by the profile
   - entity: static_vs_runtime.checker_negative_any_escape
     parameters:
       - {name: value, type: "@{ext.typing.Any}"}

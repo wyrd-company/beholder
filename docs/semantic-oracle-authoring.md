@@ -1,16 +1,8 @@
 # Authoring semantic-oracle datasets
 
-A semantic-oracle dataset is the `semantic-oracle.yml` file at a fixture
-project's root. It states what the project's source means, by the rules of
-`docs/specifications/semantic-oracle-model.yml` and the profile of the
-project's language. This page describes the commands that capture locators
-and check a dataset, and the loop an author follows with them.
+A semantic-oracle dataset is the `semantic-oracle.yml` file at a fixture project's root. It states what the project's source means, by the rules of `docs/specifications/semantic-oracle-model.yml` and the profile of the project's language. This page describes the commands that capture locators and check a dataset, and the loop an author follows with them.
 
-The commands work offline. They read the project's files, the repository
-index and the specifications that are built into the binary. They never run
-an indexer or read index output: a dataset states what the author derived
-from source, build configuration and the language specification, and the
-tools only compute coordinates and digests and check the result.
+The commands work offline. They read the project's files, the repository index and the specifications that are built into the binary. They never run an indexer or read index output: a dataset states what the author derived from source, build configuration and the language specification, and the tools only compute coordinates and digests and check the result.
 
 Write boolean and null values as `true`, `false` and `null`, and use decimal for numbers. Quote text that could be read as another type. The oracle reads spellings such as `tRuE`, `NuLl`, `.iNF`, `.nAn`, `-.nan` and `0X10` as strings. Use a lowercase radix prefix on an explicitly tagged integer such as `!!int 0x10`. The validator reads YAML into JSON values, so it rejects non-finite floats such as `.inf` and `.nan` and integers outside the range from −2^63 through 2^64 − 1.
 
@@ -18,17 +10,11 @@ Use spaces to indent quoted scalar continuations and multiline flow collections.
 
 ## The fixture corpus
 
-The fixture projects and their datasets live in the repository
-`wyrd-company/beholder-fixtures`, linked as the submodule `fixtures/`. A
-normal clone does not check it out; `task fixtures:init` does, at the
-commit this repository pins. Its projects are
-under `fixtures/fixtures/<language>/projects/<project>/`.
+The fixture projects and their datasets live in the repository `wyrd-company/beholder-fixtures`, linked as the submodule `fixtures/`. A normal clone does not check it out; `task fixtures:init` does, at the commit this repository pins. Its projects are under `fixtures/fixtures/<language>/projects/<project>/`.
 
 ## Commands
 
-The binary is `semantic-oracle`, from the `beholder-semantic-oracle-cli`
-crate. Each command has a Taskfile task that runs it from the directory you
-call `task` in.
+The binary is `semantic-oracle`, from the `beholder-semantic-oracle-cli` crate. Each command has a Taskfile task that runs it from the directory you call `task` in.
 
 | Task | Command | Does |
 | --- | --- | --- |
@@ -43,8 +29,7 @@ call `task` in.
 | `task test:oracle-reports` | | Runs each compiler report script on a small project. |
 | `task test:oracle-toolchains` | | Runs the toolchain report on a small corpus with stand-in toolchains. |
 
-`PROJECT` defaults to the current directory. `validate` and `audit` also
-accept the path of the dataset file itself.
+`PROJECT` defaults to the current directory. `validate` and `audit` also accept the path of the dataset file itself.
 
 ### inventory
 
@@ -65,14 +50,7 @@ documents:
       - unit: tally-lib
 ```
 
-The tracked files are the entries of the git index under the project root,
-except the dataset file. Digests and locators describe the bytes in the
-working tree, so a project's files must check out unconverted: mark the
-project `-text` in `.gitattributes` so that no platform rewrites its line
-endings. An entry the dataset already has keeps its
-disposition, reason, origin and members. A new entry has none, so the
-dataset fails validation until you classify it. Untracked files are not
-documents.
+The tracked files are the entries of the git index under the project root, except the dataset file. Digests and locators describe the bytes in the working tree, so a project's files must check out unconverted: mark the project `-text` in `.gitattributes` so that no platform rewrites its line endings. An entry the dataset already has keeps its disposition, reason, origin and members. A new entry has none, so the dataset fails validation until you classify it. Untracked files are not documents.
 
 ### locate
 
@@ -83,17 +61,11 @@ $ semantic-oracle locate src/lib.rs Counter --project fixtures/tally
 semantic-oracle: src/lib.rs: the text occurs at [1, 12], [3, 18], [4, 5]
 ```
 
-The text must occur exactly once where `--line` and `--column` look. When it
-occurs more than once, the command lists the positions and exits 1; repeat it
-with the line, and the column if the line holds the text twice. Coordinates
-follow the model: lines end at LF, CR LF or CR, and columns count Unicode
-scalar values from 1, so the output is correct for any file encoding and
-line ending the model admits.
+The text must occur exactly once where `--line` and `--column` look. When it occurs more than once, the command lists the positions and exits 1; repeat it with the line, and the column if the line holds the text twice. Coordinates follow the model: lines end at LF, CR LF or CR, and columns count Unicode scalar values from 1, so the output is correct for any file encoding and line ending the model admits.
 
 ### validate and audit
 
-Output is JSON Lines: one object per finding, then one summary object.
-Here a comment line was added above line 4 of `src/lib.rs`:
+Output is JSON Lines: one object per finding, then one summary object. Here a comment line was added above line 4 of `src/lib.rs`:
 
 ```console
 $ semantic-oracle validate fixtures/tally
@@ -101,8 +73,7 @@ $ semantic-oracle validate fixtures/tally
 {"summary":{"errors":1,"warnings":0}}
 ```
 
-After `inventory` refreshes the digest, each moved locator is reported with
-the positions where its text now occurs:
+After `inventory` refreshes the digest, each moved locator is reported with the positions where its text now occurs:
 
 ```console
 $ semantic-oracle validate fixtures/tally
@@ -117,22 +88,15 @@ $ semantic-oracle validate fixtures/tally
 | `at` | The JSON Pointer of the dataset location. |
 | `message` | One line. |
 
-`audit` adds a line for each signature slot that no compiler report states in at
-least one of its contexts, with `severity` `unchecked`, `slot`, `slot-class`,
-`agreed-in` and `unchecked-in`. Its summary adds `agreed`, `unchecked` and `contexts`.
+`audit` adds a line for each signature slot that no compiler report states in at least one of its contexts, with `severity` `unchecked`, `slot`, `slot-class`, `agreed-in` and `unchecked-in`. Its summary adds `agreed`, `unchecked` and `contexts`.
 
-Findings are sorted by location, then rule, so the same dataset and files
-give the same output. The exit status is 0 when there is no error, 1 when
-there is at least one, and 2 when the command cannot run, such as when the
-dataset file is missing or the project is not in a git working tree.
+Findings are sorted by location, then rule, so the same dataset and files give the same output. The exit status is 0 when there is no error, 1 when there is at least one, and 2 when the command cannot run, such as when the dataset file is missing or the project is not in a git working tree.
 
-A schema error stops the later checks, and so does a dataset of another
-model or profile version.
+A schema error stops the later checks, and so does a dataset of another model or profile version.
 
 ### Compiler reports
 
-A compiler report is a JSON file that a script produces outside the project tree.
-`audit` reads it, and this crate runs no compiler.
+A compiler report is a JSON file that a script produces outside the project tree. `audit` reads it, and this crate runs no compiler.
 
 | Task | Comes from | Needs |
 | --- | --- | --- |
@@ -151,17 +115,9 @@ $ semantic-oracle audit fixtures/tally --report /tmp/tally.json
 {"summary":{"agreed":6,"errors":0,"unchecked":0,"warnings":0}}
 ```
 
-A build that fails produces no report. Each script exits nonzero, names the failure,
-and removes any earlier report at `OUT`, so that a failed run certifies nothing. Run
-`audit` only after each report task succeeds. `OUT` lies outside the project tree, and a
-script refuses a path inside it. `REPORTS` splits on spaces, so use repeated `--report`
-for a path with a space.
+A build that fails produces no report. Each script exits nonzero, names the failure, and removes any earlier report at `OUT`, so that a failed run certifies nothing. Run `audit` only after each report task succeeds. `OUT` lies outside the project tree, and a script refuses a path inside it. `REPORTS` splits on spaces, so use repeated `--report` for a path with a space.
 
-A report's `covers` lists the slot shapes it can state, and `members` holds what it
-states for each entity path, with each `@{...}` holding a canonical path. A slot key
-that names an entity writes it the same way: the dataset's `bases[@{pantry.Opener}].type`
-is `bases[@{example.com/pantry.Opener}].type` in a report. A `bases` or
-`implementations` key compares as its types do, after canonical spelling.
+A report's `covers` lists the slot shapes it can state, and `members` holds what it states for each entity path, with each `@{...}` holding a canonical path. A slot key that names an entity writes it the same way: the dataset's `bases[@{pantry.Opener}].type` is `bases[@{example.com/pantry.Opener}].type` in a report. A `bases` or `implementations` key compares as its types do, after canonical spelling.
 
 ```json
 {
@@ -183,32 +139,14 @@ is `bases[@{example.com/pantry.Opener}].type` in a report. A `bases` or
 | `profile:signature-compiler` error | A report that covers the slot states another value or none, or states a slot the record lacks. Settle it against the language's rule, and never by copying the compiler's value. |
 | `unchecked` | No report states the slot in that context. It has not passed there. |
 
-A report answers for a context only when its `release` is the context's release
-parameter (`release` in Go, Rust, Dart and C#, `python` in Python, `compiler` in
-TypeScript) or extends it with more dotted numeric components: a `go1.27.3` report
-answers for `release: go1.27`, and a `1.98.0` report does not answer for
-`release: '1.99'`. A prerelease such as `3.14.0rc1` answers only for a context
-that names it.
-Otherwise the audit reports an error and the slots stay `unchecked`. A report that
-states its `mode` answers only for a context whose `mode` parameter is the same: the
-Go report states the `MODE` it ran in, so a build report for a `mode: test` context
-is an error, and its slots stay `unchecked`. To move a
-dataset to a new toolchain release, change its contexts' release parameter, run
-the reports under that release, and settle every disagreement the audit finds.
+A report answers for a context only when its `release` is the context's release parameter (`release` in Go, Rust, Dart and C#, `python` in Python, `compiler` in TypeScript) or extends it with more dotted numeric components: a `go1.27.3` report answers for `release: go1.27`, and a `1.98.0` report does not answer for `release: '1.99'`. A prerelease such as `3.14.0rc1` answers only for a context that names it. Otherwise the audit reports an error and the slots stay `unchecked`. A report that states its `mode` answers only for a context whose `mode` parameter is the same: the Go report states the `MODE` it ran in, so a build report for a `mode: test` context is an error, and its slots stay `unchecked`. To move a dataset to a new toolchain release, change its contexts' release parameter, run the reports under that release, and settle every disagreement the audit finds.
 
-A slot that holds in `runtime` and `typing` can be agreed for `runtime` and unchecked
-for `typing`: its line lists both, and `contexts` in the summary counts it once under
-each. The summary's `agreed` counts only a slot agreed in every context it holds in, and
-its `unchecked` counts each slot unchecked in any, so that no slot is summed as passed
-while a context is unchecked.
+A slot that holds in `runtime` and `typing` can be agreed for `runtime` and unchecked for `typing`: its line lists both, and `contexts` in the summary counts it once under each. The summary's `agreed` counts only a slot agreed in every context it holds in, and its `unchecked` counts each slot unchecked in any, so that no slot is summed as passed while a context is unchecked.
 
 These stay `unchecked`:
 
-- C# `bases`, because a `bases` slot's key holds the dataset's ids, which a report cannot
-  write; `model:signature-bases` checks them against the `inherits` and `implements`
-  relations;
-- a C# constant or parameter default of an enum type or of `char`, or a parameter default
-  `default` of a struct type, which the report marks `unstated`;
+- C# `bases`, because a `bases` slot's key holds the dataset's ids, which a report cannot write; `model:signature-bases` checks them against the `inherits` and `implements` relations;
+- a C# constant or parameter default of an enum type or of `char`, or a parameter default `default` of a struct type, which the report marks `unstated`;
 - `bases` in Dart, because a base's slot path holds the dataset's ids, which a report cannot name;
 - a Dart parameter `default` that is not a value form, such as a `const` object, which the report lists as `unstated`;
 - every slot of a context with no report, which is every slot in `task semantic-oracle:corpus`;
@@ -222,40 +160,23 @@ These stay `unchecked`:
 - Python's typing contexts, because `inspect.signature` states the runtime's view only;
 - a Python annotation whose source the runtime has lost: the report states an annotation's written text where the interpreter can return it, and resolves its names, and otherwise marks a slot whose value a module binds as `unstated`, because the runtime expanded an alias it cannot see. This is never an error, and never agreed.
 
-Write declared slots before you run a report, and do not read a report while you
-write them, so that a disagreement shows.
+Write declared slots before you run a report, and do not read a report while you write them, so that a disagreement shows.
 
 ## The authoring loop
 
-1. Run `inventory` and put its output in the dataset. Give every document a
-   disposition by the profile's file-class table, and give each indexed
-   document its origin and its unit and context members.
-2. Declare the contexts the project's `build` and `test` tasks define, then
-   the units and distributions, by the profile's rules.
-3. Write entities, references, relations, visibility, public API members and
-   extension facts. Use `locate` for every site; type the meaning, let the
-   tool type the coordinates.
-4. Write the signature of each public API member under `public-api`
-   `signatures`, as Writing signatures describes.
-5. Run `validate` and fix every error. Run it after each batch of facts, so
-   that a mistake is found near where it was made.
-6. Run `audit`. Fix every error, then read each warning: a `model:coverage`
-   warning names an indexed document that holds no fact site in a context,
-   which is either an empty file or a file whose facts are still missing.
-   Then run a compiler report for each context, and audit with it.
-7. When the source changes, run `inventory` again to refresh the digests,
-   then `validate`. Every locator whose text moved is reported with the
-   positions where its text now occurs; recapture each with `locate`.
+1. Run `inventory` and put its output in the dataset. Give every document a disposition by the profile's file-class table, and give each indexed document its origin and its unit and context members.
+2. Declare the contexts the project's `build` and `test` tasks define, then the units and distributions, by the profile's rules.
+3. Write entities, references, relations, visibility, public API members and extension facts. Use `locate` for every site; type the meaning, let the tool type the coordinates.
+4. Write the signature of each public API member under `public-api` `signatures`, as Writing signatures describes.
+5. Run `validate` and fix every error. Run it after each batch of facts, so that a mistake is found near where it was made.
+6. Run `audit`. Fix every error, then read each warning: a `model:coverage` warning names an indexed document that holds no fact site in a context, which is either an empty file or a file whose facts are still missing. Then run a compiler report for each context, and audit with it.
+7. When the source changes, run `inventory` again to refresh the digests, then `validate`. Every locator whose text moved is reported with the positions where its text now occurs; recapture each with `locate`.
 
-The dataset is reviewed independently once it validates and audits clean.
-The tools check structure and consistency; a reviewer confirms each fact
-against source, build configuration and the language specification.
+The dataset is reviewed independently once it validates and audits clean. The tools check structure and consistency; a reviewer confirms each fact against source, build configuration and the language specification.
 
 ## Writing signatures
 
-The public API of a distribution is `public-api` `members`, one membership for
-each member, and `signatures`, the facts a consumer depends on beyond a member's
-name. A member has a record when it has at least one slot:
+The public API of a distribution is `public-api` `members`, one membership for each member, and `signatures`, the facts a consumer depends on beyond a member's name. A member has a record when it has at least one slot:
 
 ```yaml
 public-api:
@@ -266,11 +187,7 @@ public-api:
       returns: "@{tally.Counter}"
 ```
 
-The model's Signatures section states the slots, and the profile's Public API
-section states which slots each `language-kind` has, its modes and modifiers, and
-its canonical spelling. Write each type in the language's own syntax with `@{id}`
-for each name that denotes an entity. Write each value as one string, quoted where
-YAML would read another type, such as `"null"`, `"True"` or `"1"`.
+The model's Signatures section states the slots, and the profile's Public API section states which slots each `language-kind` has, its modes and modifiers, and its canonical spelling. Write each type in the language's own syntax with `@{id}` for each name that denotes an entity. Write each value as one string, quoted where YAML would read another type, such as `"null"`, `"True"` or `"1"`.
 
 | Step | Who | Writes |
 | --- | --- | --- |
@@ -280,10 +197,7 @@ YAML would read another type, such as `"null"`, `"True"` or `"1"`.
 | Inferred slots the compiler defines | `tsc --declaration`, outside the project tree: TypeScript | `{inferred: <type text>}`, in canonical spelling |
 | Check | A compiler report from a per-language script, and a compile check for `auto-traits` | Findings to settle against the language's rule |
 
-Do not read a compiler report or a compiler draft of a declared slot while
-writing it, so that a disagreement shows. Settle each disagreement against the
-language's rule, and never by copying the compiler's value. SCIP, Beholder and
-every evaluated indexer or language service are never an input.
+Do not read a compiler report or a compiler draft of a declared slot while writing it, so that a disagreement shows. Settle each disagreement against the language's rule, and never by copying the compiler's value. SCIP, Beholder and every evaluated indexer or language service are never an input.
 
 ## What the checks cover
 
@@ -326,10 +240,4 @@ every evaluated indexer or language service are never an input.
 | `go:generated-origin` | A Go file with a generated-code header before its package clause has `origin: generated`. |
 | `rust:visibility-path` | Every `pub(in P)` names a module entity. |
 
-Not checked mechanically, and left to review: that each context derives
-from a project command, that the inventory dispositions and members follow
-the build, that the dataset is exhaustive for the required categories, that
-a TypeScript site in another unit's document is an augmentation, and the
-inputs of public API recomputation: that each `exports` relation's
-`visibility` is the binding's, and that each `typescript:entry` fact names
-the entry module that the package configuration selects.
+Not checked mechanically, and left to review: that each context derives from a project command, that the inventory dispositions and members follow the build, that the dataset is exhaustive for the required categories, that a TypeScript site in another unit's document is an augmentation, and the inputs of public API recomputation: that each `exports` relation's `visibility` is the binding's, and that each `typescript:entry` fact names the entry module that the package configuration selects.

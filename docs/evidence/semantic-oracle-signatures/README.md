@@ -6,8 +6,7 @@ relationships:
 
 # Evidence for semantic-oracle signature facts
 
-These files support the technical design `semantic-oracle-signatures`. They are
-evidence, not answer keys, and no tool reads them.
+These files support the technical design `semantic-oracle-signatures`. They are evidence, not answer keys, and no tool reads them.
 
 | File | Content |
 | --- | --- |
@@ -23,20 +22,13 @@ evidence, not answer keys, and no tool reads them.
 
 ## Limits
 
-- The author of the design wrote the pairs and the `structured` facts in the
-  test. The `breaks` result comes from the compiler or runtime. The pairs test
-  the forms and do not estimate how often each case occurs.
+- The author of the design wrote the pairs and the `structured` facts in the test. The `breaks` result comes from the compiler or runtime. The pairs test the forms and do not estimate how often each case occurs.
 - One agent wrote the sample. The wall clock in the design is agent time.
-- The checks ran on Rust, TypeScript and Python. The C# and Dart rules have no
-  run evidence, because neither toolchain is in the environment that ran them.
+- The checks ran on Rust, TypeScript and Python. The C# and Dart rules have no run evidence, because neither toolchain is in the environment that ran them.
 
 ## Running
 
-`FIXTURES` is the `fixtures/` directory of a `wyrd-company/beholder-fixtures`
-checkout at the pinned commit. The answer-key checks read each key as JSON, for
-example `yq -o=json . semantic-oracle.yml > rust.json`, and each sample the same
-way. The Rust check also needs rustdoc JSON in `rtarget/doc/`, built in a copy of
-the project:
+`FIXTURES` is the `fixtures/` directory of a `wyrd-company/beholder-fixtures` checkout at the pinned commit. The answer-key checks read each key as JSON, for example `yq -o=json . semantic-oracle.yml > rust.json`, and each sample the same way. The Rust check also needs rustdoc JSON in `rtarget/doc/`, built in a copy of the project:
 
 ```sh
 RUSTC_BOOTSTRAP=1 RUSTDOCFLAGS="-Z unstable-options --output-format json" \

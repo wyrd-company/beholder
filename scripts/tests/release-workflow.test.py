@@ -155,7 +155,7 @@ class WorkflowBoundaryTests(unittest.TestCase):
         self.assertIn("pull_request", ci["on"])
         self.assertIn("workflow_call", ci["on"])
         self.assertEqual(ci["on"]["push"]["branches"], ["main"])
-        self.assertIn("task ci", [s.get("run") for s in ci["jobs"]["ci"]["steps"]])
+        self.assertIn("task check", [s.get("run") for s in ci["jobs"]["ci"]["steps"]])
         platforms = ci["jobs"]["platforms"]
         self.assertEqual(set(platforms["strategy"]["matrix"]["os"]),
                          {"ubuntu-latest", "ubuntu-26.04-arm", "macos-latest", "windows-latest"})
