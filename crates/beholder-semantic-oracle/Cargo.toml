@@ -16,6 +16,9 @@ gix.workspace = true
 # HTTP and file retrieval stay off: every schema resource is registered from
 # the embedded assets, and the default TLS backend builds aws-lc-sys.
 jsonschema = { version = "0.67", default-features = false }
+protobuf = "3"
+scip = "0.10"
+serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 # YAML 1.2, the version the semantic-oracle model names for datasets.
@@ -27,3 +30,4 @@ num-integer = { version = "0.1", default-features = false }
 
 [dev-dependencies]
 json-patch = "6"
+tempfile = "3"
