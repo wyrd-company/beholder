@@ -597,6 +597,19 @@ pub struct Groupings {
     pub by_slot_class: BTreeMap<String, BucketMetrics>,
 }
 
+/// Per-grouping macro rates and project inclusion/exclusion counts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MacroGroupings {
+    pub by_context: BTreeMap<String, MacroMetrics>,
+    pub by_fact_kind: BTreeMap<String, MacroMetrics>,
+    pub by_role: BTreeMap<String, MacroMetrics>,
+    pub by_disposition: BTreeMap<String, MacroMetrics>,
+    pub by_origin: BTreeMap<String, MacroMetrics>,
+    pub by_basis: BTreeMap<String, MacroMetrics>,
+    pub by_api_boundary: BTreeMap<String, MacroMetrics>,
+    pub by_slot_class: BTreeMap<String, MacroMetrics>,
+}
+
 /// Deterministic evaluation report for one dataset and one bound context.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EvaluationReport {
@@ -607,6 +620,7 @@ pub struct EvaluationReport {
     pub micro: BucketMetrics,
     pub macro_rates: MacroMetrics,
     pub groupings: Groupings,
+    pub macro_groupings: MacroGroupings,
     pub stale_documents: Vec<String>,
     pub non_matched: Vec<Discrepancy>,
 }
@@ -659,22 +673,57 @@ impl EvaluationReport {
         if !self.stale_documents.is_empty() {
             writeln!(out, "Stale documents: {}", self.stale_documents.join(", ")).unwrap();
         }
-        write_grouping(&mut out, "By fact kind", &self.groupings.by_fact_kind);
-        write_grouping(&mut out, "By API boundary", &self.groupings.by_api_boundary);
+        write_grouping(
+            &mut out,
+            "By fact kind",
+            &self.groupings.by_fact_kind,
+            &self.macro_groupings.by_fact_kind,
+        );
+        write_grouping(
+            &mut out,
+            "By API boundary",
+            &self.groupings.by_api_boundary,
+            &self.macro_groupings.by_api_boundary,
+        );
         if !self.groupings.by_slot_class.is_empty() {
-            write_grouping(&mut out, "By slot class", &self.groupings.by_slot_class);
+            write_grouping(
+                &mut out,
+                "By slot class",
+                &self.groupings.by_slot_class,
+                &self.macro_groupings.by_slot_class,
+            );
         }
         if !self.groupings.by_role.is_empty() {
-            write_grouping(&mut out, "By role", &self.groupings.by_role);
+            write_grouping(
+                &mut out,
+                "By role",
+                &self.groupings.by_role,
+                &self.macro_groupings.by_role,
+            );
         }
         if !self.groupings.by_disposition.is_empty() {
-            write_grouping(&mut out, "By disposition", &self.groupings.by_disposition);
+            write_grouping(
+                &mut out,
+                "By disposition",
+                &self.groupings.by_disposition,
+                &self.macro_groupings.by_disposition,
+            );
         }
         if !self.groupings.by_origin.is_empty() {
-            write_grouping(&mut out, "By origin", &self.groupings.by_origin);
+            write_grouping(
+                &mut out,
+                "By origin",
+                &self.groupings.by_origin,
+                &self.macro_groupings.by_origin,
+            );
         }
         if !self.groupings.by_basis.is_empty() {
-            write_grouping(&mut out, "By basis", &self.groupings.by_basis);
+            write_grouping(
+                &mut out,
+                "By basis",
+                &self.groupings.by_basis,
+                &self.macro_groupings.by_basis,
+            );
         }
         if !self.non_matched.is_empty() {
             writeln!(out, "Non-matched units ({}):", self.non_matched.len()).unwrap();
@@ -861,11 +910,66 @@ fn write_bucket(out: &mut String, label: &str, bucket: &BucketMetrics) {
     .unwrap();
 }
 
-fn write_grouping(out: &mut String, heading: &str, map: &BTreeMap<String, BucketMetrics>) {
+fn write_grouping(
+    out: &mut String,
+    heading: &str,
+    map: &BTreeMap<String, BucketMetrics>,
+    macro_map: &BTreeMap<String, MacroMetrics>,
+) {
     writeln!(out, "{heading}:").unwrap();
     for (key, bucket) in map {
-        write_bucket(out, &format!("  {key}"), bucket);
+        let c = &bucket.counts;
+        let equiv = if c.equivalent > 0 {
+            format!(" equivalent={}", c.equivalent)
+        } else {
+            String::new()
+        };
+        let macro_suffix = macro_map.get(key).map_or_else(String::new, |m| {
+            format!(
+                " | macro-recall={} (n={}, excluded={}) macro-precision={} (n={}, excluded={})",
+                fmt_rate(m.recall.mean),
+                m.recall.included_projects,
+                m.recall.excluded_zero_denominator,
+                fmt_rate(m.precision.mean),
+                m.precision.included_projects,
+                m.precision.excluded_zero_denominator,
+            )
+        });
+        writeln!(
+            out,
+            "  {key}: matched={}{equiv} missing={} unexpected={} incorrect={} (target={} role={} source={} value={}) duplicate={} unsupported={} out-of-profile={} stale={} indeterminate={} | recall={} precision={}{macro_suffix}",
+            c.matched,
+            c.missing,
+            c.unexpected,
+            bucket.incorrect,
+            c.wrong_target,
+            c.wrong_role,
+            c.wrong_source,
+            c.wrong_value,
+            c.duplicate,
+            c.unsupported,
+            c.out_of_profile,
+            c.stale,
+            c.indeterminate,
+            fmt_rate(bucket.recall),
+            fmt_rate(bucket.precision),
+        )
+        .unwrap();
     }
+}
+
+fn single_project_macro(map: &BTreeMap<String, BucketMetrics>) -> BTreeMap<String, MacroMetrics> {
+    map.iter()
+        .map(|(k, b)| {
+            (
+                k.clone(),
+                MacroMetrics {
+                    recall: MacroRate::from_values([b.recall]),
+                    precision: MacroRate::from_values([b.precision]),
+                },
+            )
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -1025,6 +1129,28 @@ impl Recorder {
         let mut by_context = BTreeMap::new();
         by_context.insert(self.context.clone(), micro.clone());
 
+        let groupings = Groupings {
+            by_project,
+            by_context,
+            by_fact_kind: finalize_buckets(self.by_fact_kind),
+            by_role: finalize_buckets(self.by_role),
+            by_disposition: finalize_buckets(self.by_disposition),
+            by_origin: finalize_buckets(self.by_origin),
+            by_basis: finalize_buckets(self.by_basis),
+            by_api_boundary: finalize_buckets(self.by_api_boundary),
+            by_slot_class: finalize_buckets(self.by_slot_class),
+        };
+        let macro_groupings = MacroGroupings {
+            by_context: single_project_macro(&groupings.by_context),
+            by_fact_kind: single_project_macro(&groupings.by_fact_kind),
+            by_role: single_project_macro(&groupings.by_role),
+            by_disposition: single_project_macro(&groupings.by_disposition),
+            by_origin: single_project_macro(&groupings.by_origin),
+            by_basis: single_project_macro(&groupings.by_basis),
+            by_api_boundary: single_project_macro(&groupings.by_api_boundary),
+            by_slot_class: single_project_macro(&groupings.by_slot_class),
+        };
+
         EvaluationReport {
             project: self.project,
             language,
@@ -1032,17 +1158,8 @@ impl Recorder {
             adapter,
             micro,
             macro_rates,
-            groupings: Groupings {
-                by_project,
-                by_context,
-                by_fact_kind: finalize_buckets(self.by_fact_kind),
-                by_role: finalize_buckets(self.by_role),
-                by_disposition: finalize_buckets(self.by_disposition),
-                by_origin: finalize_buckets(self.by_origin),
-                by_basis: finalize_buckets(self.by_basis),
-                by_api_boundary: finalize_buckets(self.by_api_boundary),
-                by_slot_class: finalize_buckets(self.by_slot_class),
-            },
+            groupings,
+            macro_groupings,
             stale_documents,
             non_matched: self.non_matched,
         }
@@ -1060,12 +1177,21 @@ struct UnitInfo {
 struct EntityInfo {
     id: String,
     unit: String,
+    name: Option<String>,
     path: String,
     kind: String,
     language_kind: Option<String>,
     parent: Option<String>,
     origin: String,
     contexts: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone)]
+struct ContextRefInfo {
+    site: Site,
+    from: String,
+    role: String,
+    target: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -1087,12 +1213,22 @@ struct DatasetIndex {
     entities: BTreeMap<String, EntityInfo>,
     externals: BTreeMap<String, ExternalInfo>,
     public_api_entities: BTreeSet<String>,
-    /// Entities in the bound context that have a signature record or are public API members.
-    profile_unstated_slots: BTreeSet<(String, String)>,
+    /// Unstated Python type slots per `(entity_id, alternative_site_span, slot_path)`.
+    profile_unstated_slots: BTreeSet<(String, Option<SiteSpan>, String)>,
     /// `overrides` relations in bound context: `to` -> set of `from` entities.
     overrides_by_target: BTreeMap<String, BTreeSet<String>>,
+    /// `implements`/`inherits` relations in bound context: `to` -> set of `from` types.
+    subtypes_by_target: BTreeMap<String, BTreeSet<String>>,
     /// Constructor entities in bound context: `parent` -> set of constructor entity ids.
     constructors_by_parent: BTreeMap<String, BTreeSet<String>>,
+    /// Bound-context references used to verify receiver-type evidence for
+    /// `rust:impl-item-for-trait-call` and `csharp:override-for-virtual`.
+    context_refs: Vec<ContextRefInfo>,
+    /// Declared static type entity id (when a single concrete type) for parameters,
+    /// variables, fields, properties, and constants in the bound context.
+    entity_value_types: BTreeMap<String, String>,
+    /// Declared return type entity id (when a single concrete type) for callables.
+    callable_return_types: BTreeMap<String, String>,
 }
 
 impl DatasetIndex {
@@ -1190,6 +1326,10 @@ impl DatasetIndex {
                 EntityInfo {
                     id: id.to_owned(),
                     unit,
+                    name: entity
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
                     path: entity
                         .get("path")
                         .and_then(Value::as_str)
@@ -1269,12 +1409,12 @@ impl DatasetIndex {
             }
         }
 
-        // Track unstated type slots for profiles where unannotated types are
-        // out-of-profile (for example Python's unannotated returns / parameter types).
-        let mut profile_unstated_slots = BTreeSet::new();
+        // Track unstated type slots per alternative & parameter group for Python,
+        // where unannotated parameter/return/variable types are out-of-profile.
+        let mut profile_unstated_slots: BTreeSet<(String, Option<SiteSpan>, String)> =
+            BTreeSet::new();
         if language == "python" {
-            let mut expected_sig_slots: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-            let mut param_counts: BTreeMap<String, usize> = BTreeMap::new();
+            let mut entities_with_sig = BTreeSet::new();
             if let Some(sigs) = dataset
                 .pointer("/public-api/signatures")
                 .and_then(Value::as_array)
@@ -1283,51 +1423,61 @@ impl DatasetIndex {
                     let Some(eid) = sig.get("entity").and_then(Value::as_str) else {
                         continue;
                     };
-                    let default_ctxs = entities
-                        .get(eid)
-                        .map(|e| &e.contexts)
-                        .unwrap_or(&all_contexts);
-                    if !fact_contexts(sig, default_ctxs).contains(bound_context) {
+                    let Some(ent) = entities.get(eid) else {
+                        continue;
+                    };
+                    if !fact_contexts(sig, &ent.contexts).contains(bound_context) {
                         continue;
                     }
-                    let entry = expected_sig_slots.entry(eid.to_owned()).or_default();
-                    for slot in signature::slots(sig) {
-                        entry.insert(slot.path);
+                    entities_with_sig.insert(eid.to_owned());
+                    if let Some(alts) = sig.get("alternatives").and_then(Value::as_array) {
+                        if !alts.is_empty() {
+                            for alt in alts {
+                                let alt_span = alt
+                                    .get("at")
+                                    .and_then(Locator::from_value)
+                                    .map(|l| span_owned(&Site::from_locator(&l)));
+                                let mut unstated = BTreeSet::new();
+                                collect_python_unstated_slots(alt, &ent.kind, "", &mut unstated);
+                                for slot in unstated {
+                                    profile_unstated_slots.insert((
+                                        eid.to_owned(),
+                                        alt_span.clone(),
+                                        slot,
+                                    ));
+                                }
+                            }
+                            continue;
+                        }
                     }
-                    if let Some(params) = sig.get("parameters").and_then(Value::as_array) {
-                        param_counts.insert(eid.to_owned(), params.len());
+                    let mut unstated = BTreeSet::new();
+                    collect_python_unstated_slots(sig, &ent.kind, "", &mut unstated);
+                    for slot in unstated {
+                        profile_unstated_slots.insert((eid.to_owned(), None, slot));
                     }
                 }
             }
             for eid in &public_api_entities {
+                if entities_with_sig.contains(eid) {
+                    continue;
+                }
                 let Some(ent) = entities.get(eid) else {
                     continue;
                 };
-                let slots = expected_sig_slots.get(eid);
                 if ent.kind == "callable" {
-                    if !slots.is_some_and(|s| s.contains("returns")) {
-                        profile_unstated_slots.insert((eid.clone(), "returns".to_owned()));
-                    }
-                    let count = param_counts.get(eid).copied().unwrap_or(0);
-                    for i in 0..count {
-                        let p = format!("parameters[{i}].type");
-                        if !slots.is_some_and(|s| s.contains(&p)) {
-                            profile_unstated_slots.insert((eid.clone(), p));
-                        }
-                    }
-                } else if matches!(ent.kind.as_str(), "variable" | "field")
-                    && !slots.is_some_and(|s| s.contains("type"))
-                {
-                    profile_unstated_slots.insert((eid.clone(), "type".to_owned()));
+                    profile_unstated_slots.insert((eid.clone(), None, "returns".to_owned()));
+                } else if matches!(ent.kind.as_str(), "variable" | "field") {
+                    profile_unstated_slots.insert((eid.clone(), None, "type".to_owned()));
                 }
             }
         }
 
         let mut overrides_by_target: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut subtypes_by_target: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for rel in arr(dataset, "relations") {
-            if rel.get("kind").and_then(Value::as_str) != Some("overrides") {
+            let Some(kind) = rel.get("kind").and_then(Value::as_str) else {
                 continue;
-            }
+            };
             let (Some(from), Some(to)) = (
                 rel.get("from").and_then(Value::as_str),
                 rel.get("to").and_then(Value::as_str),
@@ -1338,11 +1488,144 @@ impl DatasetIndex {
                 .get(from)
                 .map(|e| &e.contexts)
                 .unwrap_or(&all_contexts);
-            if fact_contexts(rel, default_ctxs).contains(bound_context) {
+            if !fact_contexts(rel, default_ctxs).contains(bound_context) {
+                continue;
+            }
+            if kind == "overrides" {
                 overrides_by_target
                     .entry(to.to_owned())
                     .or_default()
                     .insert(from.to_owned());
+            } else if matches!(kind, "implements" | "inherits") {
+                subtypes_by_target
+                    .entry(to.to_owned())
+                    .or_default()
+                    .insert(from.to_owned());
+            }
+        }
+
+        let mut context_refs = Vec::new();
+        for reference in arr(dataset, "references") {
+            let Some(loc) = reference.get("at").and_then(Locator::from_value) else {
+                continue;
+            };
+            let from = reference
+                .get("from")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let default_ctxs = entities
+                .get(&from)
+                .map(|e| &e.contexts)
+                .unwrap_or(&all_contexts);
+            if !fact_contexts(reference, default_ctxs).contains(bound_context) {
+                continue;
+            }
+            let role = reference
+                .get("role")
+                .and_then(Value::as_str)
+                .unwrap_or("read")
+                .to_owned();
+            let target = reference
+                .get("target")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            context_refs.push(ContextRefInfo {
+                site: Site::from_locator(&loc),
+                from,
+                role,
+                target,
+            });
+        }
+
+        let mut entity_value_types: BTreeMap<String, String> = BTreeMap::new();
+        let mut callable_return_types: BTreeMap<String, String> = BTreeMap::new();
+        if let Some(sigs) = dataset
+            .pointer("/public-api/signatures")
+            .and_then(Value::as_array)
+        {
+            for sig in sigs {
+                let Some(eid) = sig.get("entity").and_then(Value::as_str) else {
+                    continue;
+                };
+                let default_ctxs = entities
+                    .get(eid)
+                    .map(|e| &e.contexts)
+                    .unwrap_or(&all_contexts);
+                if !fact_contexts(sig, default_ctxs).contains(bound_context) {
+                    continue;
+                }
+                if let Some(ty) = sig.get("type").and_then(extract_single_type_entity_ref) {
+                    entity_value_types.insert(eid.to_owned(), ty);
+                }
+                if let Some(ret) = sig.get("returns").and_then(extract_single_type_entity_ref) {
+                    callable_return_types.insert(eid.to_owned(), ret);
+                }
+                if let Some(params) = sig.get("parameters").and_then(Value::as_array) {
+                    for p in params {
+                        let Some(pname) = p.get("name").and_then(Value::as_str) else {
+                            continue;
+                        };
+                        let Some(pty) = p.get("type").and_then(extract_single_type_entity_ref)
+                        else {
+                            continue;
+                        };
+                        for ent in entities.values() {
+                            if ent.contexts.contains(bound_context)
+                                && ent.kind == "parameter"
+                                && ent.parent.as_deref() == Some(eid)
+                                && ent.name.as_deref() == Some(pname)
+                            {
+                                entity_value_types.insert(ent.id.clone(), pty.clone());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Also extract parameter/variable/field static types from co-located `type`
+        // references on the entity's declaration line when unique.
+        for entity in arr(dataset, "entities") {
+            let Some(eid) = entity.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            if entity_value_types.contains_key(eid) {
+                continue;
+            }
+            let Some(info) = entities.get(eid) else {
+                continue;
+            };
+            if !info.contexts.contains(bound_context)
+                || !matches!(
+                    info.kind.as_str(),
+                    "parameter" | "variable" | "field" | "property" | "constant"
+                )
+            {
+                continue;
+            }
+            let Some(def_site) = arr(entity, "definitions")
+                .first()
+                .and_then(|d| d.get("at"))
+                .and_then(Locator::from_value)
+                .map(|l| Site::from_locator(&l))
+            else {
+                continue;
+            };
+            let same_line_types: BTreeSet<&str> = context_refs
+                .iter()
+                .filter(|r| {
+                    r.role == "type"
+                        && r.site.path == def_site.path
+                        && r.site.start_line == def_site.start_line
+                        && (r.from == eid || Some(r.from.as_str()) == info.parent.as_deref())
+                })
+                .filter_map(|r| r.target.as_deref())
+                .filter(|t| entities.get(*t).is_some_and(|e| e.kind == "type"))
+                .collect();
+            if same_line_types.len() == 1 {
+                if let Some(&ty) = same_line_types.iter().next() {
+                    entity_value_types.insert(eid.to_owned(), ty.to_owned());
+                }
             }
         }
 
@@ -1373,7 +1656,11 @@ impl DatasetIndex {
             public_api_entities,
             profile_unstated_slots,
             overrides_by_target,
+            subtypes_by_target,
             constructors_by_parent,
+            context_refs,
+            entity_value_types,
+            callable_return_types,
         })
     }
 
@@ -1490,9 +1777,151 @@ impl DatasetIndex {
         }
     }
 
+    /// Resolves the concrete receiver type entity that owns an overriding
+    /// implementation item (either its direct `type` parent, or the `for <Type>`
+    /// receiver of its enclosing Rust `trait-impl` `extension` entity).
+    fn receiver_type_of_override(
+        &self,
+        override_entity: &str,
+        expected_target: &str,
+    ) -> Option<String> {
+        let ent = self.entities.get(override_entity)?;
+        let parent_id = ent.parent.as_deref()?;
+        let parent = self.entities.get(parent_id)?;
+        if parent.kind == "type" {
+            return Some(parent.id.clone());
+        }
+        if parent.kind == "extension" {
+            // Rust `impl <Trait> for <Type>#<n>`: match the `<Type>` path suffix.
+            if let Some((_, rhs)) = parent.path.rsplit_once(" for ") {
+                let type_path = rhs.split('#').next().unwrap_or(rhs).trim();
+                let matches: Vec<&str> = self
+                    .entities
+                    .values()
+                    .filter(|e| e.kind == "type" && e.path == type_path)
+                    .map(|e| e.id.as_str())
+                    .collect();
+                if matches.len() == 1 {
+                    return Some(matches[0].to_owned());
+                }
+            }
+            // Fallback: unique non-trait `type` reference owned by the `impl` block
+            // that implements the expected target's parent trait.
+            let trait_owner = self
+                .entities
+                .get(expected_target)
+                .and_then(|e| e.parent.as_deref());
+            let impl_types: BTreeSet<&str> = self
+                .context_refs
+                .iter()
+                .filter(|r| r.from == parent.id && r.role == "type")
+                .filter_map(|r| r.target.as_deref())
+                .filter(|&t| {
+                    Some(t) != trait_owner && self.entities.get(t).is_some_and(|e| e.kind == "type")
+                })
+                .collect();
+            if impl_types.len() == 1 {
+                return impl_types.into_iter().next().map(str::to_owned);
+            }
+        }
+        None
+    }
+
+    /// Resolves the concrete receiver type evidenced by a single reference.
+    fn ref_receiver_type(&self, r: &ContextRefInfo) -> Option<String> {
+        let target = r.target.as_deref()?;
+        match r.role.as_str() {
+            "construct" | "qualifier" | "type" => self
+                .entities
+                .get(target)
+                .filter(|e| e.kind == "type")
+                .map(|e| e.id.clone()),
+            "read" | "read-write" => self.entity_value_types.get(target).cloned(),
+            "call" => self.callable_return_types.get(target).cloned(),
+            _ => None,
+        }
+    }
+
+    /// Determines the single unambiguously evidenced concrete receiver type at
+    /// `call_site` (in `from`) for a call to `expected_target`, or `None` if
+    /// receiver selection is absent or ambiguous.
+    fn evidenced_receiver_type(
+        &self,
+        call_site: &Site,
+        from: &str,
+        expected_target: &str,
+    ) -> Option<String> {
+        // Tier 1: direct preceding receiver reference on the same line.
+        let same_line_preceding = self
+            .context_refs
+            .iter()
+            .filter(|r| {
+                r.from == from
+                    && r.site.path == call_site.path
+                    && r.site.start_line == call_site.start_line
+                    && r.site.end_col < call_site.start_col
+            })
+            .max_by_key(|r| r.site.end_col);
+        if let Some(prev) = same_line_preceding {
+            // Authoritative when present on the call line: either resolves to a
+            // concrete receiver type or leaves the receiver un-evidenced.
+            return self.ref_receiver_type(prev);
+        }
+
+        // Tier 2: when the call line has no preceding reference (e.g. an untracked
+        // local receiver `c.area()`), accept a unique prior subtype/implementor
+        // referenced in `from` strictly before `call_site`. If the trait/base type
+        // itself or multiple candidate types appear, the receiver is ambiguous.
+        let expected_owner = self
+            .entities
+            .get(expected_target)
+            .and_then(|e| e.parent.as_deref());
+        let mut candidate_types: BTreeSet<String> = BTreeSet::new();
+        for r in &self.context_refs {
+            if r.from != from || r.site.path != call_site.path {
+                continue;
+            }
+            if (r.site.start_line, r.site.start_col) >= (call_site.start_line, call_site.start_col)
+            {
+                continue;
+            }
+            let Some(ty) = self.ref_receiver_type(r) else {
+                continue;
+            };
+            let is_relevant = Some(ty.as_str()) == expected_owner
+                || expected_owner.is_some_and(|owner| {
+                    self.subtypes_by_target
+                        .get(owner)
+                        .is_some_and(|subs| subs.contains(&ty))
+                })
+                || self
+                    .overrides_by_target
+                    .get(expected_target)
+                    .is_some_and(|ovs| {
+                        ovs.iter().any(|ov| {
+                            self.receiver_type_of_override(ov, expected_target)
+                                .as_deref()
+                                == Some(ty.as_str())
+                        })
+                    });
+            if is_relevant {
+                candidate_types.insert(ty);
+            }
+        }
+        if candidate_types.len() == 1 {
+            let only = candidate_types.into_iter().next()?;
+            if Some(only.as_str()) != expected_owner {
+                return Some(only);
+            }
+        }
+        None
+    }
+
     /// Evaluates profile-declared target equivalence rules.
     fn is_equivalent_target(
         &self,
+        call_site: &Site,
+        from: &str,
         fact_role: &str,
         expected_target: &str,
         observed_target: &str,
@@ -1509,11 +1938,13 @@ impl DatasetIndex {
             }
             "dart" => {
                 // `dart:class-for-unnamed-constructor`: construct targeting unnamed
-                // constructor accepts its enclosing class.
+                // `.new` constructor accepts its enclosing class.
                 fact_role == "construct"
                     && self.entities.get(expected_target).is_some_and(|e| {
                         e.language_kind.as_deref() == Some("constructor")
                             && e.parent.as_deref() == Some(observed_target)
+                            && (e.name.is_none() || e.name.as_deref() == Some("new"))
+                            && (e.path.ends_with(".new") || e.path.ends_with("::new"))
                     })
             }
             "csharp" => {
@@ -1525,22 +1956,36 @@ impl DatasetIndex {
                             && e.parent.as_deref() == Some(observed_target)
                     });
                 // `csharp:override-for-virtual`: call/read/write targeting virtual member
-                // accepts overriding member.
+                // accepts the override in the receiver's static type when evidenced.
                 let override_equiv = matches!(fact_role, "call" | "read" | "write" | "read-write")
                     && self
                         .overrides_by_target
                         .get(expected_target)
-                        .is_some_and(|ovs| ovs.contains(observed_target));
+                        .is_some_and(|ovs| ovs.contains(observed_target))
+                    && self
+                        .evidenced_receiver_type(call_site, from, expected_target)
+                        .is_some_and(|recv| {
+                            self.receiver_type_of_override(observed_target, expected_target)
+                                .as_deref()
+                                == Some(recv.as_str())
+                        });
                 ctor_equiv || override_equiv
             }
             "rust" => {
                 // `rust:impl-item-for-trait-call`: call targeting trait item accepts
-                // the overriding impl item.
+                // the receiver-selected implementation item when evidenced.
                 fact_role == "call"
                     && self
                         .overrides_by_target
                         .get(expected_target)
                         .is_some_and(|ovs| ovs.contains(observed_target))
+                    && self
+                        .evidenced_receiver_type(call_site, from, expected_target)
+                        .is_some_and(|recv| {
+                            self.receiver_type_of_override(observed_target, expected_target)
+                                .as_deref()
+                                == Some(recv.as_str())
+                        })
             }
             _ => false,
         }
@@ -1630,6 +2075,7 @@ pub fn evaluate(dataset: &Value, observations: &ObservationSet) -> Result<Evalua
         ctx,
         caps,
         &observations.observations,
+        &stale_docs,
         &mut rec,
     );
     eval_declared_visibility(
@@ -2139,6 +2585,7 @@ fn eval_definitions(
             f.paired = true;
             obs_done[i] = true;
             matched_exact.insert((f.site.as_ref().map(span_owned), resolved.clone()));
+            matched_exact.insert((obs_span, resolved.clone()));
             let key = match &f.site {
                 Some(s) => format!("{}@{}", f.entity_id, s.display_compact()),
                 None => f.entity_id.clone(),
@@ -2256,6 +2703,38 @@ fn eval_definitions(
                     Some(facts[fi].entity_id.clone()),
                     Some(obs.entity.display_key()),
                 );
+            }
+        } else {
+            // Site-less definition key pass: pair by entity key ignoring `kind`,
+            // retaining uniqueness checks so kind-only mismatches score `wrong-value`.
+            let resolved_no_kind = obs
+                .resolved
+                .clone()
+                .or_else(|| idx.resolve_entity_ignoring_kind(&obs.entity, ctx));
+            if let Some(eid) = resolved_no_kind {
+                let candidates: Vec<usize> = facts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| !f.paired && f.site.is_none() && f.entity_id == eid)
+                    .map(|(fi, _)| fi)
+                    .collect();
+                if candidates.len() == 1 {
+                    let fi = candidates[0];
+                    facts[fi].paired = true;
+                    obs_done[i] = true;
+                    rec.record(
+                        Category::WrongValue,
+                        &facts[fi].meta,
+                        facts[fi].entity_id.clone(),
+                        Some("wrong-kind".to_owned()),
+                        Some(facts[fi].kind.clone()),
+                        Some(
+                            obs.obs_kind
+                                .clone()
+                                .unwrap_or_else(|| obs.entity.display_key()),
+                        ),
+                    );
+                }
             }
         }
     }
@@ -2546,6 +3025,38 @@ fn eval_references(
         }
     }
 
+    // Keep unsupported reference facts out of pairing and disposition credit so
+    // undeclared reference forms or roles never earn `matched` (for example from
+    // role-less observations or unpaired `nonexistent` facts).
+    for f in &mut facts {
+        if !caps.supports_reference_role(&f.role) {
+            f.paired = true;
+            let key = format!("{}({},{})", f.site.display_compact(), f.from, f.role);
+            let expected = match &f.disp {
+                Disp::Resolved(t) | Disp::External(t) => Some(t.clone()),
+                Disp::Candidates(set) => Some(set.iter().cloned().collect::<Vec<_>>().join("|")),
+                Disp::Nonexistent => Some("nonexistent".to_owned()),
+                Disp::Indeterminate => Some("indeterminate".to_owned()),
+            };
+            rec.record(Category::Unsupported, &f.meta, key, None, expected, None);
+        }
+    }
+
+    let target_matches_with_equiv = |f: &Fact, target: &str| -> bool {
+        match &f.disp {
+            Disp::Resolved(t) | Disp::External(t) => {
+                t == target || idx.is_equivalent_target(&f.site, &f.from, &f.role, t, target)
+            }
+            Disp::Candidates(set) => {
+                set.contains(target)
+                    || set
+                        .iter()
+                        .any(|t| idx.is_equivalent_target(&f.site, &f.from, &f.role, t, target))
+            }
+            Disp::Nonexistent | Disp::Indeterminate => false,
+        }
+    };
+
     // Pass 1a: literal exact matches (nonexistent and indeterminate do NOT participate!)
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] || obs.out_of_profile {
@@ -2611,18 +3122,7 @@ fn eval_references(
             if !site_ok {
                 return false;
             }
-            let target_matches = match &f.disp {
-                Disp::Resolved(t) | Disp::External(t) => {
-                    t == target || idx.is_equivalent_target(&f.role, t, target)
-                }
-                Disp::Candidates(set) => {
-                    set.contains(target)
-                        || set
-                            .iter()
-                            .any(|t| idx.is_equivalent_target(&f.role, t, target))
-                }
-                Disp::Nonexistent | Disp::Indeterminate => false,
-            };
+            let target_matches = target_matches_with_equiv(f, target);
             if !target_matches {
                 return false;
             }
@@ -2772,7 +3272,10 @@ fn eval_references(
                 );
             }
             Disp::Resolved(expected_t) | Disp::External(expected_t) => {
-                let target_ok = obs.resolved_target.as_deref() == Some(expected_t.as_str());
+                let target_ok = obs
+                    .resolved_target
+                    .as_deref()
+                    .is_some_and(|t| target_matches_with_equiv(f, t));
                 let role_ok = obs.role.as_deref().is_none_or(|r| r == f.role);
                 let cat = if !target_ok {
                     Category::WrongTarget
@@ -2799,7 +3302,7 @@ fn eval_references(
                 let target_ok = obs
                     .resolved_target
                     .as_deref()
-                    .is_some_and(|t| set.contains(t));
+                    .is_some_and(|t| target_matches_with_equiv(f, t));
                 let role_ok = obs.role.as_deref().is_none_or(|r| r == f.role);
                 let cat = if !target_ok {
                     Category::WrongTarget
@@ -2926,6 +3429,7 @@ fn eval_relations(
     ctx: &str,
     caps: &AdapterCapabilities,
     observations: &[Observation],
+    stale_docs: &BTreeSet<String>,
     rec: &mut Recorder,
 ) {
     struct Fact {
@@ -2939,6 +3443,7 @@ fn eval_relations(
 
     let mut facts = Vec::new();
     let mut other_ctx: BTreeSet<(String, String, String, Option<String>)> = BTreeSet::new();
+    let mut stale_rel_keys: BTreeSet<(String, String, String, Option<String>)> = BTreeSet::new();
 
     for rel in arr(dataset, "relations") {
         let Some(kind) = rel.get("kind").and_then(Value::as_str) else {
@@ -2975,14 +3480,35 @@ fn eval_relations(
             api_boundary,
             slot_class: None,
         };
-        facts.push(Fact {
-            kind: kind.to_owned(),
-            from: from.to_owned(),
-            to: to.to_owned(),
-            name,
-            meta,
-            paired: false,
-        });
+        let establishing_path = rel
+            .get("at")
+            .and_then(|a| a.get("path"))
+            .and_then(Value::as_str);
+        if establishing_path.is_some_and(|p| stale_docs.contains(p)) {
+            stale_rel_keys.insert((
+                kind.to_owned(),
+                from.to_owned(),
+                to.to_owned(),
+                name.clone(),
+            ));
+            rec.record(
+                Category::Stale,
+                &meta,
+                format_rel_key(kind, from, to, name.as_deref()),
+                Some("stale-document".to_owned()),
+                Some(to.to_owned()),
+                None,
+            );
+        } else {
+            facts.push(Fact {
+                kind: kind.to_owned(),
+                from: from.to_owned(),
+                to: to.to_owned(),
+                name,
+                meta,
+                paired: false,
+            });
+        }
     }
 
     struct RelObs {
@@ -3024,8 +3550,42 @@ fn eval_relations(
     let mut matched_exact: BTreeSet<(String, String, String, Option<String>)> = BTreeSet::new();
     let mut obs_done = vec![false; obs_list.len()];
 
+    // Stale observations matching located stale relation facts
+    for (i, obs) in obs_list.iter().enumerate() {
+        if let (Some(from), Some(to)) = (&obs.from, &obs.to) {
+            if stale_rel_keys.contains(&(
+                obs.kind.clone(),
+                from.clone(),
+                to.clone(),
+                obs.name.clone(),
+            )) {
+                obs_done[i] = true;
+                let meta = UnitMeta {
+                    form: ObservationForm::Relation,
+                    role: Some(obs.kind.clone()),
+                    disposition: None,
+                    origin: idx.entities.get(from).map(|e| e.origin.clone()),
+                    basis: None,
+                    api_boundary: idx.api_boundary_for_entity(from),
+                    slot_class: None,
+                };
+                rec.record(
+                    Category::Stale,
+                    &meta,
+                    format_rel_key(&obs.kind, from, to, obs.name.as_deref()),
+                    Some("stale-document".to_owned()),
+                    None,
+                    Some(to.clone()),
+                );
+            }
+        }
+    }
+
     // Pass 1: exact
     for (i, obs) in obs_list.iter().enumerate() {
+        if obs_done[i] {
+            continue;
+        }
         let (Some(from), Some(to)) = (&obs.from, &obs.to) else {
             continue;
         };
@@ -4198,9 +4758,21 @@ fn eval_signatures(
         if obs_done[i] {
             continue;
         }
-        let is_out_of_profile = obs.entity.as_ref().is_some_and(|eid| {
-            idx.profile_unstated_slots
-                .contains(&(eid.clone(), obs.slot.clone()))
+        let obs_alt_span = obs.alternative.as_ref().map(span_owned);
+        let is_out_of_profile = obs.entity.as_ref().is_some_and(|eid| match &obs_alt_span {
+            Some(sp) => idx.profile_unstated_slots.contains(&(
+                eid.clone(),
+                Some(sp.clone()),
+                obs.slot.clone(),
+            )),
+            None => {
+                idx.profile_unstated_slots
+                    .contains(&(eid.clone(), None, obs.slot.clone()))
+                    || idx
+                        .profile_unstated_slots
+                        .iter()
+                        .any(|(e, alt, s)| e == eid && alt.is_some() && s == &obs.slot)
+            }
         });
         let cat = if is_out_of_profile {
             Category::OutOfProfile
@@ -4655,6 +5227,85 @@ fn format_canonical_boundary(clauses: &BTreeSet<BoundaryClause>) -> String {
         })
         .collect::<Vec<_>>()
         .join("|")
+}
+
+fn collect_python_unstated_slots(
+    node: &Value,
+    entity_kind: &str,
+    prefix: &str,
+    out: &mut BTreeSet<String>,
+) {
+    let join = |p: &str, leaf: &str| {
+        if p.is_empty() {
+            leaf.to_owned()
+        } else {
+            format!("{p}.{leaf}")
+        }
+    };
+    if let Some(overloads) = node.get("overloads").and_then(Value::as_array) {
+        if !overloads.is_empty() {
+            for (i, ov) in overloads.iter().enumerate() {
+                let ov_prefix = join(prefix, &format!("overloads[{i}]"));
+                collect_python_unstated_slots(ov, entity_kind, &ov_prefix, out);
+            }
+            return;
+        }
+    }
+    if entity_kind == "callable" {
+        if node.get("returns").is_none() {
+            out.insert(join(prefix, "returns"));
+        }
+        if let Some(params) = node.get("parameters").and_then(Value::as_array) {
+            for (i, p) in params.iter().enumerate() {
+                if p.get("type").is_none() {
+                    out.insert(join(prefix, &format!("parameters[{i}].type")));
+                }
+            }
+        }
+    } else if matches!(entity_kind, "variable" | "field") {
+        if node.get("type").is_none() {
+            out.insert(join(prefix, "type"));
+        }
+    } else if entity_kind == "property" {
+        for acc in ["get", "set"] {
+            if let Some(a) = node.get(acc) {
+                if a.get("type").is_none() {
+                    out.insert(join(prefix, &format!("{acc}.type")));
+                }
+            }
+        }
+    }
+}
+
+/// Extracts a single referenced concrete entity id from a signature type text
+/// such as `@{A}`, `&@{A}`, `&mut @{A}`, or `{ "inferred": "@{A}" }`.
+fn extract_single_type_entity_ref(value: &Value) -> Option<String> {
+    let text = match value.get("inferred") {
+        Some(inner) => inner.as_str()?,
+        None => value.as_str()?,
+    }
+    .trim();
+    let mut trimmed = text;
+    while let Some(rest) = trimmed
+        .strip_prefix('&')
+        .or_else(|| trimmed.strip_prefix("mut "))
+        .or_else(|| trimmed.strip_prefix("ref "))
+        .or_else(|| trimmed.strip_prefix("in "))
+        .or_else(|| trimmed.strip_prefix("out "))
+    {
+        trimmed = rest.trim_start();
+    }
+    // Strip optional Rust lifetime like `'a ` after `&`
+    if trimmed.starts_with('\'') {
+        if let Some((_, rest)) = trimmed.split_once(char::is_whitespace) {
+            trimmed = rest.trim_start();
+            if let Some(r) = trimmed.strip_prefix("mut ") {
+                trimmed = r.trim_start();
+            }
+        }
+    }
+    let inner = trimmed.strip_prefix("@{")?.strip_suffix('}')?;
+    (!inner.is_empty() && !inner.contains('{') && !inner.contains('}')).then(|| inner.to_owned())
 }
 
 fn infer_slot_class(slot: &str) -> SlotClass {

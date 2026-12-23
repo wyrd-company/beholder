@@ -16,7 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use protobuf::Message;
 use scip::types::{
     occurrence::{Typed_enclosing_range, Typed_range},
@@ -147,11 +147,21 @@ pub fn adapt_index(
                     &unit_names,
                     kind,
                 );
+                let has_explicit_enclosing =
+                    occ.typed_enclosing_range.is_some() || !occ.enclosing_range.is_empty();
                 if let Some(span_range) = extract_enclosing_range(occ) {
-                    if let Some(site) =
-                        convert_range(&rel_path, &span_range, encoding, source_text.as_ref())
-                    {
-                        enclosing_defs.push((site, entity));
+                    match convert_range(&rel_path, &span_range, encoding, source_text.as_ref()) {
+                        Some(site) => enclosing_defs.push((site, entity)),
+                        None if has_explicit_enclosing => {
+                            return Err(range_conversion_error(
+                                &rel_path,
+                                &occ.symbol,
+                                &span_range,
+                                encoding,
+                                source_text.is_some(),
+                            ));
+                        }
+                        None => {}
                     }
                 }
             }
@@ -163,11 +173,20 @@ pub fn adapt_index(
                 continue;
             }
             let Some(occ_range) = extract_occurrence_range(occ) else {
-                continue;
+                bail!(
+                    "SCIP document `{rel_path}` contains occurrence for symbol `{}` with missing range",
+                    occ.symbol
+                );
             };
             let Some(site) = convert_range(&rel_path, &occ_range, encoding, source_text.as_ref())
             else {
-                continue;
+                return Err(range_conversion_error(
+                    &rel_path,
+                    &occ.symbol,
+                    &occ_range,
+                    encoding,
+                    source_text.is_some(),
+                ));
             };
             let is_local = occ.symbol.starts_with("local ");
             let is_def = occ.symbol_roles & (SymbolRole::Definition as i32) != 0;
@@ -356,7 +375,14 @@ pub fn convert_range(
         let slice = src.slice(start, end).ok()?;
         (sc, ec, Some(slice))
     } else {
-        (start_raw + 1, end_raw + 1, None)
+        match encoding {
+            PositionEncoding::UTF32CodeUnitOffsetFromLineStart => {
+                (start_raw + 1, end_raw + 1, None)
+            }
+            PositionEncoding::UTF8CodeUnitOffsetFromLineStart
+            | PositionEncoding::UTF16CodeUnitOffsetFromLineStart
+            | PositionEncoding::UnspecifiedPositionEncoding => return None,
+        }
     };
 
     Some(Site {
@@ -367,6 +393,24 @@ pub fn convert_range(
         end_col,
         text,
     })
+}
+
+fn range_conversion_error(
+    rel_path: &str,
+    symbol: &str,
+    range: &[i32],
+    encoding: PositionEncoding,
+    has_source: bool,
+) -> anyhow::Error {
+    if !has_source && encoding != PositionEncoding::UTF32CodeUnitOffsetFromLineStart {
+        anyhow::anyhow!(
+            "SCIP document `{rel_path}` uses position encoding {encoding:?}, which requires source text to convert range {range:?} for `{symbol}` into Unicode scalar columns"
+        )
+    } else {
+        anyhow::anyhow!(
+            "SCIP document `{rel_path}` has invalid or out-of-bounds range {range:?} for `{symbol}` under encoding {encoding:?}"
+        )
+    }
 }
 
 /// Converts a 0-based column in `encoding` on `line` into a 1-based Unicode
@@ -439,9 +483,10 @@ fn map_scip_symbol_with_units(
         language,
         unit_names,
     );
+    let package_unspecified = parsed.package_name.is_empty() || parsed.package_name == ".";
     let is_project = project_packages.contains(&parsed.package_name)
         || project_packages.contains(&parsed.package_name.replace('-', "_"))
-        || unit_hint.as_deref().is_some_and(|u| unit_names.contains(u));
+        || (package_unspecified && unit_hint.as_deref().is_some_and(|u| unit_names.contains(u)));
 
     if is_project {
         let mut unit = BTreeMap::new();
@@ -671,10 +716,14 @@ fn split_scip_descriptors(desc: &str) -> Vec<ScipDescriptor> {
     out
 }
 
-fn format_descriptor_segment(desc: &ScipDescriptor) -> String {
-    match desc.kind {
-        ScipDescriptorKind::Parameter => format!("({})", desc.name),
-        ScipDescriptorKind::TypeParameter => format!("<{}>", desc.name),
+fn format_descriptor_segment(desc: &ScipDescriptor, language: &str) -> String {
+    match (language, desc.kind) {
+        ("csharp", ScipDescriptorKind::Parameter | ScipDescriptorKind::TypeParameter) => {
+            desc.name.clone()
+        }
+        ("go", ScipDescriptorKind::TypeParameter) => format!("[{}]", desc.name),
+        (_, ScipDescriptorKind::Parameter) => format!("({})", desc.name),
+        (_, ScipDescriptorKind::TypeParameter) => format!("<{}>", desc.name),
         _ => desc.name.clone(),
     }
 }
@@ -688,7 +737,10 @@ fn format_descriptors_and_unit(
     match language {
         "rust" => {
             let crate_name = package_name.replace('-', "_");
-            let segments: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+            let segments: Vec<String> = descriptors
+                .iter()
+                .map(|d| format_descriptor_segment(d, language))
+                .collect();
             let path = if segments.is_empty() {
                 crate_name
             } else if segments.first().map(String::as_str) == Some(crate_name.as_str()) {
@@ -728,17 +780,26 @@ fn format_descriptors_and_unit(
                 let path = if rest.is_empty() {
                     format!("\"{module_path}\"")
                 } else {
-                    let tail: Vec<String> = rest.iter().map(format_descriptor_segment).collect();
+                    let tail: Vec<String> = rest
+                        .iter()
+                        .map(|d| format_descriptor_segment(d, language))
+                        .collect();
                     format!("\"{module_path}\"#{}", tail.join("."))
                 };
                 (path, Some(module_path))
             } else {
-                let tail: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+                let tail: Vec<String> = descriptors
+                    .iter()
+                    .map(|d| format_descriptor_segment(d, language))
+                    .collect();
                 (tail.join("."), None)
             }
         }
         "python" => {
-            let segments: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+            let segments: Vec<String> = descriptors
+                .iter()
+                .map(|d| format_descriptor_segment(d, language))
+                .collect();
             let full = segments.join(".");
             // Longest dot-joined prefix matching a declared Python unit (e.g. `atlas.shapes`).
             let mut best_unit = None;
@@ -784,7 +845,10 @@ fn format_descriptors_and_unit(
             let path = if rest.is_empty() {
                 pkg_path.clone()
             } else {
-                let tail: Vec<String> = rest.iter().map(format_descriptor_segment).collect();
+                let tail: Vec<String> = rest
+                    .iter()
+                    .map(|d| format_descriptor_segment(d, language))
+                    .collect();
                 format!("{pkg_path}.{}", tail.join("."))
             };
             let unit_hint = (!pkg_path.is_empty() && pkg_path != ".").then_some(pkg_path);
@@ -800,14 +864,17 @@ fn format_descriptors_and_unit(
             let lib_path = ns.join("/");
             let unit_hint = (!lib_path.is_empty()).then_some(lib_path.clone());
             let path = if !lib_path.is_empty() && !rest.is_empty() {
-                let tail: Vec<String> = rest.iter().map(format_descriptor_segment).collect();
-                format!("{lib_path}#{}", tail.join("."))
+                let tail: Vec<String> = rest
+                    .iter()
+                    .map(|d| format_descriptor_segment(d, language))
+                    .collect();
+                format!("{lib_path}::{}", tail.join("."))
             } else if !lib_path.is_empty() {
                 lib_path
             } else {
                 descriptors
                     .iter()
-                    .map(format_descriptor_segment)
+                    .map(|d| format_descriptor_segment(d, language))
                     .collect::<Vec<_>>()
                     .join(".")
             };
@@ -815,7 +882,10 @@ fn format_descriptors_and_unit(
         }
         _ => {
             // C# and default dot-separated namespaces/types/members
-            let segments: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+            let segments: Vec<String> = descriptors
+                .iter()
+                .map(|d| format_descriptor_segment(d, language))
+                .collect();
             let unit_hint =
                 (!package_name.is_empty() && package_name != ".").then(|| package_name.to_owned());
             (segments.join("."), unit_hint)

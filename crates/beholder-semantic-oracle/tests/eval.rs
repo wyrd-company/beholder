@@ -1453,11 +1453,33 @@ fn scip_adapter_evaluates_real_scip_binary_against_tally_fixture() {
         9
     );
 
+    // Per-grouping macro inclusion/exclusion counts on single-project report (JSON + text)
+    let sig_macro = &report.macro_groupings.by_fact_kind["signature"];
+    assert_eq!(sig_macro.recall.mean, None);
+    assert_eq!(sig_macro.recall.included_projects, 0);
+    assert_eq!(sig_macro.recall.excluded_zero_denominator, 1);
+    assert_eq!(sig_macro.precision.included_projects, 0);
+    assert_eq!(sig_macro.precision.excluded_zero_denominator, 1);
+    let def_macro = &report.macro_groupings.by_fact_kind["definition"];
+    assert_eq!(def_macro.recall.included_projects, 1);
+    assert_eq!(def_macro.recall.excluded_zero_denominator, 0);
+    let report_json = report.to_json();
+    assert_eq!(
+        report_json["macro_groupings"]["by_fact_kind"]["signature"]["recall"]
+            ["excluded_zero_denominator"],
+        1
+    );
+
     // Determinism check: running twice produces identical JSON and human-readable text.
     let report2 = evaluate(&dataset, &obs).unwrap();
     assert_eq!(report.to_json(), report2.to_json());
-    assert_eq!(report.format_human(), report2.format_human());
-    assert!(report.format_human().contains("no weighted aggregate"));
+    let human = report.format_human();
+    assert_eq!(human, report2.format_human());
+    assert!(human.contains("no weighted aggregate"));
+    assert!(
+        human.contains("signature:") && human.contains("macro-recall=undefined (n=0, excluded=1)"),
+        "expected per-group macro exclusions in text report:\n{human}"
+    );
 
     // Verify failure case: missing reference + wrong target + stale document
     let mut bad_index = index.clone();
@@ -1471,17 +1493,24 @@ fn scip_adapter_evaluates_real_scip_binary_against_tally_fixture() {
     assert_eq!(bad_ref.wrong_target, 1);
     assert_eq!(bad_ref.missing, 1);
 
-    // Stale SCIP document text
+    // Stale SCIP document text: keep all source lines intact so every occurrence converts
+    // cleanly, producing 2 stale expected reference facts + 3 stale observed references = 5.
     let mut stale_index = index.clone();
-    stale_index.documents[0].text = "// stale modified content\n".to_owned();
+    stale_index.documents[0].text = format!("{lib_rs}// stale trailing comment\n");
     let stale_obs = adapt_index(&stale_index, &dataset, "default", files_ref).unwrap();
     let stale_report = evaluate(&dataset, &stale_obs).unwrap();
     assert_eq!(stale_report.stale_documents, vec!["src/lib.rs"]);
-    assert!(
+    assert_eq!(
         stale_report.groupings.by_fact_kind["reference"]
             .counts
-            .stale
-            >= 2
+            .stale,
+        5
+    );
+    assert_eq!(
+        stale_report.groupings.by_fact_kind["definition"]
+            .counts
+            .stale,
+        4
     );
 }
 
@@ -1767,6 +1796,7 @@ fn scip_typescript_non_rust_symbol_and_constructor_equivalence() {
     let mut index = Index::new();
     let mut doc = Document::new();
     doc.relative_path = "src/shapes.ts".into();
+    doc.position_encoding = PositionEncoding::UTF32CodeUnitOffsetFromLineStart.into();
     let mut occ = Occurrence::new();
     occ.symbol = "scip-typescript npm @acme/geometry 0.1.0 `src/shapes.ts`/Circle#".into();
     occ.symbol_roles = SymbolRole::Definition as i32;
@@ -2290,6 +2320,48 @@ fn signatures_unsupported_before_pairing_duplicate_class_unambiguous_alt_stale_a
             .unexpected,
         1
     );
+
+    // Enabled-but-omitted assertions for both `SignatureInferredType` and `SignatureValue`.
+    let rep_infer_missing = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "infer-omitted".into(),
+            context: "esm".into(),
+            capabilities: caps_sig(&[SignatureCapability::SignatureInferredType]),
+            observations: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_infer_missing.groupings.by_slot_class["inferred-type"]
+            .counts
+            .missing,
+        2
+    );
+    assert_eq!(
+        rep_infer_missing.groupings.by_slot_class["inferred-type"]
+            .counts
+            .unsupported,
+        0
+    );
+
+    let rep_val_missing = run(
+        &ds_val,
+        caps_sig(&[SignatureCapability::SignatureValue]),
+        vec![],
+    );
+    assert_eq!(
+        rep_val_missing.groupings.by_slot_class["value"]
+            .counts
+            .missing,
+        1
+    );
+    assert_eq!(
+        rep_val_missing.groupings.by_slot_class["value"]
+            .counts
+            .unsupported,
+        0
+    );
 }
 
 #[test]
@@ -2365,4 +2437,659 @@ fn corpus_report_weights_multi_context_projects_equally() {
     let def_macro = &corpus.macro_by_fact_kind["definition"];
     assert_eq!(def_macro.recall.included_projects, 2);
     assert!((def_macro.recall.mean.unwrap() - 0.625).abs() < 1e-9);
+}
+
+#[test]
+fn scip_dart_csharp_separators_foreign_package_and_encoding_diagnostics() {
+    use beholder_semantic_oracle::scip_adapter::convert_range;
+
+    // 1. Dart SCIP symbol (`::` separator) matches Dart example `package:geometry/src/shapes.dart::Circle`.
+    let dart_ds = load_spec_example("semantic-oracle-profile-dart.example.yml");
+    let dart_circle = dart_ds["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "shapes.Circle")
+        .unwrap();
+    let dloc = &dart_circle["definitions"][0]["at"];
+    let mut dart_idx = Index::new();
+    let mut ddoc = Document::new();
+    ddoc.relative_path = dloc["path"].as_str().unwrap().into();
+    ddoc.position_encoding = PositionEncoding::UTF32CodeUnitOffsetFromLineStart.into();
+    let mut docc = Occurrence::new();
+    docc.symbol = "scip-dart pub geometry 1.4.0 `package:geometry/src/shapes.dart`/Circle#".into();
+    docc.symbol_roles = SymbolRole::Definition as i32;
+    docc.range = vec![
+        dloc["start"][0].as_i64().unwrap() as i32 - 1,
+        dloc["start"][1].as_i64().unwrap() as i32 - 1,
+        dloc["end"][1].as_i64().unwrap() as i32 - 1,
+    ];
+    ddoc.occurrences.push(docc);
+    let mut dsym = SymbolInformation::new();
+    dsym.symbol = "scip-dart pub geometry 1.4.0 `package:geometry/src/shapes.dart`/Circle#".into();
+    dsym.kind = ScipKind::Class.into();
+    ddoc.symbols.push(dsym);
+    dart_idx.documents.push(ddoc);
+
+    let dart_obs = adapt_index(&dart_idx, &dart_ds, "vm", None).unwrap();
+    let dart_rep = evaluate(&dart_ds, &dart_obs).unwrap();
+    assert_eq!(
+        dart_rep.groupings.by_fact_kind["definition"].counts.matched,
+        1
+    );
+    assert_eq!(
+        dart_rep.groupings.by_fact_kind["definition"]
+            .counts
+            .wrong_target,
+        0
+    );
+
+    // 2. C# SCIP parameter symbol uses plain dot (`Geometry.Shape.Scale.factor`), not `.(factor)`.
+    let cs_ds = load_spec_example("semantic-oracle-profile-csharp.example.yml");
+    let cs_factor = cs_ds["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "Geometry.Shape.Scale.factor")
+        .unwrap();
+    let cloc = &cs_factor["definitions"][0]["at"];
+    let mut cs_idx = Index::new();
+    let mut cdoc = Document::new();
+    cdoc.relative_path = cloc["path"].as_str().unwrap().into();
+    cdoc.position_encoding = PositionEncoding::UTF32CodeUnitOffsetFromLineStart.into();
+    let mut cocc = Occurrence::new();
+    cocc.symbol = "scip-dotnet nuget Geometry 1.0.0.0 Geometry/Shape#Scale().(factor)".into();
+    cocc.symbol_roles = SymbolRole::Definition as i32;
+    cocc.range = vec![
+        cloc["start"][0].as_i64().unwrap() as i32 - 1,
+        cloc["start"][1].as_i64().unwrap() as i32 - 1,
+        cloc["end"][1].as_i64().unwrap() as i32 - 1,
+    ];
+    cdoc.occurrences.push(cocc);
+    let mut csym = SymbolInformation::new();
+    csym.symbol = "scip-dotnet nuget Geometry 1.0.0.0 Geometry/Shape#Scale().(factor)".into();
+    csym.kind = ScipKind::Parameter.into();
+    cdoc.symbols.push(csym);
+    cs_idx.documents.push(cdoc);
+
+    let cs_obs = adapt_index(&cs_idx, &cs_ds, "debug", None).unwrap();
+    let cs_rep = evaluate(&cs_ds, &cs_obs).unwrap();
+    assert_eq!(
+        cs_rep.groupings.by_fact_kind["definition"].counts.matched,
+        1
+    );
+    assert_eq!(
+        cs_rep.groupings.by_fact_kind["definition"]
+            .counts
+            .wrong_target,
+        0
+    );
+
+    // 3. Foreign package with same module path (`src/shapes.ts`) stays External (NOT project-local).
+    let ts_ds = load_spec_example("semantic-oracle-profile-typescript.example.yml");
+    let idx_ref = ts_ds["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["at"]["path"] == "src/index.ts" && r["target"] == "shapes.Circle")
+        .unwrap();
+    let rloc = &idx_ref["at"];
+    let mut foreign_idx = Index::new();
+    let mut fdoc = Document::new();
+    fdoc.relative_path = "src/index.ts".into();
+    fdoc.position_encoding = PositionEncoding::UTF32CodeUnitOffsetFromLineStart.into();
+    let mut focc = Occurrence::new();
+    focc.symbol = "scip-typescript npm foreign-lib 1.0.0 `src/shapes.ts`/Circle#".into();
+    focc.range = vec![
+        rloc["start"][0].as_i64().unwrap() as i32 - 1,
+        rloc["start"][1].as_i64().unwrap() as i32 - 1,
+        rloc["end"][1].as_i64().unwrap() as i32 - 1,
+    ];
+    fdoc.occurrences.push(focc);
+    foreign_idx.documents.push(fdoc);
+
+    let foreign_obs = adapt_index(&foreign_idx, &ts_ds, "esm", None).unwrap();
+    assert!(foreign_obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Reference {
+            target: EntityKeyObs::External { distribution, .. },
+            ..
+        } if distribution == "foreign-lib"
+    )));
+    let foreign_rep = evaluate(&ts_ds, &foreign_obs).unwrap();
+    assert_eq!(
+        foreign_rep.groupings.by_disposition["resolved"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        foreign_rep.groupings.by_disposition["resolved"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // Same module path in the project's own package (`@acme/geometry`) resolves locally and matches.
+    let mut local_idx = foreign_idx.clone();
+    local_idx.documents[0].occurrences[0].symbol =
+        "scip-typescript npm @acme/geometry 0.1.0 `src/shapes.ts`/Circle#".into();
+    let local_obs = adapt_index(&local_idx, &ts_ds, "esm", None).unwrap();
+    assert!(local_obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Reference {
+            target: EntityKeyObs::Project { path, .. },
+            ..
+        } if path == "\"src/shapes.ts\"#Circle"
+    )));
+    let local_rep = evaluate(&ts_ds, &local_obs).unwrap();
+    assert_eq!(
+        local_rep.groupings.by_disposition["resolved"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        local_rep.groupings.by_disposition["resolved"]
+            .counts
+            .wrong_target,
+        0
+    );
+
+    // 4. `convert_range` requires source bytes for UTF-8/UTF-16/Unspecified, preserves UTF-32.
+    assert_eq!(
+        convert_range(
+            "src/u.rs",
+            &[0, 22, 23],
+            PositionEncoding::UTF8CodeUnitOffsetFromLineStart,
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        convert_range(
+            "src/u.rs",
+            &[0, 19, 20],
+            PositionEncoding::UTF16CodeUnitOffsetFromLineStart,
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        convert_range(
+            "src/u.rs",
+            &[0, 18, 19],
+            PositionEncoding::UnspecifiedPositionEncoding,
+            None
+        ),
+        None
+    );
+    let utf32 = convert_range(
+        "src/u.rs",
+        &[0, 18, 19],
+        PositionEncoding::UTF32CodeUnitOffsetFromLineStart,
+        None,
+    )
+    .expect("UTF-32 converts without source text");
+    assert_eq!((utf32.start_col, utf32.end_col), (19, 20));
+
+    // `adapt_index` returns an explicit diagnostic naming the document when UTF-8 lacks source.
+    let mut no_src_idx = Index::new();
+    let mut ns_doc = Document::new();
+    ns_doc.relative_path = "src/missing_bytes.rs".into();
+    ns_doc.position_encoding = PositionEncoding::UTF8CodeUnitOffsetFromLineStart.into();
+    let mut ns_occ = Occurrence::new();
+    ns_occ.symbol = "rust-analyzer cargo tally 0.1.0 Counter#".into();
+    ns_occ.range = vec![0, 1, 5];
+    ns_doc.occurrences.push(ns_occ);
+    no_src_idx.documents.push(ns_doc);
+    let err = adapt_index(&no_src_idx, &ts_ds, "esm", None).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        msg.contains("src/missing_bytes.rs") && msg.contains("requires source text"),
+        "unexpected error: {msg}"
+    );
+
+    // 5. Invalid/out-of-bounds occurrence range produces an observable error (never silently dropped).
+    let mut oob_idx = Index::new();
+    let mut oob_doc = Document::new();
+    oob_doc.relative_path = "src/oob.rs".into();
+    oob_doc.position_encoding = PositionEncoding::UTF8CodeUnitOffsetFromLineStart.into();
+    oob_doc.text = "fn a() {}\n".into();
+    let mut oob_occ = Occurrence::new();
+    oob_occ.symbol = "rust-analyzer cargo tally 0.1.0 Counter#".into();
+    oob_occ.range = vec![99, 0, 5];
+    oob_doc.occurrences.push(oob_occ);
+    oob_idx.documents.push(oob_doc);
+    let oob_err = adapt_index(&oob_idx, &ts_ds, "esm", None).unwrap_err();
+    let oob_msg = oob_err.to_string();
+    assert!(
+        oob_msg.contains("src/oob.rs") && oob_msg.contains("invalid or out-of-bounds"),
+        "unexpected error: {oob_msg}"
+    );
+}
+
+#[test]
+fn evaluator_round2_regressions_siteless_dup_alt_dart_receiver_equiv_caps_stale_python() {
+    // 1. Site-less definition wrong-kind scores `wrong_value` (not missing + unexpected).
+    let ds_siteless = minimal_dataset(
+        "rust",
+        json!({
+            "entities": [{
+                "id": "M",
+                "kind": "module",
+                "name": "ctrl",
+                "path": "ctrl",
+                "unit": "u1",
+                "definitions": []
+            }]
+        }),
+    );
+    let mut u_map = BTreeMap::new();
+    u_map.insert("package".into(), "ctrl".into());
+    u_map.insert("package-version".into(), "0.1.0".into());
+    let rep_siteless = run(
+        &ds_siteless,
+        caps_only(&[ObservationForm::Definition]),
+        vec![Observation::Definition {
+            at: None,
+            entity: EntityKeyObs::Project {
+                unit: u_map.clone(),
+                path: "ctrl".into(),
+                kind: Some("type".into()),
+            },
+            out_of_profile: false,
+        }],
+    );
+    let dsl = &rep_siteless.groupings.by_fact_kind["definition"].counts;
+    assert_eq!((dsl.wrong_value, dsl.missing, dsl.unexpected), (1, 0, 0));
+
+    // 2. Repeated abbreviated definition span (`type` at col 3..7 for `r#type`) -> 1 matched, 1 duplicate, precision 1.0.
+    let ds_raw = minimal_dataset(
+        "rust",
+        json!({
+            "entities": [{
+                "id": "E1",
+                "kind": "type",
+                "name": "r#type",
+                "path": "ctrl::type",
+                "unit": "u1",
+                "definitions": [{ "at": { "path": "src/a.txt", "start": [1, 1], "end": [1, 7], "text": "r#type" } }]
+            }]
+        }),
+    );
+    let rep_raw_dup = run(
+        &ds_raw,
+        caps_only(&[ObservationForm::Definition]),
+        vec![
+            Observation::Definition {
+                at: Some(site("src/a.txt", 1, 3, 1, 7)),
+                entity: EntityKeyObs::Project {
+                    unit: u_map.clone(),
+                    path: "ctrl::type".into(),
+                    kind: Some("type".into()),
+                },
+                out_of_profile: false,
+            },
+            Observation::Definition {
+                at: Some(site("src/a.txt", 1, 3, 1, 7)),
+                entity: EntityKeyObs::Project {
+                    unit: u_map,
+                    path: "ctrl::type".into(),
+                    kind: Some("type".into()),
+                },
+                out_of_profile: false,
+            },
+        ],
+    );
+    let drd = &rep_raw_dup.groupings.by_fact_kind["definition"];
+    assert_eq!(drd.counts.matched, 1);
+    assert_eq!(drd.counts.duplicate, 1);
+    assert_eq!(drd.counts.unexpected, 0);
+    assert_eq!(drd.precision, Some(1.0));
+
+    // 3. Dart unnamed `.new` vs named `.named` constructor equivalence.
+    let ds_dart = minimal_dataset(
+        "dart",
+        json!({
+            "entities": [
+                { "id": "C", "kind": "type", "language-kind": "class", "name": "C", "path": "lib::C", "unit": "u1", "definitions": [] },
+                { "id": "C.new", "kind": "callable", "language-kind": "constructor", "path": "lib::C.new", "unit": "u1", "parent": "C", "definitions": [] },
+                { "id": "C.named", "kind": "callable", "language-kind": "constructor", "name": "named", "path": "lib::C.named", "unit": "u1", "parent": "C", "definitions": [] },
+                { "id": "main", "kind": "callable", "language-kind": "function", "name": "main", "path": "lib::main", "unit": "u1", "definitions": [] }
+            ],
+            "references": [
+                { "at": { "path": "src/a.txt", "start": [2, 1], "end": [2, 2], "text": "C" }, "from": "main", "target": "C.new", "role": "construct" },
+                { "at": { "path": "src/a.txt", "start": [3, 3], "end": [3, 8], "text": "named" }, "from": "main", "target": "C.named", "role": "construct" }
+            ]
+        }),
+    );
+    let rep_dart = run(
+        &ds_dart,
+        caps_only(&[ObservationForm::Reference]),
+        vec![
+            Observation::Reference {
+                at: site("src/a.txt", 2, 1, 2, 2),
+                target: id("C"),
+                role: Some("construct".into()),
+                from: Some(id("main")),
+                out_of_profile: false,
+            },
+            Observation::Reference {
+                at: site("src/a.txt", 3, 3, 3, 8),
+                target: id("C"),
+                role: Some("construct".into()),
+                from: Some(id("main")),
+                out_of_profile: false,
+            },
+        ],
+    );
+    let drc = &rep_dart.groupings.by_fact_kind["reference"].counts;
+    assert_eq!(drc.matched, 1);
+    assert_eq!(drc.equivalent, 1);
+    assert_eq!(drc.wrong_target, 1);
+
+    // 4. Rust & C# override/impl equivalence requires receiver evidence; rejects other receiver and ambiguous calls.
+    for lang in ["rust", "csharp"] {
+        let ds_recv = minimal_dataset(
+            lang,
+            json!({
+                "entities": [
+                    { "id": "T", "kind": "type", "name": "T", "path": "T", "unit": "u1", "definitions": [] },
+                    { "id": "T.f", "kind": "callable", "name": "f", "path": "T.f", "unit": "u1", "parent": "T", "definitions": [] },
+                    { "id": "A", "kind": "type", "name": "A", "path": "A", "unit": "u1", "definitions": [] },
+                    { "id": "A.f", "kind": "callable", "name": "f", "path": "A.f", "unit": "u1", "parent": "A", "definitions": [] },
+                    { "id": "B", "kind": "type", "name": "B", "path": "B", "unit": "u1", "definitions": [] },
+                    { "id": "B.f", "kind": "callable", "name": "f", "path": "B.f", "unit": "u1", "parent": "B", "definitions": [] },
+                    { "id": "caller_a", "kind": "callable", "name": "caller_a", "path": "caller_a", "unit": "u1", "definitions": [] },
+                    { "id": "caller_ambig", "kind": "callable", "name": "caller_ambig", "path": "caller_ambig", "unit": "u1", "definitions": [] }
+                ],
+                "relations": [
+                    { "kind": "implements", "from": "A", "to": "T" },
+                    { "kind": "implements", "from": "B", "to": "T" },
+                    { "kind": "overrides", "from": "A.f", "to": "T.f" },
+                    { "kind": "overrides", "from": "B.f", "to": "T.f" }
+                ],
+                "references": [
+                    // Line 2 in caller_a: `A` constructed then `.f()` called on same line -> receiver is A
+                    { "at": { "path": "src/a.txt", "start": [2, 1], "end": [2, 2], "text": "A" }, "from": "caller_a", "target": "A", "role": "construct" },
+                    { "at": { "path": "src/a.txt", "start": [2, 5], "end": [2, 6], "text": "f" }, "from": "caller_a", "target": "T.f", "role": "call" },
+                    // Line 5 in caller_ambig: no receiver evidence at all
+                    { "at": { "path": "src/a.txt", "start": [5, 5], "end": [5, 6], "text": "f" }, "from": "caller_ambig", "target": "T.f", "role": "call" }
+                ]
+            }),
+        );
+        // Positive: receiver A -> A.f matches as equivalent
+        let rep_pos = run(
+            &ds_recv,
+            caps_only(&[ObservationForm::Reference]),
+            vec![Observation::Reference {
+                at: site("src/a.txt", 2, 5, 2, 6),
+                target: id("A.f"),
+                role: Some("call".into()),
+                from: Some(id("caller_a")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_pos.groupings.by_fact_kind["reference"].counts.matched, 1,
+            "{lang}"
+        );
+        assert_eq!(
+            rep_pos.groupings.by_fact_kind["reference"]
+                .counts
+                .equivalent,
+            1,
+            "{lang}"
+        );
+
+        // Negative: receiver A -> B.f MUST be wrong_target (not equivalent!)
+        let rep_neg = run(
+            &ds_recv,
+            caps_only(&[ObservationForm::Reference]),
+            vec![Observation::Reference {
+                at: site("src/a.txt", 2, 5, 2, 6),
+                target: id("B.f"),
+                role: Some("call".into()),
+                from: Some(id("caller_a")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_neg.groupings.by_fact_kind["reference"].counts.matched, 0,
+            "{lang}"
+        );
+        assert_eq!(
+            rep_neg.groupings.by_fact_kind["reference"]
+                .counts
+                .wrong_target,
+            1,
+            "{lang}"
+        );
+
+        // Ambiguous / un-evidenced call -> A.f MUST stay uncredited (wrong_target)
+        let rep_ambig = run(
+            &ds_recv,
+            caps_only(&[ObservationForm::Reference]),
+            vec![Observation::Reference {
+                at: site("src/a.txt", 5, 5, 5, 6),
+                target: id("A.f"),
+                role: Some("call".into()),
+                from: Some(id("caller_ambig")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_ambig.groupings.by_fact_kind["reference"].counts.matched, 0,
+            "{lang}"
+        );
+        assert_eq!(
+            rep_ambig.groupings.by_fact_kind["reference"]
+                .counts
+                .wrong_target,
+            1,
+            "{lang}"
+        );
+    }
+
+    // 5. Key pass reuses target equivalence: TS `shapes.Circle.constructor` with role `read` -> `wrong_role` (NOT `wrong_target`).
+    let ts_ds = load_spec_example("semantic-oracle-profile-typescript.example.yml");
+    let construct_ref = ts_ds["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["role"] == "construct" && r["target"] == "shapes.Circle")
+        .unwrap();
+    let cloc = &construct_ref["at"];
+    let csite = site(
+        cloc["path"].as_str().unwrap(),
+        cloc["start"][0].as_u64().unwrap() as usize,
+        cloc["start"][1].as_u64().unwrap() as usize,
+        cloc["end"][0].as_u64().unwrap() as usize,
+        cloc["end"][1].as_u64().unwrap() as usize,
+    );
+    let rep_wrole = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "ts-role".into(),
+            context: "esm".into(),
+            capabilities: caps_only(&[ObservationForm::Reference]),
+            observations: vec![Observation::Reference {
+                at: csite.clone(),
+                target: id("shapes.Circle.constructor"),
+                role: Some("read".into()),
+                from: None,
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_wrole.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_role,
+        1
+    );
+    assert_eq!(
+        rep_wrole.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        0
+    );
+
+    // 6. Undeclared reference roles/form are marked `unsupported` before pairing & disposition credit.
+    // (a) `reference_roles` limited to `read`: role-less obs at `construct` site does NOT earn construct recall!
+    let mut read_only_caps = caps_only(&[ObservationForm::Reference]);
+    read_only_caps.reference_roles.insert("read".into());
+    let rep_read_only = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "read-only".into(),
+            context: "esm".into(),
+            capabilities: read_only_caps,
+            observations: vec![Observation::Reference {
+                at: csite,
+                target: id("shapes.Circle"),
+                role: None,
+                from: None,
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_read_only.groupings.by_role["construct"].counts.matched,
+        0
+    );
+    assert_eq!(rep_read_only.groupings.by_role["construct"].recall, None);
+    assert!(
+        rep_read_only.groupings.by_role["construct"]
+            .counts
+            .unsupported
+            >= 1
+    );
+    assert_eq!(
+        rep_read_only.groupings.by_fact_kind["reference"]
+            .counts
+            .unexpected,
+        1
+    );
+
+    // (b) Only Signature form declared, no observations: `nonexistent` reference does NOT earn matched credit!
+    let rep_sig_only = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "sig-only".into(),
+            context: "esm".into(),
+            capabilities: caps_sig(&[SignatureCapability::SignatureDeclaredType]),
+            observations: vec![],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_sig_only.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        rep_sig_only.groupings.by_fact_kind["reference"].recall,
+        None
+    );
+    assert_eq!(
+        rep_sig_only.groupings.by_fact_kind["reference"].precision,
+        None
+    );
+    assert!(
+        rep_sig_only.groupings.by_fact_kind["reference"]
+            .counts
+            .unsupported
+            >= 1
+    );
+
+    // 7. `eval_relations` excludes located stale relations while keeping site-less structural relations eligible.
+    let rust_ds = load_spec_example("semantic-oracle-profile-rust.example.yml");
+    let rep_stale_rel = evaluate(
+        &rust_ds,
+        &ObservationSet {
+            adapter: "rel-stale".into(),
+            context: "build".into(),
+            capabilities: caps_only(&[ObservationForm::Document, ObservationForm::Relation]),
+            observations: vec![
+                Observation::Document {
+                    path: "src/shapes.rs".into(),
+                    sha256: Some(
+                        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff".into(),
+                    ),
+                },
+                // Relation established in stale `src/shapes.rs` -> stale (not matched!)
+                Observation::Relation {
+                    kind: "implements".into(),
+                    from: id("geometry.shapes.Circle"),
+                    to: id("geometry.shapes.Area"),
+                    name: None,
+                },
+                // Structural relation without `at` -> remains eligible and matches!
+                Observation::Relation {
+                    kind: "overrides".into(),
+                    from: id("geometry.shapes.Circle-as-Area.area"),
+                    to: id("geometry.shapes.Area.area"),
+                    name: None,
+                },
+            ],
+        },
+    )
+    .unwrap();
+    let rsc = &rep_stale_rel.groupings.by_fact_kind["relation"].counts;
+    assert_eq!(rsc.matched, 1); // only structural `overrides`
+    assert!(rsc.stale >= 3); // implements fact + inherits fact + implements obs
+    assert_eq!(rsc.unexpected, 0);
+
+    // 8. Python per-alternative unstated slots: `f(x)` at A vs `f(x: int)` at B.
+    let ds_py_alt = minimal_dataset(
+        "python",
+        json!({
+            "entities": [{ "id": "F", "kind": "callable", "name": "f", "path": "ctrl.f", "unit": "u1", "definitions": [] }],
+            "public-api": {
+                "members": [{ "distribution": "d1", "entity": "F", "paths": ["ctrl.f"], "access": "all" }],
+                "signatures": [{
+                    "entity": "F",
+                    "alternatives": [
+                        {
+                            "at": { "path": "src/a.txt", "start": [1, 1], "end": [1, 5], "text": "def f" },
+                            "parameters": [{ "name": "x" }]
+                        },
+                        {
+                            "at": { "path": "src/a.txt", "start": [4, 1], "end": [4, 5], "text": "def f" },
+                            "parameters": [{ "name": "x", "type": "int" }]
+                        }
+                    ]
+                }]
+            }
+        }),
+    );
+    let site_a = site("src/a.txt", 1, 1, 1, 5);
+    let rep_py_alt = run(
+        &ds_py_alt,
+        caps_sig(&[SignatureCapability::SignatureDeclaredType]),
+        vec![
+            // Existing unannotated parameter at A -> out-of-profile (excluded from precision)
+            Observation::Signature {
+                entity: id("F"),
+                alternative: Some(site_a.clone()),
+                slot: "parameters[0].type".into(),
+                value: "int".into(),
+            },
+            // Extra parameter index 1 at A -> unexpected (penalizes precision)
+            Observation::Signature {
+                entity: id("F"),
+                alternative: Some(site_a),
+                slot: "parameters[1].type".into(),
+                value: "str".into(),
+            },
+        ],
+    );
+    let pyc = &rep_py_alt.groupings.by_fact_kind["signature"].counts;
+    assert_eq!(pyc.out_of_profile, 1);
+    assert_eq!(pyc.unexpected, 1);
 }
