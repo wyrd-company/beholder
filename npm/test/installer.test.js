@@ -250,3 +250,38 @@ test("extractExecutable places only the expected executable with executable perm
   assert.deepEqual(fs.readdirSync(path.dirname(destination)), ["beholder-native"]);
   fs.rmSync(directory, { recursive: true, force: true });
 });
+
+test("install uses INTENTIONAL_RELEASE_FILES resolved from INIT_CWD without downloading", async () => {
+  const directory = temporaryDirectory();
+  const staged = path.join(directory, "staged");
+  const fixture = path.join(directory, "fixture", "beholder-linux-x86_64");
+  const pkgRoot = path.join(directory, "pkg");
+  fs.mkdirSync(staged, { recursive: true });
+  fs.mkdirSync(fixture, { recursive: true });
+  fs.mkdirSync(pkgRoot, { recursive: true });
+  fs.writeFileSync(path.join(fixture, "beholder"), "staged executable");
+  const archive = path.join(staged, "beholder-linux-x86_64.tar.gz");
+  const packed = spawnSync(
+    "tar",
+    ["-czf", archive, "-C", path.join(directory, "fixture"), "beholder-linux-x86_64"],
+    { encoding: "utf8" },
+  );
+  assert.equal(packed.status, 0, packed.stderr);
+  const digest = crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+  fs.writeFileSync(path.join(staged, "SHA256SUMS"), `${digest}  beholder-linux-x86_64.tar.gz\n`);
+
+  const destination = await installer.install({
+    packageRoot: pkgRoot,
+    packageMetadata: { version: "0.2.0" },
+    target: installer.selectTarget("linux", "x64"),
+    environment: {
+      INIT_CWD: directory,
+      INTENTIONAL_RELEASE_FILES: "staged",
+    },
+    download: () => {
+      throw new Error("download must not be called when INTENTIONAL_RELEASE_FILES is set");
+    },
+  });
+  assert.equal(fs.readFileSync(destination, "utf8"), "staged executable");
+  fs.rmSync(directory, { recursive: true, force: true });
+});
