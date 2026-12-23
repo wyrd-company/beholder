@@ -22,12 +22,14 @@ use std::{
 use anyhow::{bail, Context, Result};
 use beholder_semantic_oracle::{
     audit_with_reports,
+    eval::{evaluate, ObservationSet},
     locator::{capture, SourceText},
     parse_yaml,
     project::{inventory, GitProject, ProjectFiles, DATASET_FILE},
+    scip_adapter::read_scip_file,
     validate, Finding, Report, Severity,
 };
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use serde_json::{json, Value};
 
 #[derive(Parser)]
@@ -84,6 +86,31 @@ enum Command {
         #[arg(long = "report")]
         reports: Vec<PathBuf>,
     },
+    /// Evaluate normalized observations or a SCIP index against a dataset for
+    /// one bound context.
+    Evaluate {
+        /// The project root, or the dataset file in it.
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        /// The dataset context id to bind the index to.
+        #[arg(long)]
+        context: String,
+        /// Path to a SCIP protobuf index (`.scip`).
+        #[arg(long, conflicts_with = "observations")]
+        scip: Option<PathBuf>,
+        /// Path to a normalized observations JSON file.
+        #[arg(long, conflicts_with = "scip")]
+        observations: Option<PathBuf>,
+        /// Output format: human-readable text or deterministic JSON.
+        #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+        format: OutputFormat,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum OutputFormat {
+    Text,
+    Json,
 }
 
 fn main() -> ExitCode {
@@ -152,6 +179,43 @@ fn run(command: Command) -> Result<ExitCode> {
                 audit_with_reports(dataset, files, &reports)
             };
             check(&mut out, &project, &audit)
+        }
+        Command::Evaluate {
+            project,
+            context,
+            scip,
+            observations,
+            format,
+        } => {
+            let (root, dataset_file) = locate_dataset(&project)?;
+            let text = std::fs::read_to_string(&dataset_file)
+                .with_context(|| format!("read {}", dataset_file.display()))?;
+            let dataset =
+                parse_yaml(&text).with_context(|| format!("parse {}", dataset_file.display()))?;
+            let obs_set = match (scip, observations) {
+                (Some(scip_path), None) => {
+                    let git_project = GitProject::open(&root).ok();
+                    let files_ref = git_project.as_ref().map(|g| g as &dyn ProjectFiles);
+                    read_scip_file(&scip_path, &dataset, &context, files_ref)?
+                }
+                (None, Some(obs_path)) => {
+                    let raw = std::fs::read_to_string(&obs_path)
+                        .with_context(|| format!("read {}", obs_path.display()))?;
+                    let mut parsed: ObservationSet = serde_json::from_str(&raw)
+                        .with_context(|| format!("parse {}", obs_path.display()))?;
+                    parsed.context = context;
+                    parsed
+                }
+                _ => bail!("specify exactly one of --scip or --observations"),
+            };
+            let report = evaluate(&dataset, &obs_set)?;
+            match format {
+                OutputFormat::Text => write!(out, "{}", report.format_human())?,
+                OutputFormat::Json => {
+                    writeln!(out, "{}", serde_json::to_string_pretty(&report.to_json())?)?
+                }
+            }
+            Ok(ExitCode::SUCCESS)
         }
     }
 }

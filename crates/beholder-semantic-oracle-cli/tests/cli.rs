@@ -342,3 +342,166 @@ fn audit_rejects_an_unreadable_report() {
     ]);
     assert_eq!(output.status.code(), Some(2));
 }
+
+#[test]
+fn evaluate_accepts_scip_and_observations_in_json_and_text() {
+    use protobuf::Message;
+    use scip::types::{
+        symbol_information::Kind as ScipKind, Document, Index, Metadata, Occurrence,
+        PositionEncoding, SymbolInformation, SymbolRole, TextEncoding, ToolInfo,
+    };
+
+    let repo = Repo::new();
+    let mut index = Index::new();
+    let mut meta = Metadata::new();
+    let mut tool = ToolInfo::new();
+    tool.name = "rust-analyzer".into();
+    tool.version = "test".into();
+    meta.tool_info = Some(tool).into();
+    meta.text_document_encoding = TextEncoding::UTF8.into();
+    index.metadata = Some(meta).into();
+
+    let mut doc = Document::new();
+    doc.relative_path = "src/lib.rs".into();
+    doc.position_encoding = PositionEncoding::UTF8CodeUnitOffsetFromLineStart.into();
+
+    let counter_sym = "rust-analyzer cargo tally 0.1.0 Counter#".to_owned();
+    let make_sym = "rust-analyzer cargo tally 0.1.0 make().".to_owned();
+
+    let occ = |sym: &str, range: Vec<i32>, roles: i32| {
+        let mut o = Occurrence::new();
+        o.symbol = sym.to_owned();
+        o.range = range;
+        o.symbol_roles = roles;
+        o
+    };
+
+    // Counter def [0, 11..18], make def [2, 7..11] (enclosing lines 2..4), Counter refs [2, 17..24] and [3, 4..11]
+    doc.occurrences.push(occ(
+        &counter_sym,
+        vec![0, 11, 18],
+        SymbolRole::Definition as i32,
+    ));
+    let mut make_def = occ(&make_sym, vec![2, 7, 11], SymbolRole::Definition as i32);
+    make_def.enclosing_range = vec![2, 0, 4, 1];
+    doc.occurrences.push(make_def);
+    doc.occurrences.push(occ(&counter_sym, vec![2, 17, 24], 0));
+    doc.occurrences.push(occ(&counter_sym, vec![3, 4, 11], 0));
+
+    let mut sym_counter = SymbolInformation::new();
+    sym_counter.symbol = counter_sym;
+    sym_counter.kind = ScipKind::Struct.into();
+    doc.symbols.push(sym_counter);
+
+    let mut sym_make = SymbolInformation::new();
+    sym_make.symbol = make_sym;
+    sym_make.kind = ScipKind::Function.into();
+    doc.symbols.push(sym_make);
+
+    index.documents.push(doc);
+
+    let scip_path = repo.dir.path().join("tally.scip");
+    fs::write(&scip_path, index.write_to_bytes().unwrap()).unwrap();
+
+    // JSON output from SCIP input
+    let output = repo.run(&[
+        "evaluate",
+        "projects/tally",
+        "--context",
+        "default",
+        "--scip",
+        scip_path.to_str().unwrap(),
+        "--format",
+        "json",
+    ]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("valid JSON report");
+    assert_eq!(report["project"], "tally");
+    assert_eq!(report["adapter"], "scip:rust-analyzer@test");
+    assert_eq!(
+        report["groupings"]["by_fact_kind"]["definition"]["counts"]["matched"],
+        2
+    );
+    assert_eq!(
+        report["groupings"]["by_fact_kind"]["definition"]["counts"]["missing"],
+        1
+    );
+    assert_eq!(
+        report["groupings"]["by_fact_kind"]["reference"]["counts"]["matched"],
+        2
+    );
+    assert_eq!(
+        report["groupings"]["by_fact_kind"]["signature"]["counts"]["unsupported"],
+        6
+    );
+    assert_eq!(
+        report["groupings"]["by_fact_kind"]["signature"]["counts"]["missing"],
+        0
+    );
+
+    // Human-readable output from SCIP input
+    let text_out = repo.run(&[
+        "evaluate",
+        "projects/tally",
+        "--context",
+        "default",
+        "--scip",
+        scip_path.to_str().unwrap(),
+        "--format",
+        "text",
+    ]);
+    assert_eq!(text_out.status.code(), Some(0));
+    let rendered = stdout(&text_out);
+    assert!(rendered.contains(
+        "Semantic-Oracle Evaluation: tally (rust) [context: default, adapter: scip:rust-analyzer@test]"
+    ));
+    assert!(rendered.contains("signature"));
+    assert!(rendered.contains("unsupported"));
+
+    // Observations JSON input
+    let obs_path = repo.dir.path().join("observations.json");
+    let obs_json = serde_json::json!({
+        "adapter": "custom-test",
+        "context": "default",
+        "capabilities": {
+            "forms": ["definition", "reference", "signature"],
+            "signature": ["signature-declared-type"]
+        },
+        "observations": []
+    });
+    fs::write(&obs_path, obs_json.to_string()).unwrap();
+
+    let obs_out = repo.run(&[
+        "evaluate",
+        "projects/tally",
+        "--context",
+        "default",
+        "--observations",
+        obs_path.to_str().unwrap(),
+        "--format",
+        "json",
+    ]);
+    assert_eq!(
+        obs_out.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&obs_out.stderr)
+    );
+    let obs_report: Value = serde_json::from_slice(&obs_out.stdout).unwrap();
+    assert_eq!(obs_report["adapter"], "custom-test");
+    // Signature declared-type is supported (1 missing: tally::make returns),
+    // while auto-traits is unsupported (5 unsupported: tally::Counter auto-traits).
+    assert_eq!(
+        obs_report["groupings"]["by_fact_kind"]["signature"]["counts"]["missing"],
+        1
+    );
+    assert_eq!(
+        obs_report["groupings"]["by_fact_kind"]["signature"]["counts"]["unsupported"],
+        5
+    );
+}
