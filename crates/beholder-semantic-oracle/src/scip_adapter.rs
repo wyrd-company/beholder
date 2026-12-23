@@ -7,11 +7,11 @@
 //! observations.
 //!
 //! Declares only the capabilities SCIP actually carries (documents,
-//! definitions, references, and implementation relations). Visibility, public
-//! API membership, extensions, and all five signature capabilities are
-//! deliberately omitted because SCIP's `signature_documentation` is display text,
-//! so expected units in those categories report as `unsupported` rather than
-//! `missing`.
+//! definitions, references, and implementation/override relations). Visibility,
+//! public API membership, extensions, and all five signature capabilities are
+//! deliberately omitted because SCIP's `signature_documentation` is display
+//! text, so expected units in those categories report as `unsupported` rather
+//! than `missing`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -19,7 +19,9 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use protobuf::Message;
 use scip::types::{
-    symbol_information::Kind as ScipKind, Document, Index, PositionEncoding, SymbolRole,
+    occurrence::{Typed_enclosing_range, Typed_range},
+    symbol_information::Kind as ScipKind,
+    Document, Index, Occurrence, PositionEncoding, SymbolRole,
 };
 use serde_json::Value;
 
@@ -42,6 +44,7 @@ pub fn scip_capabilities() -> AdapterCapabilities {
 
     let mut relation_kinds = BTreeSet::new();
     relation_kinds.insert("implements".to_owned());
+    relation_kinds.insert("overrides".to_owned());
 
     AdapterCapabilities {
         forms,
@@ -81,9 +84,8 @@ pub fn adapt_index(
         .and_then(Value::as_str)
         .unwrap_or("unknown");
 
-    // Collect project package names declared by the dataset's distributions/units
-    // so SCIP symbols naming them map to Project entity keys rather than External.
     let project_packages = collect_project_packages(dataset);
+    let unit_names = collect_unit_names(dataset);
 
     let adapter_name = index
         .metadata
@@ -99,7 +101,6 @@ pub fn adapt_index(
         })
         .unwrap_or_else(|| "scip".to_owned());
 
-    // Build global map of symbol string -> SymbolInformation.kind.
     let mut symbol_kinds: BTreeMap<String, Option<String>> = BTreeMap::new();
     for info in &index.external_symbols {
         symbol_kinds.insert(
@@ -122,8 +123,6 @@ pub fn adapt_index(
         let rel_path = normalize_rel_path(&doc.relative_path);
         let encoding = doc.position_encoding.enum_value_or_default();
 
-        // Emit document observation (carrying SHA-256 when SCIP embeds document text
-        // so stale indexes are caught explicitly).
         let embedded_sha = (!doc.text.is_empty()).then(|| sha256_hex(doc.text.as_bytes()));
         observations.push(Observation::Document {
             path: rel_path.clone(),
@@ -141,16 +140,19 @@ pub fn adapt_index(
             }
             if occ.symbol_roles & (SymbolRole::Definition as i32) != 0 {
                 let kind = symbol_kinds.get(&occ.symbol).cloned().flatten();
-                let entity = map_scip_symbol(&occ.symbol, language, &project_packages, kind);
-                let span_range = if !occ.enclosing_range.is_empty() {
-                    &occ.enclosing_range
-                } else {
-                    &occ.range
-                };
-                if let Some(site) =
-                    convert_range(&rel_path, span_range, encoding, source_text.as_ref())
-                {
-                    enclosing_defs.push((site, entity));
+                let entity = map_scip_symbol_with_units(
+                    &occ.symbol,
+                    language,
+                    &project_packages,
+                    &unit_names,
+                    kind,
+                );
+                if let Some(span_range) = extract_enclosing_range(occ) {
+                    if let Some(site) =
+                        convert_range(&rel_path, &span_range, encoding, source_text.as_ref())
+                    {
+                        enclosing_defs.push((site, entity));
+                    }
                 }
             }
         }
@@ -160,13 +162,17 @@ pub fn adapt_index(
             if occ.symbol.is_empty() {
                 continue;
             }
-            let Some(site) = convert_range(&rel_path, &occ.range, encoding, source_text.as_ref())
+            let Some(occ_range) = extract_occurrence_range(occ) else {
+                continue;
+            };
+            let Some(site) = convert_range(&rel_path, &occ_range, encoding, source_text.as_ref())
             else {
                 continue;
             };
             let is_local = occ.symbol.starts_with("local ");
             let is_def = occ.symbol_roles & (SymbolRole::Definition as i32) != 0;
             let kind = symbol_kinds.get(&occ.symbol).cloned().flatten();
+            let is_param_symbol = !is_local && is_parameter_or_type_param_symbol(&occ.symbol);
             let entity = if is_local {
                 EntityKeyObs::Project {
                     unit: BTreeMap::new(),
@@ -174,7 +180,13 @@ pub fn adapt_index(
                     kind: None,
                 }
             } else {
-                map_scip_symbol(&occ.symbol, language, &project_packages, kind)
+                map_scip_symbol_with_units(
+                    &occ.symbol,
+                    language,
+                    &project_packages,
+                    &unit_names,
+                    kind,
+                )
             };
 
             if is_def {
@@ -191,7 +203,7 @@ pub fn adapt_index(
                     target: entity,
                     role,
                     from,
-                    out_of_profile: is_local,
+                    out_of_profile: is_local || is_param_symbol,
                 });
             }
         }
@@ -202,16 +214,34 @@ pub fn adapt_index(
                 continue;
             }
             let from_kind = symbol_kinds.get(&info.symbol).cloned().flatten();
-            let from = map_scip_symbol(&info.symbol, language, &project_packages, from_kind);
+            let from = map_scip_symbol_with_units(
+                &info.symbol,
+                language,
+                &project_packages,
+                &unit_names,
+                from_kind.clone(),
+            );
             for rel in &info.relationships {
                 if rel.symbol.is_empty() || rel.symbol.starts_with("local ") {
                     continue;
                 }
                 if rel.is_implementation {
                     let to_kind = symbol_kinds.get(&rel.symbol).cloned().flatten();
-                    let to = map_scip_symbol(&rel.symbol, language, &project_packages, to_kind);
+                    let to = map_scip_symbol_with_units(
+                        &rel.symbol,
+                        language,
+                        &project_packages,
+                        &unit_names,
+                        to_kind.clone(),
+                    );
+                    let relation_kind = classify_implementation_relation(
+                        &info.symbol,
+                        from_kind.as_deref(),
+                        &rel.symbol,
+                        to_kind.as_deref(),
+                    );
                     observations.push(Observation::Relation {
-                        kind: "implements".to_owned(),
+                        kind: relation_kind.to_owned(),
                         from: from.clone(),
                         to,
                         name: None,
@@ -227,6 +257,74 @@ pub fn adapt_index(
         capabilities: scip_capabilities(),
         observations,
     })
+}
+
+fn extract_occurrence_range(occ: &Occurrence) -> Option<Vec<i32>> {
+    if let Some(typed) = &occ.typed_range {
+        match typed {
+            Typed_range::SingleLineRange(r) => {
+                return Some(vec![r.line, r.start_character, r.end_character]);
+            }
+            Typed_range::MultiLineRange(r) => {
+                return Some(vec![
+                    r.start_line,
+                    r.start_character,
+                    r.end_line,
+                    r.end_character,
+                ]);
+            }
+            _ => {}
+        }
+    }
+    (!occ.range.is_empty()).then(|| occ.range.clone())
+}
+
+fn extract_enclosing_range(occ: &Occurrence) -> Option<Vec<i32>> {
+    if let Some(typed) = &occ.typed_enclosing_range {
+        match typed {
+            Typed_enclosing_range::SingleLineEnclosingRange(r) => {
+                return Some(vec![r.line, r.start_character, r.end_character]);
+            }
+            Typed_enclosing_range::MultiLineEnclosingRange(r) => {
+                return Some(vec![
+                    r.start_line,
+                    r.start_character,
+                    r.end_line,
+                    r.end_character,
+                ]);
+            }
+            _ => {}
+        }
+    }
+    if !occ.enclosing_range.is_empty() {
+        return Some(occ.enclosing_range.clone());
+    }
+    extract_occurrence_range(occ)
+}
+
+fn classify_implementation_relation(
+    from_symbol: &str,
+    from_kind: Option<&str>,
+    to_symbol: &str,
+    to_kind: Option<&str>,
+) -> &'static str {
+    let is_member_kind =
+        |k: Option<&str>| matches!(k, Some("callable" | "property" | "field" | "type-alias"));
+    let is_member_desc = |sym: &str| {
+        parse_scip_symbol(sym)
+            .and_then(|p| p.descriptors.last().map(|d| d.kind))
+            .is_some_and(|k| matches!(k, ScipDescriptorKind::Method | ScipDescriptorKind::Term))
+    };
+    if is_member_kind(from_kind)
+        || is_member_kind(to_kind)
+        || (from_kind.is_none()
+            && to_kind.is_none()
+            && (is_member_desc(from_symbol) || is_member_desc(to_symbol)))
+    {
+        "overrides"
+    } else {
+        "implements"
+    }
 }
 
 /// Converts a SCIP range (`[line, start, end]` or `[start_line, start, end_line, end]`,
@@ -258,7 +356,6 @@ pub fn convert_range(
         let slice = src.slice(start, end).ok()?;
         (sc, ec, Some(slice))
     } else {
-        // Fallback when no source bytes are available: assume 0-based scalar offsets.
         (start_raw + 1, end_raw + 1, None)
     };
 
@@ -288,7 +385,6 @@ pub fn decode_column(line: &str, raw_offset: usize, encoding: PositionEncoding) 
                 }
                 utf16 += ch.len_utf16();
                 if utf16 > raw_offset {
-                    // Offset fell inside a surrogate pair.
                     return None;
                 }
             }
@@ -303,7 +399,6 @@ pub fn decode_column(line: &str, raw_offset: usize, encoding: PositionEncoding) 
                 }
                 utf8 += ch.len_utf8();
                 if utf8 > raw_offset {
-                    // Offset fell inside a multibyte UTF-8 sequence.
                     return None;
                 }
             }
@@ -319,6 +414,16 @@ pub fn map_scip_symbol(
     project_packages: &BTreeSet<String>,
     kind: Option<String>,
 ) -> EntityKeyObs {
+    map_scip_symbol_with_units(symbol, language, project_packages, &BTreeSet::new(), kind)
+}
+
+fn map_scip_symbol_with_units(
+    symbol: &str,
+    language: &str,
+    project_packages: &BTreeSet<String>,
+    unit_names: &BTreeSet<String>,
+    kind: Option<String>,
+) -> EntityKeyObs {
     let Some(parsed) = parse_scip_symbol(symbol) else {
         return EntityKeyObs::Project {
             unit: BTreeMap::new(),
@@ -327,21 +432,32 @@ pub fn map_scip_symbol(
         };
     };
 
-    let canonical_path = format_descriptors(&parsed.package_name, &parsed.descriptors, language);
+    let inferred_kind = kind.or_else(|| infer_kind_from_descriptors(&parsed.descriptors));
+    let (canonical_path, unit_hint) = format_descriptors_and_unit(
+        &parsed.package_name,
+        &parsed.descriptors,
+        language,
+        unit_names,
+    );
     let is_project = project_packages.contains(&parsed.package_name)
-        || project_packages.contains(&parsed.package_name.replace('-', "_"));
+        || project_packages.contains(&parsed.package_name.replace('-', "_"))
+        || unit_hint.as_deref().is_some_and(|u| unit_names.contains(u));
 
     if is_project {
         let mut unit = BTreeMap::new();
-        if !parsed.package_name.is_empty() && parsed.package_name != "." {
-            match language {
-                "rust" => {
+        match language {
+            "rust" => {
+                if !parsed.package_name.is_empty() && parsed.package_name != "." {
                     unit.insert("package".to_owned(), parsed.package_name.clone());
                     if !parsed.package_version.is_empty() && parsed.package_version != "." {
                         unit.insert("package-version".to_owned(), parsed.package_version.clone());
                     }
                 }
-                _ => {
+            }
+            _ => {
+                if let Some(u) = unit_hint {
+                    unit.insert("name".to_owned(), u);
+                } else if !parsed.package_name.is_empty() && parsed.package_name != "." {
                     unit.insert("name".to_owned(), parsed.package_name.clone());
                 }
             }
@@ -349,7 +465,7 @@ pub fn map_scip_symbol(
         EntityKeyObs::Project {
             unit,
             path: canonical_path,
-            kind,
+            kind: inferred_kind,
         }
     } else {
         let version = (!parsed.package_version.is_empty() && parsed.package_version != ".")
@@ -358,15 +474,53 @@ pub fn map_scip_symbol(
             distribution: parsed.package_name,
             version,
             path: canonical_path,
-            kind,
+            kind: inferred_kind,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScipDescriptorKind {
+    Namespace,
+    Type,
+    Term,
+    Method,
+    TypeParameter,
+    Parameter,
+    Meta,
+    Macro,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ScipDescriptor {
+    name: String,
+    kind: ScipDescriptorKind,
 }
 
 struct ParsedScipSymbol {
     package_name: String,
     package_version: String,
-    descriptors: Vec<String>,
+    descriptors: Vec<ScipDescriptor>,
+}
+
+fn is_parameter_or_type_param_symbol(symbol: &str) -> bool {
+    parse_scip_symbol(symbol)
+        .and_then(|p| p.descriptors.last().map(|d| d.kind))
+        .is_some_and(|k| {
+            matches!(
+                k,
+                ScipDescriptorKind::Parameter | ScipDescriptorKind::TypeParameter
+            )
+        })
+}
+
+fn infer_kind_from_descriptors(descriptors: &[ScipDescriptor]) -> Option<String> {
+    match descriptors.last()?.kind {
+        ScipDescriptorKind::Parameter => Some("parameter".to_owned()),
+        ScipDescriptorKind::TypeParameter => Some("type-parameter".to_owned()),
+        ScipDescriptorKind::Macro => Some("macro".to_owned()),
+        _ => None,
+    }
 }
 
 fn parse_scip_symbol(symbol: &str) -> Option<ParsedScipSymbol> {
@@ -388,7 +542,25 @@ fn unescape_scip_part(s: &str) -> String {
     s.replace("  ", " ")
 }
 
-fn split_scip_descriptors(desc: &str) -> Vec<String> {
+fn read_backtick_ident(chars: &[char], i: &mut usize, out: &mut String) {
+    *i += 1; // opening backtick
+    while *i < chars.len() {
+        if chars[*i] == '`' {
+            if chars.get(*i + 1) == Some(&'`') {
+                out.push('`');
+                *i += 2;
+            } else {
+                *i += 1;
+                break;
+            }
+        } else {
+            out.push(chars[*i]);
+            *i += 1;
+        }
+    }
+}
+
+fn split_scip_descriptors(desc: &str) -> Vec<ScipDescriptor> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let chars: Vec<char> = desc.chars().collect();
@@ -396,60 +568,92 @@ fn split_scip_descriptors(desc: &str) -> Vec<String> {
     while i < chars.len() {
         let ch = chars[i];
         if ch == '`' {
-            // Backtick-escaped identifier
-            i += 1;
-            while i < chars.len() {
-                if chars[i] == '`' {
-                    if chars.get(i + 1) == Some(&'`') {
-                        cur.push('`');
-                        i += 2;
-                    } else {
-                        i += 1;
-                        break;
-                    }
-                } else {
-                    cur.push(chars[i]);
-                    i += 1;
-                }
-            }
+            read_backtick_ident(&chars, &mut i, &mut cur);
             continue;
         }
         match ch {
             '/' | '#' | '.' | ':' | '!' => {
                 if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
+                    let kind = match ch {
+                        '/' => ScipDescriptorKind::Namespace,
+                        '#' => ScipDescriptorKind::Type,
+                        '.' => ScipDescriptorKind::Term,
+                        ':' => ScipDescriptorKind::Meta,
+                        '!' => ScipDescriptorKind::Macro,
+                        _ => unreachable!(),
+                    };
+                    out.push(ScipDescriptor {
+                        name: std::mem::take(&mut cur),
+                        kind,
+                    });
                 }
                 i += 1;
             }
             '(' => {
-                // Method disambiguator `(...)` followed by `.` or parameter `(p)`
                 if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
-                }
-                while i < chars.len() && chars[i] != ')' {
+                    // Method descriptor: `<name>(<disambiguator>).`
+                    out.push(ScipDescriptor {
+                        name: std::mem::take(&mut cur),
+                        kind: ScipDescriptorKind::Method,
+                    });
                     i += 1;
-                }
-                if i < chars.len() {
-                    i += 1; // ')'
-                }
-                if chars.get(i) == Some(&'.') {
+                    while i < chars.len() && chars[i] != ')' {
+                        i += 1;
+                    }
+                    if i < chars.len() {
+                        i += 1; // ')'
+                    }
+                    if chars.get(i) == Some(&'.') {
+                        i += 1;
+                    }
+                } else {
+                    // Parameter descriptor: `(<param>)`
                     i += 1;
+                    let mut param = String::new();
+                    while i < chars.len() && chars[i] != ')' {
+                        if chars[i] == '`' {
+                            read_backtick_ident(&chars, &mut i, &mut param);
+                        } else {
+                            param.push(chars[i]);
+                            i += 1;
+                        }
+                    }
+                    if i < chars.len() {
+                        i += 1; // ')'
+                    }
+                    if !param.is_empty() {
+                        out.push(ScipDescriptor {
+                            name: param,
+                            kind: ScipDescriptorKind::Parameter,
+                        });
+                    }
                 }
             }
             '[' => {
                 if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
+                    out.push(ScipDescriptor {
+                        name: std::mem::take(&mut cur),
+                        kind: ScipDescriptorKind::Term,
+                    });
                 }
                 i += 1;
+                let mut tparam = String::new();
                 while i < chars.len() && chars[i] != ']' {
-                    cur.push(chars[i]);
-                    i += 1;
-                }
-                if !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
+                    if chars[i] == '`' {
+                        read_backtick_ident(&chars, &mut i, &mut tparam);
+                    } else {
+                        tparam.push(chars[i]);
+                        i += 1;
+                    }
                 }
                 if i < chars.len() {
-                    i += 1;
+                    i += 1; // ']'
+                }
+                if !tparam.is_empty() {
+                    out.push(ScipDescriptor {
+                        name: tparam,
+                        kind: ScipDescriptorKind::TypeParameter,
+                    });
                 }
             }
             _ => {
@@ -459,26 +663,163 @@ fn split_scip_descriptors(desc: &str) -> Vec<String> {
         }
     }
     if !cur.is_empty() {
-        out.push(cur);
+        out.push(ScipDescriptor {
+            name: cur,
+            kind: ScipDescriptorKind::Term,
+        });
     }
     out
 }
 
-fn format_descriptors(package_name: &str, descriptors: &[String], language: &str) -> String {
+fn format_descriptor_segment(desc: &ScipDescriptor) -> String {
+    match desc.kind {
+        ScipDescriptorKind::Parameter => format!("({})", desc.name),
+        ScipDescriptorKind::TypeParameter => format!("<{}>", desc.name),
+        _ => desc.name.clone(),
+    }
+}
+
+fn format_descriptors_and_unit(
+    package_name: &str,
+    descriptors: &[ScipDescriptor],
+    language: &str,
+    unit_names: &BTreeSet<String>,
+) -> (String, Option<String>) {
     match language {
         "rust" => {
             let crate_name = package_name.replace('-', "_");
-            if descriptors.is_empty() {
+            let segments: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+            let path = if segments.is_empty() {
                 crate_name
-            } else if descriptors.first().map(String::as_str) == Some(crate_name.as_str()) {
-                descriptors.join("::")
+            } else if segments.first().map(String::as_str) == Some(crate_name.as_str()) {
+                segments.join("::")
             } else if !crate_name.is_empty() && crate_name != "." {
-                format!("{crate_name}::{}", descriptors.join("::"))
+                format!("{crate_name}::{}", segments.join("::"))
             } else {
-                descriptors.join("::")
+                segments.join("::")
+            };
+            (path, None)
+        }
+        "typescript" => {
+            // In SCIP TypeScript, the leading Namespace descriptor(s) name the module path
+            // (e.g. `src/shapes.ts` or `src` + `shapes.ts`).
+            let mut ns_parts = Vec::new();
+            let mut rest_start = 0;
+            while rest_start < descriptors.len()
+                && descriptors[rest_start].kind == ScipDescriptorKind::Namespace
+            {
+                let seg = &descriptors[rest_start].name;
+                ns_parts.push(seg.as_str());
+                rest_start += 1;
+                if seg.ends_with(".ts")
+                    || seg.ends_with(".tsx")
+                    || seg.ends_with(".js")
+                    || seg.ends_with(".mjs")
+                    || seg.ends_with(".cjs")
+                    || seg.ends_with(".mts")
+                    || seg.ends_with(".cts")
+                {
+                    break;
+                }
+            }
+            if !ns_parts.is_empty() {
+                let module_path = ns_parts.join("/");
+                let rest = &descriptors[rest_start..];
+                let path = if rest.is_empty() {
+                    format!("\"{module_path}\"")
+                } else {
+                    let tail: Vec<String> = rest.iter().map(format_descriptor_segment).collect();
+                    format!("\"{module_path}\"#{}", tail.join("."))
+                };
+                (path, Some(module_path))
+            } else {
+                let tail: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+                (tail.join("."), None)
             }
         }
-        _ => descriptors.join("."),
+        "python" => {
+            let segments: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+            let full = segments.join(".");
+            // Longest dot-joined prefix matching a declared Python unit (e.g. `atlas.shapes`).
+            let mut best_unit = None;
+            for len in (1..=segments.len()).rev() {
+                let candidate = segments[..len].join(".");
+                if unit_names.contains(&candidate) {
+                    best_unit = Some(candidate);
+                    break;
+                }
+            }
+            if best_unit.is_none() {
+                let ns: Vec<&str> = descriptors
+                    .iter()
+                    .take_while(|d| d.kind == ScipDescriptorKind::Namespace)
+                    .map(|d| d.name.as_str())
+                    .collect();
+                if !ns.is_empty() {
+                    best_unit = Some(ns.join("."));
+                }
+            }
+            (full, best_unit)
+        }
+        "go" => {
+            let ns: Vec<&str> = descriptors
+                .iter()
+                .take_while(|d| d.kind == ScipDescriptorKind::Namespace)
+                .map(|d| d.name.as_str())
+                .collect();
+            let rest = &descriptors[ns.len()..];
+            let pkg_path = if !ns.is_empty() {
+                let joined = ns.join("/");
+                if !package_name.is_empty()
+                    && package_name != "."
+                    && !joined.starts_with(package_name)
+                {
+                    format!("{package_name}/{joined}")
+                } else {
+                    joined
+                }
+            } else {
+                package_name.to_owned()
+            };
+            let path = if rest.is_empty() {
+                pkg_path.clone()
+            } else {
+                let tail: Vec<String> = rest.iter().map(format_descriptor_segment).collect();
+                format!("{pkg_path}.{}", tail.join("."))
+            };
+            let unit_hint = (!pkg_path.is_empty() && pkg_path != ".").then_some(pkg_path);
+            (path, unit_hint)
+        }
+        "dart" => {
+            let ns: Vec<&str> = descriptors
+                .iter()
+                .take_while(|d| d.kind == ScipDescriptorKind::Namespace)
+                .map(|d| d.name.as_str())
+                .collect();
+            let rest = &descriptors[ns.len()..];
+            let lib_path = ns.join("/");
+            let unit_hint = (!lib_path.is_empty()).then_some(lib_path.clone());
+            let path = if !lib_path.is_empty() && !rest.is_empty() {
+                let tail: Vec<String> = rest.iter().map(format_descriptor_segment).collect();
+                format!("{lib_path}#{}", tail.join("."))
+            } else if !lib_path.is_empty() {
+                lib_path
+            } else {
+                descriptors
+                    .iter()
+                    .map(format_descriptor_segment)
+                    .collect::<Vec<_>>()
+                    .join(".")
+            };
+            (path, unit_hint)
+        }
+        _ => {
+            // C# and default dot-separated namespaces/types/members
+            let segments: Vec<String> = descriptors.iter().map(format_descriptor_segment).collect();
+            let unit_hint =
+                (!package_name.is_empty() && package_name != ".").then(|| package_name.to_owned());
+            (segments.join("."), unit_hint)
+        }
     }
 }
 
@@ -507,6 +848,18 @@ fn collect_project_packages(dataset: &Value) -> BTreeSet<String> {
     packages
 }
 
+fn collect_unit_names(dataset: &Value) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    if let Some(units) = dataset.get("units").and_then(Value::as_array) {
+        for u in units {
+            if let Some(name) = u.get("name").and_then(Value::as_str) {
+                names.insert(name.to_owned());
+            }
+        }
+    }
+    names
+}
+
 fn load_document_text(
     doc: &Document,
     rel_path: &str,
@@ -524,11 +877,15 @@ fn normalize_rel_path(path: &str) -> String {
 }
 
 fn map_occurrence_role(roles: i32) -> Option<String> {
+    let read = roles & (SymbolRole::ReadAccess as i32) != 0;
+    let write = roles & (SymbolRole::WriteAccess as i32) != 0;
     if roles & (SymbolRole::Import as i32) != 0 {
         Some("import".to_owned())
-    } else if roles & (SymbolRole::WriteAccess as i32) != 0 {
+    } else if read && write {
+        Some("read-write".to_owned())
+    } else if write {
         Some("write".to_owned())
-    } else if roles & (SymbolRole::ReadAccess as i32) != 0 {
+    } else if read {
         Some("read".to_owned())
     } else {
         None
@@ -587,6 +944,11 @@ fn find_enclosing(defs: &[(Site, EntityKeyObs)], site: &Site) -> Option<EntityKe
             let de = (def_site.end_line, def_site.end_col);
             ds <= pos && end <= de && !(ds == pos && de == end)
         })
-        .max_by_key(|(def_site, _)| (def_site.start_line, def_site.start_col))
+        .min_by_key(|(def_site, _)| {
+            (
+                def_site.end_line.saturating_sub(def_site.start_line),
+                def_site.end_col.saturating_sub(def_site.start_col),
+            )
+        })
         .map(|(_, entity)| entity.clone())
 }

@@ -203,6 +203,13 @@ fn run(command: Command) -> Result<ExitCode> {
                         .with_context(|| format!("read {}", obs_path.display()))?;
                     let mut parsed: ObservationSet = serde_json::from_str(&raw)
                         .with_context(|| format!("parse {}", obs_path.display()))?;
+                    if !parsed.context.is_empty() && parsed.context != context {
+                        bail!(
+                            "observation file context `{}` does not match requested `--context {}`",
+                            parsed.context,
+                            context
+                        );
+                    }
                     parsed.context = context;
                     parsed
                 }

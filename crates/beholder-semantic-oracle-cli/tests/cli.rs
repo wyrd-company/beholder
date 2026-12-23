@@ -504,4 +504,28 @@ fn evaluate_accepts_scip_and_observations_in_json_and_text() {
         obs_report["groupings"]["by_fact_kind"]["signature"]["counts"]["unsupported"],
         5
     );
+
+    // Mismatched context in observation file must be rejected with both context IDs.
+    let wrong_ctx_path = repo.dir.path().join("wrong-ctx.json");
+    let wrong_ctx_json = serde_json::json!({
+        "adapter": "custom-test",
+        "context": "wrong-context",
+        "capabilities": { "forms": ["definition"] },
+        "observations": []
+    });
+    fs::write(&wrong_ctx_path, wrong_ctx_json.to_string()).unwrap();
+    let mismatch_out = repo.run(&[
+        "evaluate",
+        "projects/tally",
+        "--context",
+        "default",
+        "--observations",
+        wrong_ctx_path.to_str().unwrap(),
+        "--format",
+        "json",
+    ]);
+    assert_eq!(mismatch_out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&mismatch_out.stderr);
+    assert!(stderr.contains("wrong-context"), "{stderr}");
+    assert!(stderr.contains("default"), "{stderr}");
 }

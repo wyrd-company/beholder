@@ -1580,3 +1580,789 @@ fn all_capabilities_helper_covers_all_common_forms() {
     .collect();
     assert_eq!(caps.signature, expected);
 }
+
+// ---------------------------------------------------------------------------
+// Regression tests covering SCIP 0.10 typed ranges, profile equivalences,
+// non-Rust SCIP symbols, visibility variants/within, signature capabilities,
+// stale signature observations, and multi-context corpus aggregation.
+// ---------------------------------------------------------------------------
+
+fn load_spec_example(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/specifications")
+        .join(name);
+    let raw = std::fs::read_to_string(&path).expect("read spec example");
+    parse_yaml(&raw).expect("parse spec example")
+}
+
+#[test]
+fn scip_typed_ranges_enclosing_read_write_params_and_method_overrides() {
+    use scip::types::{MultiLineRange, SingleLineRange};
+
+    let fixture_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tally");
+    let dataset =
+        parse_yaml(&std::fs::read_to_string(fixture_dir.join("semantic-oracle.yml")).unwrap())
+            .unwrap();
+
+    let mut index = Index::new();
+    let mut doc = Document::new();
+    doc.relative_path = "src/lib.rs".into();
+    doc.position_encoding = PositionEncoding::UTF8CodeUnitOffsetFromLineStart.into();
+
+    let counter_sym = "rust-analyzer cargo tally 0.1.0 Counter#".to_owned();
+    let make_sym = "rust-analyzer cargo tally 0.1.0 make().".to_owned();
+    let param_sym = "rust-analyzer cargo tally 0.1.0 make().(x)".to_owned();
+
+    // Counter def using ONLY SCIP 0.10 `single_line_range` (no legacy `range`)
+    let mut def_counter = Occurrence::new();
+    def_counter.symbol = counter_sym.clone();
+    def_counter.symbol_roles = SymbolRole::Definition as i32;
+    let mut slr = SingleLineRange::new();
+    slr.line = 0;
+    slr.start_character = 11;
+    slr.end_character = 18;
+    def_counter.set_single_line_range(slr);
+    doc.occurrences.push(def_counter);
+
+    // make def using `single_line_range` + `multi_line_enclosing_range`
+    let mut def_make = Occurrence::new();
+    def_make.symbol = make_sym.clone();
+    def_make.symbol_roles = SymbolRole::Definition as i32;
+    let mut make_slr = SingleLineRange::new();
+    make_slr.line = 2;
+    make_slr.start_character = 7;
+    make_slr.end_character = 11;
+    def_make.set_single_line_range(make_slr);
+    let mut make_enc = MultiLineRange::new();
+    make_enc.start_line = 2;
+    make_enc.start_character = 0;
+    make_enc.end_line = 4;
+    make_enc.end_character = 1;
+    def_make.set_multi_line_enclosing_range(make_enc);
+    doc.occurrences.push(def_make);
+
+    // Reference to Counter inside make using ONLY `single_line_range`
+    let mut ref_counter = Occurrence::new();
+    ref_counter.symbol = counter_sym.clone();
+    let mut ref_slr = SingleLineRange::new();
+    ref_slr.line = 2;
+    ref_slr.start_character = 17;
+    ref_slr.end_character = 24;
+    ref_counter.set_single_line_range(ref_slr);
+    doc.occurrences.push(ref_counter);
+
+    // ReadAccess | WriteAccess reference -> `read-write`
+    let mut rw_ref = Occurrence::new();
+    rw_ref.symbol = counter_sym.clone();
+    rw_ref.symbol_roles = (SymbolRole::ReadAccess as i32) | (SymbolRole::WriteAccess as i32);
+    let mut rw_slr = SingleLineRange::new();
+    rw_slr.line = 3;
+    rw_slr.start_character = 4;
+    rw_slr.end_character = 11;
+    rw_ref.set_single_line_range(rw_slr);
+    doc.occurrences.push(rw_ref);
+
+    // Parameter definition (in scope, formatted as `tally::make::(x)`) + parameter reference (out-of-profile)
+    let mut p_def = Occurrence::new();
+    p_def.symbol = param_sym.clone();
+    p_def.symbol_roles = SymbolRole::Definition as i32;
+    let mut p_slr = SingleLineRange::new();
+    p_slr.line = 2;
+    p_slr.start_character = 12;
+    p_slr.end_character = 13;
+    p_def.set_single_line_range(p_slr);
+    doc.occurrences.push(p_def);
+
+    let mut p_ref = Occurrence::new();
+    p_ref.symbol = param_sym.clone();
+    let mut pr_slr = SingleLineRange::new();
+    pr_slr.line = 3;
+    pr_slr.start_character = 4;
+    pr_slr.end_character = 5;
+    p_ref.set_single_line_range(pr_slr);
+    doc.occurrences.push(p_ref);
+
+    let mut sym_c = SymbolInformation::new();
+    sym_c.symbol = counter_sym;
+    sym_c.kind = ScipKind::Struct.into();
+    doc.symbols.push(sym_c);
+
+    let mut sym_m = SymbolInformation::new();
+    sym_m.symbol = make_sym;
+    sym_m.kind = ScipKind::Function.into();
+    // Method-to-method `is_implementation` -> `overrides`
+    let mut rel_m = Relationship::new();
+    rel_m.symbol = "rust-analyzer cargo tally 0.1.0 Trait#make().".into();
+    rel_m.is_implementation = true;
+    sym_m.relationships.push(rel_m);
+    doc.symbols.push(sym_m);
+
+    index.documents.push(doc);
+
+    let git_proj = GitProject::open(&fixture_dir).ok();
+    let files_ref = git_proj
+        .as_ref()
+        .map(|g| g as &dyn beholder_semantic_oracle::project::ProjectFiles);
+    let obs = adapt_index(&index, &dataset, "default", files_ref).unwrap();
+
+    // Verify typed_enclosing_range directly populated `from` on the reference
+    let counter_ref = obs
+        .observations
+        .iter()
+        .find_map(|o| match o {
+            Observation::Reference { at, from, role, .. }
+                if at.start_line == 3 && at.start_col == 18 =>
+            {
+                Some((from.clone(), role.clone()))
+            }
+            _ => None,
+        })
+        .expect("Counter reference extracted from single_line_range");
+    assert!(
+        matches!(counter_ref.0, Some(EntityKeyObs::Project { ref path, .. }) if path == "tally::make"),
+        "expected enclosing from=tally::make, got {:?}",
+        counter_ref.0
+    );
+
+    // Verify ReadAccess | WriteAccess -> Some("read-write")
+    let rw = obs.observations.iter().find_map(|o| match o {
+        Observation::Reference { at, role, .. } if at.start_line == 4 && at.start_col == 5 => {
+            role.clone()
+        }
+        _ => None,
+    });
+    assert_eq!(rw.as_deref(), Some("read-write"));
+
+    // Verify parameter descriptor formatting (`tally::make::(x)`) and ref `out_of_profile: true`
+    assert!(obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Definition { entity: EntityKeyObs::Project { path, .. }, out_of_profile: false, .. }
+            if path == "tally::make::(x)"
+    )));
+    assert!(obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Reference { target: EntityKeyObs::Project { path, .. }, out_of_profile: true, .. }
+            if path == "tally::make::(x)"
+    )));
+
+    // Verify method `is_implementation` emitted `overrides` (not `implements`)
+    assert!(obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Relation { kind, .. } if kind == "overrides"
+    )));
+    assert!(scip_capabilities().relation_kinds.contains("overrides"));
+
+    let report = evaluate(&dataset, &obs).unwrap();
+    assert_eq!(
+        report.groupings.by_fact_kind["definition"].counts.matched,
+        2
+    );
+}
+
+#[test]
+fn scip_typescript_non_rust_symbol_and_constructor_equivalence() {
+    let ts_ds = load_spec_example("semantic-oracle-profile-typescript.example.yml");
+
+    // 1. SCIP npm symbol for `@acme/geometry` in `src/shapes.ts` -> unit `src/shapes.ts`, path `"src/shapes.ts"#Circle`
+    let mut index = Index::new();
+    let mut doc = Document::new();
+    doc.relative_path = "src/shapes.ts".into();
+    let mut occ = Occurrence::new();
+    occ.symbol = "scip-typescript npm @acme/geometry 0.1.0 `src/shapes.ts`/Circle#".into();
+    occ.symbol_roles = SymbolRole::Definition as i32;
+    // Circle definition in semantic-oracle-profile-typescript.example.yml: find its locator
+    let circle = ts_ds["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "shapes.Circle")
+        .unwrap();
+    let loc = &circle["definitions"][0]["at"];
+    let l = loc["start"][0].as_i64().unwrap() as i32 - 1;
+    let c1 = loc["start"][1].as_i64().unwrap() as i32 - 1;
+    let c2 = loc["end"][1].as_i64().unwrap() as i32 - 1;
+    occ.range = vec![l, c1, c2];
+    doc.occurrences.push(occ);
+    let mut sym = SymbolInformation::new();
+    sym.symbol = "scip-typescript npm @acme/geometry 0.1.0 `src/shapes.ts`/Circle#".into();
+    sym.kind = ScipKind::Class.into();
+    doc.symbols.push(sym);
+    index.documents.push(doc);
+
+    let obs = adapt_index(&index, &ts_ds, "esm", None).unwrap();
+    let report = evaluate(&ts_ds, &obs).unwrap();
+    assert_eq!(
+        report.groupings.by_fact_kind["definition"].counts.matched,
+        1
+    );
+
+    // 2. Profile equivalence `typescript:constructor-for-class`: `construct` at shapes.Circle
+    // targeting `shapes.Circle.constructor` is accepted as `matched` and counted in `equivalent`.
+    let construct_ref = ts_ds["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["role"] == "construct" && r["target"] == "shapes.Circle")
+        .unwrap();
+    let cloc = &construct_ref["at"];
+    let csite = site(
+        cloc["path"].as_str().unwrap(),
+        cloc["start"][0].as_u64().unwrap() as usize,
+        cloc["start"][1].as_u64().unwrap() as usize,
+        cloc["end"][0].as_u64().unwrap() as usize,
+        cloc["end"][1].as_u64().unwrap() as usize,
+    );
+    let rep_eq = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "ts-test".into(),
+            context: "esm".into(),
+            capabilities: caps_only(&[ObservationForm::Reference]),
+            observations: vec![Observation::Reference {
+                at: csite,
+                target: id("shapes.Circle.constructor"),
+                role: Some("construct".into()),
+                from: None,
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    let rc = &rep_eq.groupings.by_fact_kind["reference"].counts;
+    assert_eq!(rc.equivalent, 1);
+    assert_eq!(rc.wrong_target, 0);
+    let resolved_c = &rep_eq.groupings.by_disposition["resolved"].counts;
+    assert_eq!(resolved_c.matched, 1);
+    assert_eq!(resolved_c.equivalent, 1);
+
+    // 3. Reference `basis` (`dynamic` vs `static`) populates `by_basis` and `format_human` prints origin & basis.
+    assert!(rep_eq.groupings.by_basis.contains_key("dynamic"));
+    assert!(rep_eq.groupings.by_basis.contains_key("static"));
+    let human = rep_eq.format_human();
+    assert!(human.contains("By origin:"));
+    assert!(human.contains("By basis:"));
+}
+
+#[test]
+fn versioned_external_normalization_and_definition_wrong_kind_and_raw_alt_span() {
+    // 1. Versioned SCIP external (`core` 1.99.0 `core::fmt::Display`) matches unversioned dataset external.
+    let rust_ds = load_spec_example("semantic-oracle-profile-rust.example.yml");
+    let display_ref = rust_ds["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["target"] == "ext.core.fmt.Display")
+        .unwrap();
+    let loc = &display_ref["at"];
+    let ref_site = site(
+        loc["path"].as_str().unwrap(),
+        loc["start"][0].as_u64().unwrap() as usize,
+        loc["start"][1].as_u64().unwrap() as usize,
+        loc["end"][0].as_u64().unwrap() as usize,
+        loc["end"][1].as_u64().unwrap() as usize,
+    );
+    let rep = evaluate(
+        &rust_ds,
+        &ObservationSet {
+            adapter: "scip-test".into(),
+            context: "build".into(),
+            capabilities: caps_only(&[ObservationForm::Reference]),
+            observations: vec![Observation::Reference {
+                at: ref_site,
+                target: EntityKeyObs::External {
+                    distribution: "core".into(),
+                    version: Some("1.99.0".into()),
+                    path: "core::fmt::Display".into(),
+                    kind: Some("type".into()),
+                },
+                role: Some("import".into()),
+                from: None,
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(rep.groupings.by_fact_kind["reference"].counts.matched, 1);
+    assert_eq!(
+        rep.groupings.by_fact_kind["reference"].counts.wrong_target,
+        0
+    );
+
+    // 2. Definition kind-only difference (`callable` vs `type`) -> `wrong_value` (not `wrong_target`).
+    let ds = minimal_dataset(
+        "rust",
+        json!({
+            "entities": [{
+                "id": "E1",
+                "kind": "type",
+                "name": "r#type",
+                "path": "ctrl::type",
+                "unit": "u1",
+                "definitions": [{ "at": { "path": "src/a.txt", "start": [1, 1], "end": [1, 7], "text": "r#type" } }]
+            }]
+        }),
+    );
+    let mut unit = BTreeMap::new();
+    unit.insert("package".into(), "ctrl".into());
+    unit.insert("package-version".into(), "0.1.0".into());
+    let rep_kind = run(
+        &ds,
+        caps_only(&[ObservationForm::Definition]),
+        vec![Observation::Definition {
+            at: Some(site("src/a.txt", 1, 1, 1, 7)),
+            entity: EntityKeyObs::Project {
+                unit: unit.clone(),
+                path: "ctrl::type".into(),
+                kind: Some("callable".into()),
+            },
+            out_of_profile: false,
+        }],
+    );
+    let dc = &rep_kind.groupings.by_fact_kind["definition"].counts;
+    assert_eq!(dc.wrong_value, 1);
+    assert_eq!(dc.wrong_target, 0);
+
+    // 3. Rust raw identifier alternate span: `type` (col 3..7) matches `r#type` (col 1..7) as matched + equivalent.
+    let rep_alt = run(
+        &ds,
+        caps_only(&[ObservationForm::Definition]),
+        vec![Observation::Definition {
+            at: Some(site("src/a.txt", 1, 3, 1, 7)),
+            entity: EntityKeyObs::Project {
+                unit,
+                path: "ctrl::type".into(),
+                kind: Some("type".into()),
+            },
+            out_of_profile: false,
+        }],
+    );
+    let da = &rep_alt.groupings.by_fact_kind["definition"].counts;
+    assert_eq!(da.matched, 1);
+    assert_eq!(da.equivalent, 1);
+}
+
+#[test]
+fn visibility_context_variants_and_within_qualifier_and_context_mismatch_identity() {
+    // 1. Rust context-variant `effective-visibility` (`geometry.detail.Grid` in `build`: external=none)
+    let rust_ds = load_spec_example("semantic-oracle-profile-rust.example.yml");
+    let rep_ev = evaluate(
+        &rust_ds,
+        &ObservationSet {
+            adapter: "vis-test".into(),
+            context: "build".into(),
+            capabilities: caps_only(&[ObservationForm::EffectiveVisibility]),
+            observations: vec![Observation::EffectiveVisibility {
+                entity: id("geometry.detail.Grid"),
+                boundary: "external".into(),
+                access: "none".into(),
+                scope: None,
+                within: None,
+                value: None,
+            }],
+        },
+    )
+    .unwrap();
+    let evc = &rep_ev.groupings.by_fact_kind["effective-visibility"].counts;
+    assert_eq!(evc.matched, 1);
+    assert_eq!(evc.unexpected, 0);
+
+    // 2. Definition at unrelated site must NOT be flagged `context-mismatch`
+    let rep_def_unrelated = evaluate(
+        &rust_ds,
+        &ObservationSet {
+            adapter: "def-test".into(),
+            context: "build".into(),
+            capabilities: caps_only(&[ObservationForm::Definition]),
+            observations: vec![Observation::Definition {
+                at: Some(site("src/shapes.rs", 500, 2, 500, 5)),
+                entity: id("geometry.shapes.Circle"),
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    let unexp_def = rep_def_unrelated
+        .non_matched
+        .iter()
+        .find(|d| d.category == beholder_semantic_oracle::eval::Category::Unexpected)
+        .unwrap();
+    assert_ne!(unexp_def.reason.as_deref(), Some("context-mismatch"));
+
+    // 3. C# `within` qualifier on `Geometry.Shape.Validate` (`project: {access: subtypes, within: [geometry-tests]}`)
+    let cs_ds = load_spec_example("semantic-oracle-profile-csharp.example.yml");
+    let rep_broad = evaluate(
+        &cs_ds,
+        &ObservationSet {
+            adapter: "cs-vis".into(),
+            context: "debug".into(),
+            capabilities: caps_only(&[ObservationForm::EffectiveVisibility]),
+            observations: vec![Observation::EffectiveVisibility {
+                entity: id("Geometry.Shape.Validate"),
+                boundary: "project".into(),
+                access: "subtypes".into(),
+                scope: None,
+                within: None,
+                value: None,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_broad.groupings.by_fact_kind["effective-visibility"]
+            .counts
+            .wrong_value,
+        1
+    );
+    assert_eq!(
+        rep_broad.groupings.by_fact_kind["effective-visibility"]
+            .counts
+            .matched,
+        0
+    );
+
+    let rep_exact = evaluate(
+        &cs_ds,
+        &ObservationSet {
+            adapter: "cs-vis".into(),
+            context: "debug".into(),
+            capabilities: caps_only(&[ObservationForm::EffectiveVisibility]),
+            observations: vec![
+                Observation::EffectiveVisibility {
+                    entity: id("Geometry.Shape.Validate"),
+                    boundary: "project".into(),
+                    access: "subtypes".into(),
+                    scope: None,
+                    within: Some(vec!["geometry-tests".into()]),
+                    value: None,
+                },
+                Observation::EffectiveVisibility {
+                    entity: id("Geometry.Shape.Validate"),
+                    boundary: "unit".into(),
+                    access: String::new(),
+                    scope: None,
+                    within: None,
+                    value: Some(
+                        json!(["subtypes", {"access": "scoped", "scope": ["Geometry.Shape"]}]),
+                    ),
+                },
+            ],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_exact.groupings.by_fact_kind["effective-visibility"]
+            .counts
+            .matched,
+        2
+    );
+}
+
+#[test]
+fn signatures_unsupported_before_pairing_duplicate_class_unambiguous_alt_stale_and_value_cap() {
+    // 1. Declared-type-only adapter MUST NOT get matched credit for TS inferred `shapes.makeShape.returns`.
+    let ts_ds = load_spec_example("semantic-oracle-profile-typescript.example.yml");
+    let rep_no_infer = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "decl-only".into(),
+            context: "esm".into(),
+            capabilities: caps_sig(&[SignatureCapability::SignatureDeclaredType]),
+            observations: vec![Observation::Signature {
+                entity: id("shapes.makeShape"),
+                alternative: None,
+                slot: "returns".into(),
+                value: "@{shapes.Circle}".into(),
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_no_infer.groupings.by_slot_class["inferred-type"]
+            .counts
+            .matched,
+        0
+    );
+    assert!(
+        rep_no_infer.groupings.by_slot_class["inferred-type"]
+            .counts
+            .unsupported
+            >= 1
+    );
+
+    // 2. Duplicate inferred signature keeps `inferred-type` slot class (not `declared-type`).
+    let rep_dup_infer = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "infer-cap".into(),
+            context: "esm".into(),
+            capabilities: caps_sig(&[SignatureCapability::SignatureInferredType]),
+            observations: vec![
+                Observation::Signature {
+                    entity: id("shapes.makeShape"),
+                    alternative: None,
+                    slot: "returns".into(),
+                    value: "@{shapes.Circle}".into(),
+                },
+                Observation::Signature {
+                    entity: id("shapes.makeShape"),
+                    alternative: None,
+                    slot: "returns".into(),
+                    value: "@{shapes.Circle}".into(),
+                },
+            ],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_dup_infer.groupings.by_slot_class["inferred-type"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_dup_infer.groupings.by_slot_class["inferred-type"]
+            .counts
+            .duplicate,
+        1
+    );
+    assert_eq!(
+        rep_dup_infer
+            .groupings
+            .by_slot_class
+            .get("declared-type")
+            .map_or(0, |b| b.counts.duplicate),
+        0
+    );
+
+    // 3. Unambiguous key-pass pairing when 1 of 2 alternatives already matched (returns `int` + `str`,
+    // observations `int` + `bytes` without `at` -> 1 matched + 1 wrong_value, 0 missing, 0 unexpected).
+    let ds_alt = minimal_dataset(
+        "python",
+        json!({
+            "entities": [{ "id": "F", "kind": "callable", "name": "f", "path": "ctrl.f", "unit": "u1", "definitions": [] }],
+            "public-api": {
+                "members": [{ "distribution": "d1", "entity": "F", "paths": ["ctrl.f"], "access": "all" }],
+                "signatures": [{
+                    "entity": "F",
+                    "alternatives": [
+                        { "at": { "path": "src/a.txt", "start": [1, 1], "end": [1, 5], "text": "def f" }, "returns": "int" },
+                        { "at": { "path": "src/a.txt", "start": [3, 1], "end": [3, 5], "text": "def f" }, "returns": "str" }
+                    ]
+                }]
+            }
+        }),
+    );
+    let rep_alt = run(
+        &ds_alt,
+        caps_sig(&[SignatureCapability::SignatureDeclaredType]),
+        vec![
+            Observation::Signature {
+                entity: id("F"),
+                alternative: None,
+                slot: "returns".into(),
+                value: "int".into(),
+            },
+            Observation::Signature {
+                entity: id("F"),
+                alternative: None,
+                slot: "returns".into(),
+                value: "bytes".into(),
+            },
+        ],
+    );
+    let ac = &rep_alt.groupings.by_fact_kind["signature"].counts;
+    assert_eq!(
+        (ac.matched, ac.wrong_value, ac.missing, ac.unexpected),
+        (1, 1, 0, 0)
+    );
+
+    // 4. Stale alternative observations are classified `stale` before pairing (excluded from precision).
+    let rep_stale = run(
+        &ds_alt,
+        caps_sig(&[SignatureCapability::SignatureDeclaredType]),
+        vec![
+            Observation::Document {
+                path: "src/a.txt".into(),
+                sha256: Some(
+                    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+                ),
+            },
+            Observation::Signature {
+                entity: id("F"),
+                alternative: Some(site("src/a.txt", 1, 1, 1, 5)),
+                slot: "returns".into(),
+                value: "int".into(),
+            },
+        ],
+    );
+    let sc = &rep_stale.groupings.by_fact_kind["signature"].counts;
+    assert_eq!(sc.stale, 3);
+    assert_eq!(sc.unexpected, 0);
+    assert_eq!(
+        rep_stale.groupings.by_fact_kind["signature"].precision,
+        None
+    );
+
+    // 5. P2 controlled coverage: signature-value + auto-trait extra Sync against expected [Send]
+    let ds_val = minimal_dataset(
+        "rust",
+        json!({
+            "entities": [
+                { "id": "C", "kind": "constant", "name": "C", "path": "ctrl::C", "unit": "u1", "definitions": [] },
+                { "id": "S", "kind": "type", "name": "S", "path": "ctrl::S", "unit": "u1", "definitions": [] }
+            ],
+            "public-api": {
+                "members": [
+                    { "distribution": "d1", "entity": "C", "paths": ["ctrl::C"], "access": "all" },
+                    { "distribution": "d1", "entity": "S", "paths": ["ctrl::S"], "access": "all" }
+                ],
+                "signatures": [
+                    { "entity": "C", "type": "u32", "value": "42" },
+                    { "entity": "S", "auto-traits": ["Send"] }
+                ]
+            }
+        }),
+    );
+    // Without SignatureValue capability -> value slot is unsupported (not missing)
+    let rep_no_val = run(
+        &ds_val,
+        caps_sig(&[SignatureCapability::SignatureDeclaredType]),
+        vec![Observation::Signature {
+            entity: id("C"),
+            alternative: None,
+            slot: "type".into(),
+            value: "u32".into(),
+        }],
+    );
+    assert_eq!(
+        rep_no_val.groupings.by_slot_class["declared-type"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_no_val.groupings.by_slot_class["value"]
+            .counts
+            .unsupported,
+        1
+    );
+    assert_eq!(
+        rep_no_val.groupings.by_slot_class["value"].counts.missing,
+        0
+    );
+
+    // With SignatureValue + SignatureAutoTrait: match value=42, match Send, extra Sync -> unexpected
+    let rep_val = run(
+        &ds_val,
+        caps_sig(&[
+            SignatureCapability::SignatureValue,
+            SignatureCapability::SignatureAutoTrait,
+        ]),
+        vec![
+            Observation::Signature {
+                entity: id("C"),
+                alternative: None,
+                slot: "value".into(),
+                value: "42".into(),
+            },
+            Observation::Signature {
+                entity: id("S"),
+                alternative: None,
+                slot: "auto-traits[Send]".into(),
+                value: "Send".into(),
+            },
+            Observation::Signature {
+                entity: id("S"),
+                alternative: None,
+                slot: "auto-traits[Sync]".into(),
+                value: "Sync".into(),
+            },
+        ],
+    );
+    assert_eq!(rep_val.groupings.by_slot_class["value"].counts.matched, 1);
+    assert_eq!(
+        rep_val.groupings.by_slot_class["auto-trait"].counts.matched,
+        1
+    );
+    assert_eq!(
+        rep_val.groupings.by_slot_class["auto-trait"]
+            .counts
+            .unexpected,
+        1
+    );
+}
+
+#[test]
+fn corpus_report_weights_multi_context_projects_equally() {
+    let ds_a = minimal_dataset(
+        "rust",
+        json!({
+            "project": { "language": "rust", "name": "proj-a" },
+            "contexts": [{ "id": "c1", "parameters": {} }, { "id": "c2", "parameters": {} }],
+            "entities": [
+                { "id": "E1", "kind": "type", "name": "E1", "path": "ctrl::E1", "unit": "u1", "contexts": ["c1"], "definitions": [] },
+                { "id": "E2", "kind": "type", "name": "E2", "path": "ctrl::E2", "unit": "u1", "contexts": ["c2"], "definitions": [] },
+                { "id": "E3", "kind": "type", "name": "E3", "path": "ctrl::E3", "unit": "u1", "contexts": ["c2"], "definitions": [] },
+                { "id": "E4", "kind": "type", "name": "E4", "path": "ctrl::E4", "unit": "u1", "contexts": ["c2"], "definitions": [] }
+            ]
+        }),
+    );
+    let ds_b = minimal_dataset(
+        "rust",
+        json!({
+            "project": { "language": "rust", "name": "proj-b" },
+            "entities": [
+                { "id": "B1", "kind": "type", "name": "B1", "path": "ctrl::B1", "unit": "u1", "definitions": [] }
+            ]
+        }),
+    );
+    let caps = caps_only(&[ObservationForm::Definition]);
+    // proj-a c1: 1/1 matched; proj-a c2: 0/3 matched -> proj-a combined = 1/4 = 0.25
+    let r_a1 = evaluate(
+        &ds_a,
+        &ObservationSet {
+            adapter: "a".into(),
+            context: "c1".into(),
+            capabilities: caps.clone(),
+            observations: vec![Observation::Definition {
+                at: None,
+                entity: id("E1"),
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    let r_a2 = evaluate(
+        &ds_a,
+        &ObservationSet {
+            adapter: "a".into(),
+            context: "c2".into(),
+            capabilities: caps.clone(),
+            observations: vec![],
+        },
+    )
+    .unwrap();
+    // proj-b c1: 1/1 matched -> proj-b combined = 1.0
+    let r_b1 = evaluate(
+        &ds_b,
+        &ObservationSet {
+            adapter: "a".into(),
+            context: "c1".into(),
+            capabilities: caps,
+            observations: vec![Observation::Definition {
+                at: None,
+                entity: id("B1"),
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+
+    let corpus = CorpusReport::aggregate("a", vec![r_a1, r_a2, r_b1]);
+    // Unweighted mean over 2 projects: (0.25 + 1.0) / 2 = 0.625 (NOT (1+0+1)/3 = 0.6667!)
+    assert_eq!(corpus.macro_rates.recall.included_projects, 2);
+    assert!((corpus.macro_rates.recall.mean.unwrap() - 0.625).abs() < 1e-9);
+    let def_macro = &corpus.macro_by_fact_kind["definition"];
+    assert_eq!(def_macro.recall.included_projects, 2);
+    assert!((def_macro.recall.mean.unwrap() - 0.625).abs() < 1e-9);
+}

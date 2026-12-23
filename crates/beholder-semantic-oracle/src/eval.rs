@@ -353,6 +353,10 @@ pub enum Observation {
         access: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scope: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<Value>,
     },
     PublicApiMember {
         distribution: String,
@@ -434,6 +438,8 @@ impl Category {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CategoryCounts {
     pub matched: usize,
+    #[serde(default)]
+    pub equivalent: usize,
     pub missing: usize,
     pub unexpected: usize,
     pub wrong_target: usize,
@@ -467,6 +473,7 @@ impl CategoryCounts {
 
     pub fn add_assign(&mut self, other: &Self) {
         self.matched += other.matched;
+        self.equivalent += other.equivalent;
         self.missing += other.missing;
         self.unexpected += other.unexpected;
         self.wrong_target += other.wrong_target;
@@ -613,7 +620,12 @@ pub struct CorpusReport {
     pub micro: BucketMetrics,
     pub macro_rates: MacroMetrics,
     pub groupings: Groupings,
+    pub macro_by_context: BTreeMap<String, MacroMetrics>,
     pub macro_by_fact_kind: BTreeMap<String, MacroMetrics>,
+    pub macro_by_role: BTreeMap<String, MacroMetrics>,
+    pub macro_by_disposition: BTreeMap<String, MacroMetrics>,
+    pub macro_by_origin: BTreeMap<String, MacroMetrics>,
+    pub macro_by_basis: BTreeMap<String, MacroMetrics>,
     pub macro_by_api_boundary: BTreeMap<String, MacroMetrics>,
     pub macro_by_slot_class: BTreeMap<String, MacroMetrics>,
 }
@@ -657,6 +669,12 @@ impl EvaluationReport {
         }
         if !self.groupings.by_disposition.is_empty() {
             write_grouping(&mut out, "By disposition", &self.groupings.by_disposition);
+        }
+        if !self.groupings.by_origin.is_empty() {
+            write_grouping(&mut out, "By origin", &self.groupings.by_origin);
+        }
+        if !self.groupings.by_basis.is_empty() {
+            write_grouping(&mut out, "By basis", &self.groupings.by_basis);
         }
         if !self.non_matched.is_empty() {
             writeln!(out, "Non-matched units ({}):", self.non_matched.len()).unwrap();
@@ -714,12 +732,20 @@ impl CorpusReport {
             merge_buckets(&mut by_slot_class, &report.groupings.by_slot_class);
         }
 
+        // Aggregate per unique project first so a project evaluated across multiple
+        // contexts receives equal weight (1 project) in the unweighted macro mean.
+        let finalized_projects = finalize_buckets(by_project);
         let macro_rates = MacroMetrics {
-            recall: MacroRate::from_values(projects.iter().map(|p| p.micro.recall)),
-            precision: MacroRate::from_values(projects.iter().map(|p| p.micro.precision)),
+            recall: MacroRate::from_values(finalized_projects.values().map(|b| b.recall)),
+            precision: MacroRate::from_values(finalized_projects.values().map(|b| b.precision)),
         };
 
+        let macro_by_context = macro_for_grouping(&projects, |g| &g.by_context);
         let macro_by_fact_kind = macro_for_grouping(&projects, |g| &g.by_fact_kind);
+        let macro_by_role = macro_for_grouping(&projects, |g| &g.by_role);
+        let macro_by_disposition = macro_for_grouping(&projects, |g| &g.by_disposition);
+        let macro_by_origin = macro_for_grouping(&projects, |g| &g.by_origin);
+        let macro_by_basis = macro_for_grouping(&projects, |g| &g.by_basis);
         let macro_by_api_boundary = macro_for_grouping(&projects, |g| &g.by_api_boundary);
         let macro_by_slot_class = macro_for_grouping(&projects, |g| &g.by_slot_class);
 
@@ -729,7 +755,7 @@ impl CorpusReport {
             micro: BucketMetrics::from_counts(total),
             macro_rates,
             groupings: Groupings {
-                by_project: finalize_buckets(by_project),
+                by_project: finalized_projects,
                 by_context: finalize_buckets(by_context),
                 by_fact_kind: finalize_buckets(by_fact_kind),
                 by_role: finalize_buckets(by_role),
@@ -739,7 +765,12 @@ impl CorpusReport {
                 by_api_boundary: finalize_buckets(by_api_boundary),
                 by_slot_class: finalize_buckets(by_slot_class),
             },
+            macro_by_context,
             macro_by_fact_kind,
+            macro_by_role,
+            macro_by_disposition,
+            macro_by_origin,
+            macro_by_basis,
             macro_by_api_boundary,
             macro_by_slot_class,
         }
@@ -765,25 +796,30 @@ fn finalize_buckets(map: BTreeMap<String, CategoryCounts>) -> BTreeMap<String, B
 }
 
 fn macro_for_grouping(
-    projects: &[EvaluationReport],
+    reports: &[EvaluationReport],
     select: impl Fn(&Groupings) -> &BTreeMap<String, BucketMetrics>,
 ) -> BTreeMap<String, MacroMetrics> {
-    let keys: BTreeSet<String> = projects
+    let project_names: BTreeSet<&str> = reports.iter().map(|r| r.project.as_str()).collect();
+    let keys: BTreeSet<String> = reports
         .iter()
-        .flat_map(|p| select(&p.groupings).keys().cloned())
+        .flat_map(|r| select(&r.groupings).keys().cloned())
         .collect();
     let mut out = BTreeMap::new();
     for key in keys {
-        let recall = MacroRate::from_values(
-            projects
-                .iter()
-                .map(|p| select(&p.groupings).get(&key).and_then(|b| b.recall)),
-        );
-        let precision = MacroRate::from_values(
-            projects
-                .iter()
-                .map(|p| select(&p.groupings).get(&key).and_then(|b| b.precision)),
-        );
+        let mut per_project: BTreeMap<&str, CategoryCounts> = project_names
+            .iter()
+            .map(|&name| (name, CategoryCounts::default()))
+            .collect();
+        for report in reports {
+            if let Some(bucket) = select(&report.groupings).get(&key) {
+                per_project
+                    .entry(report.project.as_str())
+                    .or_default()
+                    .add_assign(&bucket.counts);
+            }
+        }
+        let recall = MacroRate::from_values(per_project.values().map(CategoryCounts::recall));
+        let precision = MacroRate::from_values(per_project.values().map(CategoryCounts::precision));
         out.insert(key, MacroMetrics { recall, precision });
     }
     out
@@ -798,9 +834,14 @@ fn fmt_rate(rate: Option<f64>) -> String {
 
 fn write_bucket(out: &mut String, label: &str, bucket: &BucketMetrics) {
     let c = &bucket.counts;
+    let equiv = if c.equivalent > 0 {
+        format!(" equivalent={}", c.equivalent)
+    } else {
+        String::new()
+    };
     writeln!(
         out,
-        "{label}: matched={} missing={} unexpected={} incorrect={} (target={} role={} source={} value={}) duplicate={} unsupported={} out-of-profile={} stale={} indeterminate={} | recall={} precision={}",
+        "{label}: matched={}{equiv} missing={} unexpected={} incorrect={} (target={} role={} source={} value={}) duplicate={} unsupported={} out-of-profile={} stale={} indeterminate={} | recall={} precision={}",
         c.matched,
         c.missing,
         c.unexpected,
@@ -937,6 +978,36 @@ impl Recorder {
         }
     }
 
+    fn record_equivalent(&mut self, meta: &UnitMeta) {
+        self.total.equivalent += 1;
+        self.by_fact_kind
+            .entry(meta.form.as_str().to_owned())
+            .or_default()
+            .equivalent += 1;
+        if let Some(role) = &meta.role {
+            self.by_role.entry(role.clone()).or_default().equivalent += 1;
+        }
+        if let Some(disp) = &meta.disposition {
+            self.by_disposition
+                .entry(disp.clone())
+                .or_default()
+                .equivalent += 1;
+        }
+        if let Some(origin) = &meta.origin {
+            self.by_origin.entry(origin.clone()).or_default().equivalent += 1;
+        }
+        if let Some(basis) = &meta.basis {
+            self.by_basis.entry(basis.clone()).or_default().equivalent += 1;
+        }
+        self.by_api_boundary
+            .entry(meta.api_boundary.clone())
+            .or_default()
+            .equivalent += 1;
+        if let Some(sc) = &meta.slot_class {
+            self.by_slot_class.entry(sc.clone()).or_default().equivalent += 1;
+        }
+    }
+
     fn finish(
         mut self,
         language: String,
@@ -991,6 +1062,8 @@ struct EntityInfo {
     unit: String,
     path: String,
     kind: String,
+    language_kind: Option<String>,
+    parent: Option<String>,
     origin: String,
     contexts: BTreeSet<String>,
 }
@@ -1016,6 +1089,10 @@ struct DatasetIndex {
     public_api_entities: BTreeSet<String>,
     /// Entities in the bound context that have a signature record or are public API members.
     profile_unstated_slots: BTreeSet<(String, String)>,
+    /// `overrides` relations in bound context: `to` -> set of `from` entities.
+    overrides_by_target: BTreeMap<String, BTreeSet<String>>,
+    /// Constructor entities in bound context: `parent` -> set of constructor entity ids.
+    constructors_by_parent: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl DatasetIndex {
@@ -1123,6 +1200,14 @@ impl DatasetIndex {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_owned(),
+                    language_kind: entity
+                        .get("language-kind")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    parent: entity
+                        .get("parent")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
                     origin: entity
                         .get("origin")
                         .and_then(Value::as_str)
@@ -1238,6 +1323,44 @@ impl DatasetIndex {
             }
         }
 
+        let mut overrides_by_target: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for rel in arr(dataset, "relations") {
+            if rel.get("kind").and_then(Value::as_str) != Some("overrides") {
+                continue;
+            }
+            let (Some(from), Some(to)) = (
+                rel.get("from").and_then(Value::as_str),
+                rel.get("to").and_then(Value::as_str),
+            ) else {
+                continue;
+            };
+            let default_ctxs = entities
+                .get(from)
+                .map(|e| &e.contexts)
+                .unwrap_or(&all_contexts);
+            if fact_contexts(rel, default_ctxs).contains(bound_context) {
+                overrides_by_target
+                    .entry(to.to_owned())
+                    .or_default()
+                    .insert(from.to_owned());
+            }
+        }
+
+        let mut constructors_by_parent: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for ent in entities.values() {
+            if !ent.contexts.contains(bound_context) {
+                continue;
+            }
+            if ent.language_kind.as_deref() == Some("constructor") {
+                if let Some(parent) = &ent.parent {
+                    constructors_by_parent
+                        .entry(parent.clone())
+                        .or_default()
+                        .insert(ent.id.clone());
+                }
+            }
+        }
+
         Ok(Self {
             project,
             language,
@@ -1249,6 +1372,8 @@ impl DatasetIndex {
             externals,
             public_api_entities,
             profile_unstated_slots,
+            overrides_by_target,
+            constructors_by_parent,
         })
     }
 
@@ -1283,6 +1408,19 @@ impl DatasetIndex {
     }
 
     fn resolve_entity(&self, key: &EntityKeyObs, context: &str) -> Option<String> {
+        self.resolve_entity_inner(key, context, true)
+    }
+
+    fn resolve_entity_ignoring_kind(&self, key: &EntityKeyObs, context: &str) -> Option<String> {
+        self.resolve_entity_inner(key, context, false)
+    }
+
+    fn resolve_entity_inner(
+        &self,
+        key: &EntityKeyObs,
+        context: &str,
+        match_kind: bool,
+    ) -> Option<String> {
         match key {
             EntityKeyObs::Id { id } => {
                 if let Some(e) = self.entities.get(id) {
@@ -1307,7 +1445,7 @@ impl DatasetIndex {
                     .filter(|e| e.contexts.contains(context))
                     .filter(|e| unit_id.as_deref().is_none_or(|u| e.unit == u))
                     .filter(|e| e.path == *path)
-                    .filter(|e| kind.as_deref().is_none_or(|k| e.kind == k))
+                    .filter(|e| !match_kind || kind.as_deref().is_none_or(|k| e.kind == k))
                     .map(|e| e.id.as_str())
                     .collect();
                 (matches.len() == 1).then(|| matches[0].to_owned())
@@ -1318,7 +1456,7 @@ impl DatasetIndex {
                 path,
                 kind,
             } => {
-                let matches: Vec<&str> = self
+                let exact: Vec<&str> = self
                     .externals
                     .values()
                     .filter(|e| e.distribution == *distribution && e.path == *path)
@@ -1327,20 +1465,111 @@ impl DatasetIndex {
                             .as_deref()
                             .is_none_or(|v| e.version.as_deref() == Some(v))
                     })
-                    .filter(|e| kind.as_deref().is_none_or(|k| e.kind == k))
+                    .filter(|e| !match_kind || kind.as_deref().is_none_or(|k| e.kind == k))
                     .map(|e| e.id.as_str())
                     .collect();
-                (matches.len() == 1).then(|| matches[0].to_owned())
+                if exact.len() == 1 {
+                    return Some(exact[0].to_owned());
+                }
+                // Model rule: dataset omits `version` when only one version of a
+                // distribution is resolved. Normalize a versioned adapter observation
+                // against a sole unversioned external for that distribution+path.
+                if version.is_some() && exact.is_empty() {
+                    let same_dist_path: Vec<&ExternalInfo> = self
+                        .externals
+                        .values()
+                        .filter(|e| e.distribution == *distribution && e.path == *path)
+                        .filter(|e| !match_kind || kind.as_deref().is_none_or(|k| e.kind == k))
+                        .collect();
+                    if same_dist_path.len() == 1 && same_dist_path[0].version.is_none() {
+                        return Some(same_dist_path[0].id.clone());
+                    }
+                }
+                None
             }
         }
     }
 
+    /// Evaluates profile-declared target equivalence rules.
+    fn is_equivalent_target(
+        &self,
+        fact_role: &str,
+        expected_target: &str,
+        observed_target: &str,
+    ) -> bool {
+        match self.language.as_str() {
+            "typescript" => {
+                // `typescript:constructor-for-class`: construct targeting class C
+                // accepts C's constructor entity.
+                fact_role == "construct"
+                    && self
+                        .constructors_by_parent
+                        .get(expected_target)
+                        .is_some_and(|ctors| ctors.contains(observed_target))
+            }
+            "dart" => {
+                // `dart:class-for-unnamed-constructor`: construct targeting unnamed
+                // constructor accepts its enclosing class.
+                fact_role == "construct"
+                    && self.entities.get(expected_target).is_some_and(|e| {
+                        e.language_kind.as_deref() == Some("constructor")
+                            && e.parent.as_deref() == Some(observed_target)
+                    })
+            }
+            "csharp" => {
+                // `csharp:type-for-constructor`: construct/attribute targeting constructor
+                // accepts the constructed type.
+                let ctor_equiv = matches!(fact_role, "construct" | "attribute" | "annotation")
+                    && self.entities.get(expected_target).is_some_and(|e| {
+                        e.language_kind.as_deref() == Some("constructor")
+                            && e.parent.as_deref() == Some(observed_target)
+                    });
+                // `csharp:override-for-virtual`: call/read/write targeting virtual member
+                // accepts overriding member.
+                let override_equiv = matches!(fact_role, "call" | "read" | "write" | "read-write")
+                    && self
+                        .overrides_by_target
+                        .get(expected_target)
+                        .is_some_and(|ovs| ovs.contains(observed_target));
+                ctor_equiv || override_equiv
+            }
+            "rust" => {
+                // `rust:impl-item-for-trait-call`: call targeting trait item accepts
+                // the overriding impl item.
+                fact_role == "call"
+                    && self
+                        .overrides_by_target
+                        .get(expected_target)
+                        .is_some_and(|ovs| ovs.contains(observed_target))
+            }
+            _ => false,
+        }
+    }
+
+    /// Resolves an entity key in any context other than `bound_context`, returning
+    /// all distinct entity ids it resolves to.
+    fn resolve_in_other_contexts(
+        &self,
+        key: &EntityKeyObs,
+        bound_context: &str,
+    ) -> BTreeSet<String> {
+        let mut ids = BTreeSet::new();
+        for c in &self.all_contexts {
+            if c.as_str() == bound_context {
+                continue;
+            }
+            if let Some(id) = self.resolve_entity(key, c) {
+                ids.insert(id);
+            }
+        }
+        ids
+    }
+
     /// Checks whether an entity key resolves in some context other than `bound_context`.
     fn exists_in_other_context(&self, key: &EntityKeyObs, bound_context: &str) -> bool {
-        self.all_contexts
-            .iter()
-            .filter(|c| c.as_str() != bound_context)
-            .any(|c| self.resolve_entity(key, c).is_some())
+        !self
+            .resolve_in_other_contexts(key, bound_context)
+            .is_empty()
     }
 }
 
@@ -1873,7 +2102,7 @@ fn eval_definitions(
         }
     }
 
-    // Pass 1: exact
+    // Pass 1: exact (prefer literal span match, then approved alternate span e.g. r#name / @name)
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] || obs.out_of_profile {
             continue;
@@ -1882,20 +2111,42 @@ fn eval_definitions(
             continue;
         };
         let obs_span = obs.at.as_ref().map(span_owned);
-        if let Some(f) = facts.iter_mut().find(|f| {
-            !f.paired
-                && f.entity_id == *resolved
-                && f.site.as_ref().map(span_owned) == obs_span
-                && obs.obs_kind.as_deref().is_none_or(|k| k == f.kind)
-        }) {
+        let found = facts
+            .iter()
+            .position(|f| {
+                !f.paired
+                    && f.entity_id == *resolved
+                    && f.site.as_ref().map(span_owned) == obs_span
+                    && obs.obs_kind.as_deref().is_none_or(|k| k == f.kind)
+            })
+            .map(|fi| (fi, false))
+            .or_else(|| {
+                let obs_site = obs.at.as_ref()?;
+                facts
+                    .iter()
+                    .position(|f| {
+                        !f.paired
+                            && f.entity_id == *resolved
+                            && f.site.as_ref().is_some_and(|fs| {
+                                sites_match_with_alt_span(&idx.language, fs, obs_site).0
+                            })
+                            && obs.obs_kind.as_deref().is_none_or(|k| k == f.kind)
+                    })
+                    .map(|fi| (fi, true))
+            });
+        if let Some((fi, is_equiv)) = found {
+            let f = &mut facts[fi];
             f.paired = true;
             obs_done[i] = true;
-            matched_exact.insert((obs_span, resolved.clone()));
+            matched_exact.insert((f.site.as_ref().map(span_owned), resolved.clone()));
             let key = match &f.site {
                 Some(s) => format!("{}@{}", f.entity_id, s.display_compact()),
                 None => f.entity_id.clone(),
             };
             rec.record(Category::Matched, &f.meta, key, None, None, None);
+            if is_equiv {
+                rec.record_equivalent(&f.meta);
+            }
         }
     }
 
@@ -1975,23 +2226,33 @@ fn eval_definitions(
             let candidates: Vec<usize> = facts
                 .iter()
                 .enumerate()
-                .filter(|(_, f)| !f.paired && f.site.as_ref().map(span_owned) == Some(sp.clone()))
+                .filter(|(_, f)| {
+                    !f.paired
+                        && f.site
+                            .as_ref()
+                            .is_some_and(|fs| sites_match_with_alt_span(&idx.language, fs, site).0)
+                })
                 .map(|(fi, _)| fi)
                 .collect();
             if candidates.len() == 1 {
                 let fi = candidates[0];
                 facts[fi].paired = true;
                 obs_done[i] = true;
-                let cat = if obs.resolved.as_deref() == Some(facts[fi].entity_id.as_str()) {
-                    Category::WrongValue // kind differs
-                } else {
-                    Category::WrongTarget
-                };
+                let resolved_no_kind = obs
+                    .resolved
+                    .clone()
+                    .or_else(|| idx.resolve_entity_ignoring_kind(&obs.entity, ctx));
+                let (cat, reason) =
+                    if resolved_no_kind.as_deref() == Some(facts[fi].entity_id.as_str()) {
+                        (Category::WrongValue, Some("wrong-kind".to_owned()))
+                    } else {
+                        (Category::WrongTarget, None)
+                    };
                 rec.record(
                     cat,
                     &facts[fi].meta,
                     site.display_compact(),
-                    None,
+                    reason,
                     Some(facts[fi].entity_id.clone()),
                     Some(obs.entity.display_key()),
                 );
@@ -2026,7 +2287,10 @@ fn eval_definitions(
         };
         let reason = if cat == Category::Unexpected {
             let sp = obs.at.as_ref().map(span_owned);
-            let ctx_mismatch = idx.exists_in_other_context(&obs.entity, ctx)
+            let other_ids = idx.resolve_in_other_contexts(&obs.entity, ctx);
+            let ctx_mismatch = other_ids
+                .iter()
+                .any(|id| other_ctx_sites.contains(&(id.clone(), sp.clone())))
                 || obs
                     .resolved
                     .as_ref()
@@ -2090,7 +2354,7 @@ fn eval_references(
     }
 
     let mut facts = Vec::new();
-    let mut other_ctx_spans: BTreeSet<(String, usize, usize, usize, usize)> = BTreeSet::new();
+    let mut other_ctx_refs: Vec<(SiteSpan, String, String)> = Vec::new();
 
     for reference in arr(dataset, "references") {
         let Some(loc) = reference.get("at").and_then(Locator::from_value) else {
@@ -2102,6 +2366,11 @@ fn eval_references(
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
+        let role = reference
+            .get("role")
+            .and_then(Value::as_str)
+            .unwrap_or("read")
+            .to_owned();
         let default_ctxs = idx
             .entities
             .get(&from)
@@ -2109,14 +2378,9 @@ fn eval_references(
             .unwrap_or(&idx.all_contexts);
         let ctxs = fact_contexts(reference, default_ctxs);
         if !ctxs.contains(ctx) {
-            other_ctx_spans.insert(span_owned(&site));
+            other_ctx_refs.push((span_owned(&site), role, from));
             continue;
         }
-        let role = reference
-            .get("role")
-            .and_then(Value::as_str)
-            .unwrap_or("read")
-            .to_owned();
         let disp_str = reference
             .get("disposition")
             .and_then(Value::as_str)
@@ -2168,12 +2432,18 @@ fn eval_references(
             _ => "non-public-api".to_owned(),
         };
 
+        let basis = reference
+            .get("basis")
+            .and_then(Value::as_str)
+            .unwrap_or("static")
+            .to_owned();
+
         let meta = UnitMeta {
             form: ObservationForm::Reference,
             role: Some(role.clone()),
             disposition: Some(disp_str),
             origin: idx.doc_origins.get(&site.path).cloned(),
-            basis: None,
+            basis: Some(basis),
             api_boundary,
             slot_class: None,
         };
@@ -2276,7 +2546,7 @@ fn eval_references(
         }
     }
 
-    // Pass 1: exact (nonexistent and indeterminate do NOT participate in exact pass!)
+    // Pass 1a: literal exact matches (nonexistent and indeterminate do NOT participate!)
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] || obs.out_of_profile {
             continue;
@@ -2323,6 +2593,66 @@ fn eval_references(
         }
     }
 
+    // Pass 1b: profile-approved equivalence targets and alternate spans (e.g.
+    // `typescript:constructor-for-class`, `rust:impl-item-for-trait-call`, `r#name`, `@name`).
+    for (i, obs) in obs_list.iter().enumerate() {
+        if obs_done[i] || obs.out_of_profile {
+            continue;
+        }
+        let Some(target) = &obs.resolved_target else {
+            continue;
+        };
+        let sp = span_owned(&obs.at);
+        if let Some(f) = facts.iter_mut().find(|f| {
+            if f.paired {
+                return false;
+            }
+            let (site_ok, _alt) = sites_match_with_alt_span(&idx.language, &f.site, &obs.at);
+            if !site_ok {
+                return false;
+            }
+            let target_matches = match &f.disp {
+                Disp::Resolved(t) | Disp::External(t) => {
+                    t == target || idx.is_equivalent_target(&f.role, t, target)
+                }
+                Disp::Candidates(set) => {
+                    set.contains(target)
+                        || set
+                            .iter()
+                            .any(|t| idx.is_equivalent_target(&f.role, t, target))
+                }
+                Disp::Nonexistent | Disp::Indeterminate => false,
+            };
+            if !target_matches {
+                return false;
+            }
+            if let Some(r) = &obs.role {
+                if *r != f.role {
+                    return false;
+                }
+            }
+            !(obs.from.is_some() && obs.resolved_from.as_deref() != Some(f.from.as_str()))
+        }) {
+            f.paired = true;
+            obs_done[i] = true;
+            matched_exact.insert((
+                sp,
+                target.clone(),
+                obs.role.clone(),
+                obs.resolved_from.clone(),
+            ));
+            rec.record(
+                Category::Matched,
+                &f.meta,
+                format!("{}({},{})", f.site.display_compact(), f.from, f.role),
+                None,
+                None,
+                None,
+            );
+            rec.record_equivalent(&f.meta);
+        }
+    }
+
     // Duplicate check
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] || obs.out_of_profile {
@@ -2365,11 +2695,12 @@ fn eval_references(
         if obs_done[i] || obs.out_of_profile {
             continue;
         }
-        let sp = span_owned(&obs.at);
         let at_site: Vec<usize> = facts
             .iter()
             .enumerate()
-            .filter(|(_, f)| !f.paired && span_owned(&f.site) == sp)
+            .filter(|(_, f)| {
+                !f.paired && sites_match_with_alt_span(&idx.language, &f.site, &obs.at).0
+            })
             .map(|(fi, _)| fi)
             .collect();
         if at_site.is_empty() {
@@ -2545,12 +2876,30 @@ fn eval_references(
         } else {
             Category::Unexpected
         };
-        let reason =
-            if cat == Category::Unexpected && other_ctx_spans.contains(&span_owned(&obs.at)) {
-                Some("context-mismatch".to_owned())
-            } else {
-                None
-            };
+        let reason = if cat == Category::Unexpected {
+            let sp = span_owned(&obs.at);
+            let other_from_ids: BTreeSet<String> = obs
+                .from
+                .as_ref()
+                .map(|fk| {
+                    let mut set = idx.resolve_in_other_contexts(fk, ctx);
+                    if let Some(cur) = &obs.resolved_from {
+                        set.insert(cur.clone());
+                    }
+                    set
+                })
+                .unwrap_or_default();
+            let ctx_mismatch = other_ctx_refs
+                .iter()
+                .any(|(other_sp, other_role, other_from)| {
+                    *other_sp == sp
+                        && obs.role.as_deref().is_none_or(|r| r == other_role)
+                        && (obs.from.is_none() || other_from_ids.contains(other_from))
+                });
+            ctx_mismatch.then(|| "context-mismatch".to_owned())
+        } else {
+            None
+        };
         let meta = UnitMeta {
             form: ObservationForm::Reference,
             role: obs.role.clone(),
@@ -2860,10 +3209,13 @@ fn eval_declared_visibility(
         if !info.contexts.contains(ctx) {
             continue;
         }
-        let Some(val) = entity
-            .pointer("/declared-visibility/value")
-            .and_then(Value::as_str)
+        let Some(dv) = entity
+            .get("declared-visibility")
+            .and_then(|v| value_in_context(v, ctx))
         else {
+            continue;
+        };
+        let Some(val) = dv.get("value").and_then(Value::as_str) else {
             continue;
         };
         facts.push(Fact {
@@ -3028,8 +3380,8 @@ fn eval_effective_visibility(
     struct Fact {
         entity: String,
         boundary: String,
-        access: String,
-        scope: Option<Vec<String>>,
+        canonical: BTreeSet<BoundaryClause>,
+        display: String,
         meta: UnitMeta,
         paired: bool,
     }
@@ -3046,6 +3398,7 @@ fn eval_effective_visibility(
         }
         let Some(ev) = entity
             .get("effective-visibility")
+            .and_then(|v| value_in_context(v, ctx))
             .and_then(Value::as_object)
         else {
             continue;
@@ -3054,12 +3407,13 @@ fn eval_effective_visibility(
             let Some(val) = ev.get(boundary) else {
                 continue;
             };
-            let (access, scope) = parse_boundary_value(val);
+            let canonical = canonicalize_boundary_value(val);
+            let display = format_canonical_boundary(&canonical);
             facts.push(Fact {
                 entity: eid.to_owned(),
                 boundary: boundary.to_owned(),
-                access,
-                scope,
+                canonical,
+                display,
                 meta: UnitMeta {
                     form: ObservationForm::EffectiveVisibility,
                     role: Some(boundary.to_owned()),
@@ -3078,8 +3432,8 @@ fn eval_effective_visibility(
         ek: EntityKeyObs,
         entity: Option<String>,
         boundary: String,
-        access: String,
-        scope: Option<Vec<String>>,
+        canonical: BTreeSet<BoundaryClause>,
+        display: String,
     }
     let mut obs_list: Vec<EvObs> = observations
         .iter()
@@ -3089,13 +3443,23 @@ fn eval_effective_visibility(
                 boundary,
                 access,
                 scope,
-            } => Some(EvObs {
-                ek: entity.clone(),
-                entity: idx.resolve_entity(entity, ctx),
-                boundary: boundary.clone(),
-                access: access.clone(),
-                scope: scope.clone(),
-            }),
+                within,
+                value,
+            } => {
+                let canonical = if let Some(raw) = value {
+                    canonicalize_boundary_value(raw)
+                } else {
+                    canonicalize_ev_obs(access, scope.as_ref(), within.as_ref())
+                };
+                let display = format_canonical_boundary(&canonical);
+                Some(EvObs {
+                    ek: entity.clone(),
+                    entity: idx.resolve_entity(entity, ctx),
+                    boundary: boundary.clone(),
+                    canonical,
+                    display,
+                })
+            }
             _ => None,
         })
         .collect();
@@ -3103,11 +3467,10 @@ fn eval_effective_visibility(
         a.ek.display_key()
             .cmp(&b.ek.display_key())
             .then_with(|| a.boundary.cmp(&b.boundary))
-            .then_with(|| a.access.cmp(&b.access))
+            .then_with(|| a.display.cmp(&b.display))
     });
 
-    let mut matched_exact: BTreeSet<(String, String, String, Option<Vec<String>>)> =
-        BTreeSet::new();
+    let mut matched_exact: BTreeSet<(String, String, BTreeSet<BoundaryClause>)> = BTreeSet::new();
     let mut obs_done = vec![false; obs_list.len()];
 
     for (i, obs) in obs_list.iter().enumerate() {
@@ -3118,17 +3481,11 @@ fn eval_effective_visibility(
             !f.paired
                 && f.entity == *eid
                 && f.boundary == obs.boundary
-                && f.access == obs.access
-                && f.scope == obs.scope
+                && f.canonical == obs.canonical
         }) {
             f.paired = true;
             obs_done[i] = true;
-            matched_exact.insert((
-                eid.clone(),
-                obs.boundary.clone(),
-                obs.access.clone(),
-                obs.scope.clone(),
-            ));
+            matched_exact.insert((eid.clone(), obs.boundary.clone(), obs.canonical.clone()));
             rec.record(
                 Category::Matched,
                 &f.meta,
@@ -3145,12 +3502,7 @@ fn eval_effective_visibility(
             continue;
         }
         if let Some(eid) = &obs.entity {
-            if matched_exact.contains(&(
-                eid.clone(),
-                obs.boundary.clone(),
-                obs.access.clone(),
-                obs.scope.clone(),
-            )) {
+            if matched_exact.contains(&(eid.clone(), obs.boundary.clone(), obs.canonical.clone())) {
                 obs_done[i] = true;
                 let meta = UnitMeta {
                     form: ObservationForm::EffectiveVisibility,
@@ -3167,7 +3519,7 @@ fn eval_effective_visibility(
                     format!("{eid}:{}", obs.boundary),
                     None,
                     None,
-                    Some(obs.access.clone()),
+                    Some(obs.display.clone()),
                 );
             }
         }
@@ -3195,8 +3547,8 @@ fn eval_effective_visibility(
                 &facts[fi].meta,
                 format!("{eid}:{}", obs.boundary),
                 None,
-                Some(facts[fi].access.clone()),
-                Some(obs.access.clone()),
+                Some(facts[fi].display.clone()),
+                Some(obs.display.clone()),
             );
         }
     }
@@ -3213,7 +3565,7 @@ fn eval_effective_visibility(
                 &f.meta,
                 format!("{}:{}", f.entity, f.boundary),
                 None,
-                Some(f.access.clone()),
+                Some(f.display.clone()),
                 None,
             );
         }
@@ -3240,7 +3592,7 @@ fn eval_effective_visibility(
             format!("{}:{}", obs.ek.display_key(), obs.boundary),
             reason,
             None,
-            Some(obs.access.clone()),
+            Some(obs.display.clone()),
         );
     }
 }
@@ -3635,16 +3987,74 @@ fn eval_signatures(
             .then_with(|| a.value.cmp(&b.value))
     });
 
-    // Track exact matched observations: (entity, alt_span_if_explicit, slot, value)
-    // and also whether any alternative for (entity, slot, value) was matched.
-    let mut matched_exact_explicit: BTreeSet<(String, Option<SiteSpan>, String, String)> =
-        BTreeSet::new();
-    let mut matched_exact_any_alt: BTreeSet<(String, String, String)> = BTreeSet::new();
+    // Keep unsupported facts out of pairing so an adapter lacking a signature
+    // capability never receives credit for matching an unsupported slot class.
+    for f in &mut facts {
+        if !caps.supports_signature_class(f.class) {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                format_sig_key(&f.entity, f.alternative.as_ref(), &f.slot),
+                None,
+                Some(f.value.clone()),
+                None,
+            );
+        }
+    }
+
+    // Track exact matched observations with their matched SlotClass so duplicates
+    // preserve the matched slot's class (e.g. `inferred-type`).
+    let mut matched_exact_explicit: BTreeMap<
+        (String, Option<SiteSpan>, String, String),
+        SlotClass,
+    > = BTreeMap::new();
+    let mut matched_exact_any_alt: BTreeMap<(String, String, String), SlotClass> = BTreeMap::new();
     let mut obs_done = vec![false; obs_list.len()];
+
+    // Record observations from stale documents before any pairing so they are
+    // classified `stale` and excluded from precision.
+    for (i, obs) in obs_list.iter().enumerate() {
+        if obs
+            .alternative
+            .as_ref()
+            .is_some_and(|s| stale_docs.contains(&s.path))
+        {
+            obs_done[i] = true;
+            let class = infer_slot_class(&obs.slot);
+            let meta = UnitMeta {
+                form: ObservationForm::Signature,
+                role: None,
+                disposition: None,
+                origin: obs
+                    .entity
+                    .as_ref()
+                    .and_then(|eid| idx.entities.get(eid).map(|e| e.origin.clone())),
+                basis: None,
+                api_boundary: "public-api".to_owned(),
+                slot_class: Some(class.as_str().to_owned()),
+            };
+            rec.record(
+                Category::Stale,
+                &meta,
+                format_sig_key(
+                    obs.entity.as_deref().unwrap_or(&obs.ek.display_key()),
+                    obs.alternative.as_ref(),
+                    &obs.slot,
+                ),
+                Some("stale-document".to_owned()),
+                None,
+                Some(obs.value.clone()),
+            );
+        }
+    }
 
     // Pass 1: exact (also handles alternatives without `at`: pairs with first
     // unpaired alternative in canonical order that has its value!).
     for (i, obs) in obs_list.iter().enumerate() {
+        if obs_done[i] {
+            continue;
+        }
         let Some(eid) = &obs.entity else {
             continue;
         };
@@ -3661,13 +4071,17 @@ fn eval_signatures(
         if let Some(f) = found {
             f.paired = true;
             obs_done[i] = true;
-            matched_exact_explicit.insert((
-                eid.clone(),
-                obs_alt_span,
-                obs.slot.clone(),
-                obs.value.clone(),
-            ));
-            matched_exact_any_alt.insert((eid.clone(), obs.slot.clone(), obs.value.clone()));
+            matched_exact_explicit.insert(
+                (
+                    eid.clone(),
+                    obs_alt_span,
+                    obs.slot.clone(),
+                    obs.value.clone(),
+                ),
+                f.class,
+            );
+            matched_exact_any_alt
+                .insert((eid.clone(), obs.slot.clone(), obs.value.clone()), f.class);
             rec.record(
                 Category::Matched,
                 &f.meta,
@@ -3679,8 +4093,7 @@ fn eval_signatures(
         }
     }
 
-    // Duplicate check: only when no unpaired alternative has its value (which is
-    // already true after Pass 1!).
+    // Duplicate check: only when no unpaired alternative has its value (already true after Pass 1).
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] {
             continue;
@@ -3689,20 +4102,21 @@ fn eval_signatures(
             continue;
         };
         let obs_alt_span = obs.alternative.as_ref().map(span_owned);
-        let is_dup = match &obs_alt_span {
-            Some(_) => matched_exact_explicit.contains(&(
-                eid.clone(),
-                obs_alt_span.clone(),
-                obs.slot.clone(),
-                obs.value.clone(),
-            )),
-            None => {
-                matched_exact_any_alt.contains(&(eid.clone(), obs.slot.clone(), obs.value.clone()))
-            }
+        let dup_class = match &obs_alt_span {
+            Some(_) => matched_exact_explicit
+                .get(&(
+                    eid.clone(),
+                    obs_alt_span.clone(),
+                    obs.slot.clone(),
+                    obs.value.clone(),
+                ))
+                .copied(),
+            None => matched_exact_any_alt
+                .get(&(eid.clone(), obs.slot.clone(), obs.value.clone()))
+                .copied(),
         };
-        if is_dup {
+        if let Some(class) = dup_class {
             obs_done[i] = true;
-            let class = infer_slot_class(&obs.slot);
             let meta = UnitMeta {
                 form: ObservationForm::Signature,
                 role: None,
@@ -3741,29 +4155,13 @@ fn eval_signatures(
                 }
                 match &obs_alt_span {
                     Some(sp) => f.alternative.as_ref().map(span_owned).as_ref() == Some(sp),
-                    // Observation without `at` pairs in key pass only if there is a single
-                    // unpaired non-alternative fact (or single remaining alternative).
-                    // Spec: "An observation without `at` pairs in the exact pass with the first
-                    // unpaired alternative in canonical order that has its value, and otherwise
-                    // stays unpaired when several alternatives remain."
                     None => true,
                 }
             })
             .map(|(fi, _)| fi)
             .collect();
         if candidates.len() == 1 {
-            // If the sole remaining candidate is a Python alternative and the observation
-            // had no `at`, only pair if there was only 1 alternative total (not multiple).
             let fi = candidates[0];
-            if obs_alt_span.is_none() && facts[fi].alternative.is_some() {
-                let total_alts = facts
-                    .iter()
-                    .filter(|f| f.entity == *eid && f.slot == obs.slot && f.alternative.is_some())
-                    .count();
-                if total_alts > 1 {
-                    continue;
-                }
-            }
             facts[fi].paired = true;
             obs_done[i] = true;
             let reason = obs.value.contains("@?{").then(|| "unresolved".to_owned());
@@ -3782,16 +4180,11 @@ fn eval_signatures(
         }
     }
 
-    // Pass 3: remainder
+    // Pass 3: remainder (unsupported facts were already recorded before Pass 1)
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_signature_class(f.class) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 format_sig_key(&f.entity, f.alternative.as_ref(), &f.slot),
                 None,
@@ -4114,9 +4507,84 @@ fn json_key(map: &BTreeMap<String, Value>) -> String {
     serde_json::to_string(&json!(map)).unwrap_or_default()
 }
 
-fn parse_boundary_value(val: &Value) -> (String, Option<Vec<String>>) {
+/// Selects the value of a context-variant attribute (`[{contexts: [...], value: ...}]`)
+/// for `ctx`, or returns `raw` directly if it is not a context-variant list.
+fn value_in_context<'a>(raw: &'a Value, ctx: &str) -> Option<&'a Value> {
+    if let Some(arr) = raw.as_array() {
+        for entry in arr {
+            if let Some(ctxs) = entry.get("contexts").and_then(Value::as_array) {
+                if ctxs.iter().any(|c| c.as_str() == Some(ctx)) {
+                    return entry.get("value");
+                }
+            }
+        }
+        None
+    } else {
+        Some(raw)
+    }
+}
+
+/// Checks whether `obs_site` matches `fact_site`, allowing profile-declared
+/// alternate spans (Rust raw identifier `r#name` -> `name`, C# verbatim `@name` -> `name`).
+/// Returns `(matched, is_alternate_span)`.
+fn sites_match_with_alt_span(language: &str, fact_site: &Site, obs_site: &Site) -> (bool, bool) {
+    if span_owned(fact_site) == span_owned(obs_site) {
+        return (true, false);
+    }
+    if fact_site.path != obs_site.path
+        || fact_site.start_line != obs_site.start_line
+        || fact_site.end_line != obs_site.end_line
+        || fact_site.start_line != fact_site.end_line
+        || fact_site.end_col != obs_site.end_col
+    {
+        return (false, false);
+    }
+    match language {
+        "rust" => {
+            let is_raw = fact_site
+                .text
+                .as_deref()
+                .is_some_and(|t| t.starts_with("r#"))
+                && obs_site.start_col == fact_site.start_col + 2;
+            (is_raw, is_raw)
+        }
+        "csharp" => {
+            let is_verbatim = fact_site
+                .text
+                .as_deref()
+                .is_some_and(|t| t.starts_with('@'))
+                && obs_site.start_col == fact_site.start_col + 1;
+            (is_verbatim, is_verbatim)
+        }
+        _ => (false, false),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct BoundaryClause {
+    access: String,
+    scope: Option<Vec<String>>,
+    within: Option<Vec<String>>,
+}
+
+fn sorted_string_list(val: Option<&Value>) -> Option<Vec<String>> {
+    let arr = val?.as_array()?;
+    let mut items: Vec<String> = arr
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect();
+    items.sort();
+    Some(items)
+}
+
+fn canonicalize_single_clause(val: &Value) -> BoundaryClause {
     if let Some(s) = val.as_str() {
-        return (s.to_owned(), None);
+        return BoundaryClause {
+            access: s.to_owned(),
+            scope: None,
+            within: None,
+        };
     }
     if let Some(obj) = val.as_object() {
         let access = obj
@@ -4124,18 +4592,69 @@ fn parse_boundary_value(val: &Value) -> (String, Option<Vec<String>>) {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_owned();
-        let scope = obj.get("scope").and_then(Value::as_array).map(|arr| {
-            let mut items: Vec<String> = arr
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect();
+        let scope = sorted_string_list(obj.get("scope"));
+        let within = sorted_string_list(obj.get("within"));
+        return BoundaryClause {
+            access,
+            scope,
+            within,
+        };
+    }
+    BoundaryClause {
+        access: val.to_string(),
+        scope: None,
+        within: None,
+    }
+}
+
+fn canonicalize_boundary_value(val: &Value) -> BTreeSet<BoundaryClause> {
+    let mut set = BTreeSet::new();
+    if let Some(arr) = val.as_array() {
+        for item in arr {
+            set.insert(canonicalize_single_clause(item));
+        }
+    } else {
+        set.insert(canonicalize_single_clause(val));
+    }
+    set
+}
+
+fn canonicalize_ev_obs(
+    access: &str,
+    scope: Option<&Vec<String>>,
+    within: Option<&Vec<String>>,
+) -> BTreeSet<BoundaryClause> {
+    let mut set = BTreeSet::new();
+    let norm = |opt: Option<&Vec<String>>| {
+        opt.map(|v| {
+            let mut items = v.clone();
             items.sort();
             items
-        });
-        return (access, scope);
-    }
-    (val.to_string(), None)
+        })
+    };
+    set.insert(BoundaryClause {
+        access: access.to_owned(),
+        scope: norm(scope),
+        within: norm(within),
+    });
+    set
+}
+
+fn format_canonical_boundary(clauses: &BTreeSet<BoundaryClause>) -> String {
+    clauses
+        .iter()
+        .map(|c| {
+            let mut s = c.access.clone();
+            if let Some(scope) = &c.scope {
+                s.push_str(&format!("(scope={})", scope.join(",")));
+            }
+            if let Some(within) = &c.within {
+                s.push_str(&format!("(within={})", within.join(",")));
+            }
+            s
+        })
+        .collect::<Vec<_>>()
+        .join("|")
 }
 
 fn infer_slot_class(slot: &str) -> SlotClass {
