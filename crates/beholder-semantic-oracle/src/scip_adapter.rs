@@ -485,7 +485,8 @@ fn map_scip_symbol_with_units(
     );
     let package_unspecified = parsed.package_name.is_empty() || parsed.package_name == ".";
     let is_project = project_packages.contains(&parsed.package_name)
-        || project_packages.contains(&parsed.package_name.replace('-', "_"))
+        || (language == "rust"
+            && project_packages.contains(&parsed.package_name.replace('-', "_")))
         || (package_unspecified && unit_hint.as_deref().is_some_and(|u| unit_names.contains(u)));
 
     if is_project {

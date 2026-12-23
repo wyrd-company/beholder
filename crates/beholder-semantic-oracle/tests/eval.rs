@@ -3530,4 +3530,147 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
     let ru = &rep_stale_ext.groupings.by_role["rust:reachable-unnameable"].counts;
     assert_eq!(ru.stale, 0);
     assert!(ru.missing >= 1);
+
+    // 6. Exact npm package identity: `@acme/geo_tools` vs distinct `@acme/geo-tools`.
+    let mut ts_us_ds = ts_ds.clone();
+    ts_us_ds["distributions"][0]["name"] = json!("@acme/geo_tools");
+    let us_ok_obs = adapt_index(
+        &make_ts_index("scip-typescript npm @acme/geo_tools 3.0.0 `src/shapes.ts`/Circle#"),
+        &ts_us_ds,
+        "esm",
+        None,
+    )
+    .unwrap();
+    let us_ok_rep = evaluate(&ts_us_ds, &us_ok_obs).unwrap();
+    assert_eq!(
+        us_ok_rep.groupings.by_disposition["resolved"]
+            .counts
+            .matched,
+        1
+    );
+
+    let hyphen_obs = adapt_index(
+        &make_ts_index("scip-typescript npm @acme/geo-tools 3.0.0 `src/shapes.ts`/Circle#"),
+        &ts_us_ds,
+        "esm",
+        None,
+    )
+    .unwrap();
+    assert!(hyphen_obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Reference {
+            target: EntityKeyObs::External { distribution, .. },
+            ..
+        } if distribution == "@acme/geo-tools"
+    )));
+    let hyphen_rep = evaluate(&ts_us_ds, &hyphen_obs).unwrap();
+    assert_eq!(
+        hyphen_rep.groupings.by_disposition["resolved"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        hyphen_rep.groupings.by_disposition["resolved"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // 7. Direct receiver selection with preceding B construction:
+    // (a) Rust unit struct `A.f()` (construct at 2:1..2, call at 2:3..4) -> A.f equivalent, B.f wrong_target.
+    let mut ds_rust_direct = ds_rust_stmt.clone();
+    ds_rust_direct["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 9], "end": [1, 10], "text": "B" }, "from": "caller", "target": "B", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [2, 1], "end": [2, 2], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [2, 3], "end": [2, 4], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_rust_direct_ok = run(
+        &ds_rust_direct,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 3, 2, 4),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_rust_direct_ok.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_rust_direct_ok.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+    let rep_rust_direct_wrong = run(
+        &ds_rust_direct,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 3, 2, 4),
+            target: id("B.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_rust_direct_wrong.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // (b) C# `new A(1).f()` (construct A..ctor at 2:5..6, call at 2:10..11, gap 4) -> A.f equivalent, B.f wrong_target.
+    let mut ds_cs_arg = ds_cs_ctor.clone();
+    ds_cs_arg["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 13], "end": [1, 14], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [2, 5], "end": [2, 6], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [2, 10], "end": [2, 11], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_cs_arg_ok = run(
+        &ds_cs_arg,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 10, 2, 11),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_cs_arg_ok.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_cs_arg_ok.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+    let rep_cs_arg_wrong = run(
+        &ds_cs_arg,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 10, 2, 11),
+            target: id("B.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_cs_arg_wrong.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
 }

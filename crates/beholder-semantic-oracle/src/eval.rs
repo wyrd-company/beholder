@@ -1869,7 +1869,8 @@ impl DatasetIndex {
         // - `a.f` (`read`/`read-write`, gap == 1 for `.`)
         // - `A::f` / `A.f` (`qualifier`, gap == 1 for `.` or 2 for `::`)
         // - `make().f` (`call`, gap == 3 for `().`)
-        // - C# `new A().f` / `new A{}.f` (`construct`, gap == 3 for `().` / `{}.`;
+        // - Rust unit struct `A.f` (`construct`, gap == 1 for `.`; `A;b.f` needs >= 3)
+        // - C# `new A().f` / `new A{}.f` / `new A(1).f` (`construct`, gap 3..=4;
         //   a separate statement `new A();b.f` needs at least 5 columns `();b.`).
         let same_line_preceding = self
             .context_refs
@@ -1887,7 +1888,8 @@ impl DatasetIndex {
                 "read" | "read-write" => gap == 1,
                 "qualifier" => gap == 1 || gap == 2,
                 "call" => gap == 3,
-                "construct" if self.language == "csharp" => gap == 3,
+                "construct" if self.language == "rust" => gap == 1,
+                "construct" if self.language == "csharp" => gap == 3 || gap == 4,
                 _ => false,
             };
             if directly_attached {
