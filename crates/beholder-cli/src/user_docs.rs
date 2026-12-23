@@ -1243,7 +1243,7 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
         let body = read_text_lf(page);
         let rendered_body = strip_html_comments(&body);
         let links = extract_markdown_links(&body);
-        let mut record_target = |target: &str, is_image: bool| {
+        let mut record_target = |target: &str, kind: HtmlTargetKind| {
             if target.starts_with("http://")
                 || target.starts_with("https://")
                 || target.starts_with("mailto:")
@@ -1259,9 +1259,15 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
             if let Ok(stripped) = resolved.strip_prefix(&dir) {
                 let normalized = stripped.to_string_lossy().replace('\\', "/");
                 page_referenced_assets.insert(normalized.clone());
-                // Non-image downloadable assets (for example `.toml` examples) require an
-                // anchor/link rather than an image embed (`![...](...)` / `<img src=...>`).
-                if is_image && !is_image_asset(&normalized) {
+                // Non-image downloadable assets (for example `.toml` examples) require a
+                // clickable anchor/link rather than an image embed (`![...](...)`, `<img src=...>`)
+                // or a non-clickable HTML attribute (`<a src=...>`).
+                let valid_use = match kind {
+                    HtmlTargetKind::Link => true,
+                    HtmlTargetKind::Image => is_image_asset(&normalized),
+                    HtmlTargetKind::Other => false,
+                };
+                if !valid_use {
                     return;
                 }
                 page_linked_assets.insert(normalized.clone());
@@ -1275,10 +1281,13 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
             }
         };
         for target in &links.rendered_links {
-            record_target(target, false);
+            record_target(target, HtmlTargetKind::Link);
         }
         for target in &links.rendered_images {
-            record_target(target, true);
+            record_target(target, HtmlTargetKind::Image);
+        }
+        for target in &links.other_targets {
+            record_target(target, HtmlTargetKind::Other);
         }
     }
 
@@ -1695,20 +1704,32 @@ fn is_image_asset(path: &str) -> bool {
         .any(|ext| lower.ends_with(ext))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HtmlTargetKind {
+    Link,
+    Image,
+    Other,
+}
+
 struct MarkdownLinks {
     /// Every destination found in the document (inline links/images, autolinks,
     /// bare GFM URLs, HTML `href`/`src`, and reference link definitions).
     all_targets: Vec<String>,
-    /// Destinations that render as anchors/links (excluding image embeds and
-    /// unused reference link definitions).
+    /// Destinations that render as clickable anchors/links (`[...](...)`, `[...][ref]`,
+    /// `<https://...>`, bare URLs, `<a href=...>`).
     rendered_links: Vec<String>,
     /// Destinations that render as embedded images (`![...](...)`, `![...][ref]`,
     /// `<img src=...>`).
     rendered_images: Vec<String>,
+    /// Destinations referenced via other HTML `href`/`src` attributes (such as
+    /// `<a src=...>` or `<source src=...>`) that are checked for existence and
+    /// `docs.yml` listing but never credited as clickable links or image embeds.
+    other_targets: Vec<String>,
     /// Reference link labels used in text that have no matching definition.
     unresolved_refs: Vec<String>,
     /// Inline links/images or reference link definitions with invalid syntax
-    /// (for example unterminated title quotes) that Markdown renders as plain text.
+    /// (for example missing opening `[` or unterminated title quotes) that
+    /// Markdown renders as plain text.
     malformed_links: Vec<String>,
 }
 
@@ -1775,6 +1796,7 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
     let mut all_targets = Vec::new();
     let mut rendered_links = Vec::new();
     let mut rendered_images = Vec::new();
+    let mut other_targets = Vec::new();
     let mut malformed_links = Vec::new();
     let mut ref_defs: BTreeMap<String, String> = BTreeMap::new();
     let mut ref_uses: Vec<(String, bool)> = Vec::new();
@@ -1847,12 +1869,12 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         }
                         let html_dests = extract_html_tag_destinations(inner);
                         if !html_dests.is_empty() {
-                            for (dest, is_image) in html_dests {
+                            for (dest, kind) in html_dests {
                                 all_targets.push(dest.clone());
-                                if is_image {
-                                    rendered_images.push(dest);
-                                } else {
-                                    rendered_links.push(dest);
+                                match kind {
+                                    HtmlTargetKind::Link => rendered_links.push(dest),
+                                    HtmlTargetKind::Image => rendered_images.push(dest),
+                                    HtmlTargetKind::Other => other_targets.push(dest),
                                 }
                             }
                             i = i + 1 + close + 1;
@@ -1904,6 +1926,10 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         malformed_links.push(line[i..].to_owned());
                         i = start;
                         continue;
+                    } else {
+                        malformed_links.push(line[i..].to_owned());
+                        i += 2;
+                        continue;
                     }
                 }
                 // Reference link/image `[text][label]` or collapsed `[label][]`.
@@ -1922,6 +1948,10 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                             i = i + 2 + close + 1;
                             continue;
                         }
+                    } else {
+                        malformed_links.push(line[i..].to_owned());
+                        i += 2;
+                        continue;
                     }
                 }
                 if bytes[i] == b']' {
@@ -1933,7 +1963,9 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
     }
 
     // Also recognize shortcut reference links/images `[label]` / `![label]` when `label`
-    // is defined and not followed by `(`, `[`, or `:`.
+    // is defined and not followed by `(`, `[`, or `:`. Full/collapsed references
+    // (`[text][label]`, `![alt][label]`) and inline links (`[text](...)`) are skipped
+    // completely so their second `[label]` is never miscounted as a standalone shortcut link.
     if !ref_defs.is_empty() {
         let mut in_fence = false;
         for line in cleaned.lines() {
@@ -1954,12 +1986,28 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                     i += 1;
                     continue;
                 }
+                if !in_code && bytes[i] == b'\\' && i + 1 < bytes.len() {
+                    i += 2;
+                    continue;
+                }
                 if !in_code && bytes[i] == b'[' {
                     let is_image = i > 0 && bytes[i - 1] == b'!';
                     if let Some(close_rel) = line[i + 1..].find(']') {
                         let close = i + 1 + close_rel;
                         let next = bytes.get(close + 1).copied();
-                        if !matches!(next, Some(b'(' | b'[' | b':')) {
+                        if next == Some(b'[') {
+                            if let Some(label_close_rel) = line[close + 2..].find(']') {
+                                i = close + 2 + label_close_rel + 1;
+                                continue;
+                            }
+                        } else if next == Some(b'(') {
+                            if let Some((_, consumed)) =
+                                parse_link_destination_and_title(&line[close + 2..], true)
+                            {
+                                i = close + 2 + consumed;
+                                continue;
+                            }
+                        } else if next != Some(b':') {
                             let candidate = line[i + 1..close].trim().to_ascii_lowercase();
                             if ref_defs.contains_key(&candidate) {
                                 ref_uses.push((candidate, is_image));
@@ -1991,12 +2039,13 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
         all_targets,
         rendered_links,
         rendered_images,
+        other_targets,
         unresolved_refs,
         malformed_links,
     }
 }
 
-fn extract_html_tag_destinations(tag_inner: &str) -> Vec<(String, bool)> {
+fn extract_html_tag_destinations(tag_inner: &str) -> Vec<(String, HtmlTargetKind)> {
     let mut out = Vec::new();
     let trimmed = tag_inner.trim();
     if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.starts_with('!') {
@@ -2009,6 +2058,7 @@ fn extract_html_tag_destinations(tag_inner: &str) -> Vec<(String, bool)> {
         i += 1;
     }
     let tag_name = &trimmed[tag_start..i];
+    let is_anchor_tag = tag_name.eq_ignore_ascii_case("a");
     let is_img_tag = tag_name.eq_ignore_ascii_case("img");
     while i < bytes.len() {
         while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
@@ -2058,10 +2108,17 @@ fn extract_html_tag_destinations(tag_inner: &str) -> Vec<(String, bool)> {
             }
             &trimmed[val_start..i]
         };
-        if (attr_name.eq_ignore_ascii_case("href") || attr_name.eq_ignore_ascii_case("src"))
-            && !val.is_empty()
-        {
-            out.push((val.to_owned(), is_img_tag));
+        let is_href = attr_name.eq_ignore_ascii_case("href");
+        let is_src = attr_name.eq_ignore_ascii_case("src");
+        if (is_href || is_src) && !val.is_empty() {
+            let kind = if is_anchor_tag && is_href {
+                HtmlTargetKind::Link
+            } else if is_img_tag && is_src {
+                HtmlTargetKind::Image
+            } else {
+                HtmlTargetKind::Other
+            };
+            out.push((val.to_owned(), kind));
         }
     }
     out
@@ -2164,14 +2221,21 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
 
     // 6. Broken inline links (missing opening `[` or unterminated title quote) are NOT credited
     // and malformed inline page links are flagged in `malformed_links`. Also verify image embeds
-    // are tracked separately from download links.
+    // (inline and reference-style) and non-clickable HTML `<a src=...>` are tracked separately
+    // from clickable download links (`<a href=...>`, `[...](...)`, `[...][ref]`).
     let broken_inline = extract_markdown_links(
         "Download beholder-config.toml](examples/beholder-config.toml) here.\n",
     );
     assert!(
-        broken_inline.rendered_links.is_empty(),
-        "missing opening `[` must not be credited as a rendered link: {:?}",
+        broken_inline.rendered_links.is_empty() && !broken_inline.malformed_links.is_empty(),
+        "missing opening `[` must not be credited and must be reported malformed: {:?}",
         broken_inline.rendered_links
+    );
+    let broken_page_bracket = extract_markdown_links("See Installation](install.md) for setup.\n");
+    assert!(
+        broken_page_bracket.rendered_links.is_empty()
+            && !broken_page_bracket.malformed_links.is_empty(),
+        "missing opening `[` on page link must be reported in malformed_links"
     );
     let broken_title = extract_markdown_links(
         "Download [beholder-config.toml](examples/beholder-config.toml \"download) here.\n",
@@ -2205,6 +2269,49 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
     assert_eq!(
         img_download.rendered_images,
         vec!["examples/beholder-config.toml", "assets/report.png"]
+    );
+    let ref_img_download = extract_markdown_links(
+        "![beholder-config.toml][cfg]\n\n[cfg]: examples/beholder-config.toml\n",
+    );
+    assert!(
+        ref_img_download.rendered_links.is_empty(),
+        "reference-style image must not count as a clickable download link: {:?}",
+        ref_img_download.rendered_links
+    );
+    assert_eq!(
+        ref_img_download.rendered_images,
+        vec!["examples/beholder-config.toml"]
+    );
+    let ref_link_download = extract_markdown_links(
+        "[beholder-config.toml][cfg]\n\n[cfg]: examples/beholder-config.toml\n",
+    );
+    assert_eq!(
+        ref_link_download.rendered_links,
+        vec!["examples/beholder-config.toml"]
+    );
+    assert!(ref_link_download.rendered_images.is_empty());
+    let html_non_clickable = extract_markdown_links(
+        "<a src=\"examples/beholder-config.toml\">beholder-config.toml</a>\n",
+    );
+    assert!(
+        html_non_clickable.rendered_links.is_empty()
+            && html_non_clickable.rendered_images.is_empty(),
+        "HTML `<a src=...>` without href must not count as a clickable download"
+    );
+    assert_eq!(
+        html_non_clickable.all_targets,
+        vec!["examples/beholder-config.toml"]
+    );
+    assert_eq!(
+        html_non_clickable.other_targets,
+        vec!["examples/beholder-config.toml"]
+    );
+    let html_clickable = extract_markdown_links(
+        "<a href=\"examples/beholder-config.toml\">beholder-config.toml</a>\n",
+    );
+    assert_eq!(
+        html_clickable.rendered_links,
+        vec!["examples/beholder-config.toml"]
     );
     assert!(!is_image_asset("examples/beholder-config.toml"));
     assert!(is_image_asset("assets/report.png"));
