@@ -115,6 +115,36 @@ class IntentionalReleaseTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_github_action_major_tag_skips_zero_major_and_prereleases(self):
+        plan_path = ROOT / ".github/intentional/plan.json"
+        jq_dir = ROOT / ".github/actions/intentional-release"
+
+        def select_targets(version):
+            units = json.dumps([{"id": "beholder", "version": version, "tag": version}])
+            output = subprocess.check_output(
+                [
+                    "jq",
+                    "-L",
+                    str(jq_dir),
+                    "--argjson",
+                    "units",
+                    units,
+                    'include "release-targets"; release_targets($units)',
+                    str(plan_path),
+                ],
+                text=True,
+            )
+            return json.loads(output)
+
+        self.assertNotIn("github-action-major-tag", select_targets("0.2.0"))
+        self.assertNotIn("github-action-major-tag", select_targets("1.0.0-rc.1"))
+        v1_targets = select_targets("1.0.0")
+        self.assertIn("github-action-major-tag", v1_targets)
+        self.assertEqual(
+            v1_targets["github-action-major-tag"]["consumer_path"]["tag"],
+            "1",
+        )
+
     def test_hosted_ci_runs_full_gate_and_supported_platform_tests(self):
         ci = workflow("ci.yml")
         self.assertIn("pull_request", ci["on"])
@@ -122,6 +152,11 @@ class IntentionalReleaseTests(unittest.TestCase):
         self.assertEqual(ci["on"]["push"]["branches"], ["main"])
         runs = [s.get("run") for s in ci["jobs"]["ci"]["steps"]]
         self.assertTrue("task check" in runs or "task ci" in runs, runs)
+        versions = ci["jobs"]["versions"]
+        checkout_steps = [s for s in versions["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")]
+        self.assertEqual(len(checkout_steps), 1)
+        self.assertEqual(checkout_steps[0]["with"]["fetch-depth"], 0)
+        self.assertIn("intentional check", [s.get("run") for s in versions["steps"]])
         platforms = ci["jobs"]["platforms"]
         self.assertEqual(
             set(platforms["strategy"]["matrix"]["os"]),

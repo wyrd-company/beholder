@@ -323,7 +323,20 @@ tasks:
   lint:action:
     desc: Lint the action definition and the shell it runs
     cmds:
-      - actionlint
+      # GitHub accepts concurrency.queue on the intentional-release workflows, which actionlint 1.7.12 does not recognize (rhysd/actionlint#654).
+      - >-
+          actionlint -ignore 'unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"' .github/workflows/version.yml .github/workflows/release.yml .github/workflows/abandon.yml
+      - |
+          others=()
+          for f in .github/workflows/*.yml; do
+            case "$f" in
+              .github/workflows/version.yml|.github/workflows/release.yml|.github/workflows/abandon.yml) ;;
+              *) others+=("$f") ;;
+            esac
+          done
+          if [ "${#others[@]}" -gt 0 ]; then
+            actionlint "${others[@]}"
+          fi
       - shellcheck scripts/*.sh scripts/tests/*.sh scripts/release/*.sh
 
   brand:
