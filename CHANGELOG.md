@@ -4,6 +4,27 @@ Every released version has a section here, and the release workflow reads the
 section matching the tag as that release's notes. A tag with no section does not
 release.
 
+## 0.2.0
+
+### Breaking
+
+- Beholder reads and writes git through gix, a pure Rust library, instead of libgit2, so a build no longer compiles the libgit2 C library. `beholder store --fetch REMOTE` fetches the stored index over ssh, https or a local path and keeps local index commits on top of what it fetched. `beholder store --rebuild-onto TIP` rebuilds local index commits on the tip that won a push race. Beholder does not push: publish with `git push` without `+`. After a rejected push, the action's publish step rebuilds on the winning tip instead of re-running the report, and any other push failure stops the step. For library users, `Store` and the revision helpers take `gix::Repository` and `gix::ObjectId`, `Store::push` is removed, and `Store::fetch` returns `Reconciled`. Indexes stored by earlier versions read back unchanged and keep their object ids.
+
+### Features
+
+- Default the GitHub Action to reporting without publication. Add explicit index mode for publishing checked-out commits after successful CI without base/head or a report.
+- Require Rust 1.90 or later to build Beholder from source.
+- Select exact files and directory subtrees with repeated index --only options while preserving ignore exclusions and isolating partial results from full stored indexes.
+
+### Fixes
+
+- Declare macOS Apple Silicon requirement in the Homebrew formula so tapping wyrd-company/tools succeeds on Linux and Intel macOS.
+- Update tree-sitter recovery for files with syntax errors and refresh stored analysis produced by the previous parser.
+- Keep valid .gitignore rules in working trees and committed revisions when individual lines contain invalid UTF-8 or malformed patterns. Align trailing spaces, bare negation and character class matching more closely with Git.
+- Upgrade the parser runtime while preserving symbol identities and stored analysis records.
+- Upgrade SHA-256 hashing while preserving stored lowercase addresses and symbol fingerprints.
+- Verify Linux ARM64 archives and minimum-Rust compatibility on Ubuntu 26.04 ARM64.
+
 ## 0.1.1
 
 ### Fixes

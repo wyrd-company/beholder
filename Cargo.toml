@@ -9,14 +9,14 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/wyrd-company/beholder"
 rust-version = "1.90"
 
 [workspace.dependencies]
-beholder = { path = "crates/beholder", version = "0.1.1" }
+beholder = { path = "crates/beholder", version = "0.2.0" }
 anyhow = "1"
 # Pure Rust git. Two feature choices below are load-bearing and neither is the
 # obvious one.
