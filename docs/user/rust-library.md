@@ -509,33 +509,33 @@ Generated results, stored in a custom git ref.
 | variant | `Invalid::Path {path: String,}` |  |
 | variant | `Invalid::FileSet {missing: Vec<String>, extra: Vec<String>,}` | The stored analysis covers a different set of files than the source. |
 | variant | `Invalid::ContentHash {path: String,}` | A stored file's content hash does not match the source blob. |
-| method | `Meta::validate(&self, source_commit: Oid, expected: &Fingerprint) -> Result<(), Invalid>` | Check every rule that must hold before a stored result may be reused. |
+| method | `Meta::validate(&self, source_commit: gix::ObjectId, expected: &Fingerprint) -> Result<(), Invalid>` | Check every rule that must hold before a stored result may be reused. |
 | method | `Meta::validate_fingerprint(&self, expected: &Fingerprint) -> Result<(), Invalid>` | The subset of validation that does not depend on which source commit is being asked about. Used when reusing individual phase 1 results. |
 | fn | `pub fn validate_payload(analysis: &Analysis, manifest: &BTreeMap<String, String>) -> std::result::Result<(), Invalid>` | Check a stored analysis against the source it claims to describe. |
 | struct | `pub struct Reconciled` | Where a fetch or a rebuild left the local ref. |
-| field | `Reconciled.remote: Option<Oid>` | The remote's tip, or `None` when the remote has no index yet. |
-| field | `Reconciled.tip: Option<Oid>` | The local tip afterwards. |
+| field | `Reconciled.remote: Option<gix::ObjectId>` | The remote's tip, or `None` when the remote has no index yet. |
+| field | `Reconciled.tip: Option<gix::ObjectId>` | The local tip afterwards. |
 | field | `Reconciled.rebuilt: usize` | Local index commits rebuilt on top of `remote`. |
 | struct | `pub struct IndexCommit` | One entry in the index history. |
-| field | `IndexCommit.id: Oid` |  |
-| field | `IndexCommit.source_commit: Oid` |  |
+| field | `IndexCommit.id: gix::ObjectId` |  |
+| field | `IndexCommit.source_commit: gix::ObjectId` |  |
 | field | `IndexCommit.meta: Meta` |  |
 | struct | `pub struct Store<'r>` | Reads and writes beholder's custom ref. |
 | method | `Store<'r>::open(repo: &'r Repository) -> Self` | Open the default ref. |
 | method | `Store<'r>::with_ref(repo: &'r Repository, refname: &str) -> Self` |  |
 | method | `Store<'r>::with_remote(mut self, remote: impl Into<String>) -> Self` | Fetch this remote's copy of the ref before retrying a conflicted write. |
 | method | `Store<'r>::refname(&self) -> &str` |  |
-| method | `Store<'r>::tip(&self) -> Result<Option<Oid>>` | Current tip of the index ref, if the ref exists. |
+| method | `Store<'r>::tip(&self) -> Result<Option<gix::ObjectId>>` | Current tip of the index ref, if the ref exists. |
 | method | `Store<'r>::fetch(&self, remote: &str) -> Result<Reconciled>` | Fetch the remote's index and keep every local index commit on top of it. |
-| method | `Store<'r>::rebuild_onto(&self, theirs: Oid) -> Result<Reconciled>` | Rebuild the local index commits that `theirs` does not have onto it. |
+| method | `Store<'r>::rebuild_onto(&self, theirs: gix::ObjectId) -> Result<Reconciled>` | Rebuild the local index commits that `theirs` does not have onto it. |
 | method | `Store<'r>::history(&self, limit: usize) -> Result<Vec<IndexCommit>>` | Index commits from newest to oldest, following parent 1. |
-| method | `Store<'r>::find(&self, source_commit: Oid, expected: &Fingerprint, config: &crate::Config) -> Result<Option<Analysis>>` | The stored analysis of `source_commit`, if one is valid for reuse. |
+| method | `Store<'r>::find(&self, source_commit: gix::ObjectId, expected: &Fingerprint, config: &crate::Config) -> Result<Option<Analysis>>` | The stored analysis of `source_commit`, if one is valid for reuse. |
 | method | `Store<'r>::phase1_cache(&self, expected: &Fingerprint) -> Result<StoredPhase1Cache<'r>>` | A phase 1 cache backed by the stored history. |
-| method | `Store<'r>::read_analysis(&self, index_commit: Oid) -> Result<Analysis>` | Rebuild a full analysis from an index commit. |
-| method | `Store<'r>::write(&self, source_commit: Oid, analysis: &Analysis) -> Result<Oid>` | Append an index commit for `source_commit`, retrying on conflict. |
-| method | `Store<'r>::write_with_probe(&self, source_commit: Oid, analysis: &Analysis, probe: &mut dyn FnMut(usize)) -> Result<Oid>` | `Store::write` with a hook that runs after the tip is read and before the ref is updated. Exists so a concurrent writer can be simulated. |
+| method | `Store<'r>::read_analysis(&self, index_commit: gix::ObjectId) -> Result<Analysis>` | Rebuild a full analysis from an index commit. |
+| method | `Store<'r>::write(&self, source_commit: gix::ObjectId, analysis: &Analysis) -> Result<gix::ObjectId>` | Append an index commit for `source_commit`, retrying on conflict. |
+| method | `Store<'r>::write_with_probe(&self, source_commit: gix::ObjectId, analysis: &Analysis, probe: &mut dyn FnMut(usize)) -> Result<gix::ObjectId>` | `Store::write` with a hook that runs after the tip is read and before the ref is updated. Exists so a concurrent writer can be simulated. |
 | struct | `pub struct StoredPhase1Cache<'r>` | Phase 1 results read back out of the index history. |
-| use | `pub use transport::ensure_tls_provider` |  |
+| fn | `pub fn ensure_tls_provider()` | Install the TLS backend gix's https transport needs. |
 
 ## `beholder::symbol`
 

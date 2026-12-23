@@ -84,7 +84,7 @@ beholder report [OPTIONS] <BEFORE> <AFTER>
 | `--threshold` | `<THRESHOLD>` | `80` | Percentile at or above which a change is surfaced |
 | `--format` | `text`, `json`, `sarif`, `markdown` | `text` | How to render the report `text`: For a person to read `json`: The surface-agnostic report structure `sarif`: SARIF 2.1.0, for inline annotations on a review surface `markdown`: A sticky pull request comment |
 | `--use-store` |  | `false` | Read and append phase results in the beholder ref |
-| `--when-quiet` | `omit`, `note` | `omit` | What to render when nothing crossed the threshold `omit`: Render nothing. Empty output is how a surface learns to stay silent `note`: Render a body saying so, for a comment that already exists and would otherwise keep making a claim about code that has since changed |
+| `--when-quiet` | `omit`, `note` | `omit` | What to render in Markdown format when nothing crossed the threshold `omit`: Render nothing for Markdown output. Empty output is how a comment surface learns to stay silent `note`: Render a Markdown body saying so, for a comment that already exists and would otherwise keep making a claim about code that has since changed |
 
 ## `beholder render`
 
@@ -100,7 +100,7 @@ beholder render [OPTIONS]
 | --- | --- | --- | --- |
 | `--from` | `<FROM>` |  | A report written by `beholder report --format json`. Reads stdin when this is `-` or absent |
 | `--format` | `text`, `json`, `sarif`, `markdown` | `text` | How to render the report `text`: For a person to read `json`: The surface-agnostic report structure `sarif`: SARIF 2.1.0, for inline annotations on a review surface `markdown`: A sticky pull request comment |
-| `--when-quiet` | `omit`, `note` | `omit` | What to render when nothing crossed the threshold `omit`: Render nothing. Empty output is how a surface learns to stay silent `note`: Render a body saying so, for a comment that already exists and would otherwise keep making a claim about code that has since changed |
+| `--when-quiet` | `omit`, `note` | `omit` | What to render in Markdown format when nothing crossed the threshold `omit`: Render nothing for Markdown output. Empty output is how a comment surface learns to stay silent `note`: Render a Markdown body saying so, for a comment that already exists and would otherwise keep making a claim about code that has since changed |
 
 ## `beholder gitpr`
 
@@ -124,7 +124,7 @@ beholder gitpr [OPTIONS] [PR]
 | `--basis` | `raw`, `damped` | `damped` | Which fan-in to weight by |
 | `--threshold` | `<THRESHOLD>` | `80` | Percentile at or above which a change is surfaced |
 | `--format` | `text`, `json`, `sarif`, `markdown` | `text` | How to render the report `text`: For a person to read `json`: The surface-agnostic report structure `sarif`: SARIF 2.1.0, for inline annotations on a review surface `markdown`: A sticky pull request comment |
-| `--when-quiet` | `omit`, `note` | `omit` | What to render when nothing crossed the threshold `omit`: Render nothing. Empty output is how a surface learns to stay silent `note`: Render a body saying so, for a comment that already exists and would otherwise keep making a claim about code that has since changed |
+| `--when-quiet` | `omit`, `note` | `omit` | What to render in Markdown format when nothing crossed the threshold `omit`: Render nothing for Markdown output. Empty output is how a comment surface learns to stay silent `note`: Render a Markdown body saying so, for a comment that already exists and would otherwise keep making a claim about code that has since changed |
 
 ## `beholder store`
 

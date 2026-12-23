@@ -103,7 +103,7 @@ HEAD~1..HEAD  1 changed symbols, 1 above the 0th percentile  [damped fan-in]
 fan-in for rust comes from a heuristic resolver measured at precision 0.79-0.87, recall 0.87-0.97
 ```
 
-We see `clamp` listed with its complexity increase (`+4`, from `2` to `6`), its fan-in from `score`, and the Rust heuristic resolver accuracy bar. Passing `--threshold 0` shows every touched symbol even in a one-symbol change; the default threshold is the 80th percentile so larger changes surface only the riskiest edits.
+We see `clamp` listed with its complexity increase (`+4`, from `2` to `6`), its fan-in from `score`, and the Rust heuristic resolver accuracy bar. Passing `--threshold 0` shows every changed symbol with a positive risk score meeting the 0th-percentile cutoff in text output (zero-score changes are omitted from text; pass `--format json` to inspect every changed symbol including zero-score changes). The default threshold is the 80th percentile so larger changes surface only the riskiest edits.
 
 ![Terminal screenshot of beholder report HEAD~1 HEAD --threshold 0 ranking clamp with complexity +4 and fan-in 1.](assets/report.png)
 

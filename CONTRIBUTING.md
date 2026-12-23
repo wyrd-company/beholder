@@ -60,7 +60,7 @@ Run a single Rust test with `cargo test --locked -p <crate> <test_name>`. List a
 
 ## Recording the terminal captures
 
-The animated terminal recording (`docs/user/assets/demo.gif`) and ranked report screenshot (`docs/user/assets/report.png`) are generated with [VHS](https://github.com/charmbracelet/vhs) from `docs/demo/demo.tape` and `docs/demo/report.tape`. Regenerate both whenever CLI report output changes:
+The published terminal recordings (`docs/user/assets/demo.gif`, `docs/user/assets/select-files.gif`, `docs/user/assets/stored-results.gif`) and screenshots (`docs/user/assets/report.png`, `docs/user/assets/install.png`, `docs/user/assets/github-action.png`) are generated with [VHS](https://github.com/charmbracelet/vhs) from the matching tapes under `docs/demo/`. Regenerate them whenever CLI output changes:
 
 ```sh
 task demo

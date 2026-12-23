@@ -38,11 +38,19 @@ Type `cat <<'EOF' > src/lib.rs`
 Enter
 Type `pub fn clamp(value: i32, limit: i32) -> i32 {`
 Enter
-Type `    if limit <= 0 { return 0; }`
+Type `    if limit <= 0 {`
+Enter
+Type `        return 0;`
+Enter
+Type `    }`
 Enter
 Type `    if value < 0 {`
 Enter
-Type `        if value < -limit { return -limit; }`
+Type `        if value < -limit {`
+Enter
+Type `            return -limit;`
+Enter
+Type `        }`
 Enter
 Type `        return value;`
 Enter
@@ -51,6 +59,8 @@ Enter
 Type `    if value > limit { limit } else { value }`
 Enter
 Type `}`
+Enter
+Type ``
 Enter
 Type `pub fn score(value: i32) -> i32 {`
 Enter

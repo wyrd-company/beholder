@@ -300,11 +300,15 @@ tasks:
       - BEHOLDER_BLESS=1 cargo test --locked -p beholder-cli user_docs::the_generated_reference_is_committed
 
   demo:
-    desc: Record docs/user/assets/demo.gif and capture docs/user/assets/report.png with VHS
+    desc: Regenerate published terminal recordings and screenshots in docs/user/assets with VHS
     cmds:
       - cargo build --locked -p beholder-cli
       - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/demo.tape
       - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/report.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/install.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/select-files.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/github-action.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/stored-results.tape
 
   release:check:
     desc: Everything the release does that can be proved without publishing

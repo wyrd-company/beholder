@@ -28,7 +28,7 @@ Adding or removing any file can change references, degrees, or percentiles for s
 
 ## Fingerprints and cache validity
 
-`beholder::analysis::Fingerprint` captures `SCHEMA_VERSION`, `TOOL_VERSION`, the normalized `Config` fingerprint (including any `--only` / `selected_paths` selection), the compiled language table fingerprint (`lang::table_fingerprint`), and the repository-relative path rule (`PATH_RULES`). Before `Store` reuses any cached phase 1 or phase 2 record, every component of the fingerprint and every file content hash must match.
+`beholder::analysis::Fingerprint` captures `SCHEMA_VERSION`, `TOOL_VERSION`, the normalized `Config` fingerprint (including any `--only` / `selected_paths` selection), the compiled language table fingerprint (`lang::table_fingerprint`), and the repository-relative path rule (`PATH_RULES`). Phase 1 cache reuse checks each file independently by repository-relative path and Git blob SHA-256 hash under a matching fingerprint (for example, adding a new file after storing `HEAD` reuses the unchanged files and computes only the new file). Whole-analysis reuse (skipping phase 2 as well) requires the complete manifest to match: source commit, fingerprint, full file set, and every file content hash.
 
 ## Fan-in weighting and caveats
 

@@ -40,4 +40,8 @@ beholder --version
 beholder --help
 ```
 
+![Terminal screenshot of beholder --version and beholder --help listing the available subcommands.](assets/install.png)
+
+In the terminal output, `beholder --version` prints the installed version and `beholder --help` lists the available analysis, reporting, and store subcommands.
+
 Follow [Getting started](getting-started.md) to run your first index, delta, and ranked report.

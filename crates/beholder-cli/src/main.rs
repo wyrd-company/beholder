@@ -100,7 +100,7 @@ struct ReportArgs {
     /// Read and append phase results in the beholder ref.
     #[arg(long)]
     use_store: bool,
-    /// What to render when nothing crossed the threshold.
+    /// What to render in Markdown format when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
@@ -114,7 +114,7 @@ struct RenderArgs {
     /// How to render the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
-    /// What to render when nothing crossed the threshold.
+    /// What to render in Markdown format when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
@@ -131,12 +131,12 @@ enum Format {
     Markdown,
 }
 
-/// What a surface should be handed when a report has nothing to say.
+/// What a Markdown review surface should be handed when a report has nothing to say.
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum WhenQuiet {
-    /// Render nothing. Empty output is how a surface learns to stay silent.
+    /// Render nothing for Markdown output. Empty output is how a comment surface learns to stay silent.
     Omit,
-    /// Render a body saying so, for a comment that already exists and would
+    /// Render a Markdown body saying so, for a comment that already exists and would
     /// otherwise keep making a claim about code that has since changed.
     Note,
 }
@@ -172,7 +172,7 @@ struct GitprArgs {
     /// How to render the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
-    /// What to render when nothing crossed the threshold.
+    /// What to render in Markdown format when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }

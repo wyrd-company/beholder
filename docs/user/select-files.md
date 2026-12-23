@@ -35,6 +35,10 @@ To inspect the highest indentation-density files from the selected set:
 jq -r '[.density, .path] | @tsv' /tmp/beholder-selected/files.jsonl | sort -n --reverse | awk '$1 >= 50'
 ```
 
+![Terminal recording showing beholder index with --only and beholder.toml limiting the indexed files in files.jsonl.](assets/select-files.gif)
+
+In the recording, `beholder index --only src/lib` indexes only the selected subtree, and adding `beholder.toml` skips the ignored generated file on subsequent runs.
+
 ## Selection rules and trade-offs
 
 - Selectors are always relative to the repository root, even when invoked from a subdirectory. Leading `./`, repeated `/`, and trailing `/` are normalized. Absolute paths, backslashes, `..`, empty selectors, and root-only selectors are rejected.

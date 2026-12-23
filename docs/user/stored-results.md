@@ -22,9 +22,15 @@ beholder store --limit 10
 ```
 
 ```text
-refs/beholder/index
-  <index-sha>  source <head-sha>  (2 files)
+ref:     refs/beholder/index
+refspec: +refs/beholder/*:refs/beholder/*
+tip:     <index-sha>
+<index-sha> <- source <head-sha> (beholder <version>)
 ```
+
+![Terminal recording showing beholder index --store --use-store populating refs/beholder/index, beholder store printing the ref tip and source commit, and beholder index --use-store reusing cached phase 1 results.](assets/stored-results.gif)
+
+In the recording, `beholder index --store --use-store` writes the index commit, `beholder store` prints the ref name, refspec, current tip, and `<index-sha> <- source <head-sha> (beholder <version>)` history line, and a follow-up `beholder index --use-store` reuses the cached phase 1 results.
 
 `beholder index --use-store` reuses valid cached phase 1 results without writing to `refs/beholder/index`; add `--store` (`beholder index --store --use-store`) to write the completed analysis to the ref. By contrast, `beholder delta --use-store` and `beholder report --use-store` both reuse cached results and append newly generated revision analyses to `refs/beholder/index`.
 

@@ -41,6 +41,10 @@ jobs:
 
 The action stays silent when no changed symbol crosses the risk threshold. If a comment from an earlier push exists, it updates that comment so it no longer describes stale code. Beholder reports structural risk without gating the build.
 
+![Terminal screenshot of beholder report --format markdown showing the sticky pull request comment table rendered by the GitHub Action.](assets/github-action.png)
+
+In the Markdown output the action posts as a sticky pull request comment, the table lists each risky changed symbol, its location, change kind, complexity delta, and fan-in, followed by the resolver accuracy note.
+
 For fork pull requests, `GITHUB_TOKEN` is read-only. Set `comment: false` and skip SARIF upload when write permissions are unavailable; the action still writes JSON and SARIF files as step outputs. Do not use `pull_request_target` to run untrusted pull request code with write access.
 
 ## Publish stored results after `main` CI
