@@ -208,6 +208,7 @@ struct AuditArgs {
     /// Revision to walk back from.
     #[arg(default_value = "HEAD")]
     revision: String,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// How many commits back to walk.

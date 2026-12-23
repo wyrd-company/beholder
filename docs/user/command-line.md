@@ -161,6 +161,6 @@ beholder audit-identity [OPTIONS] [REVISION]
 
 | Flag | Value | Default | Description |
 | --- | --- | --- | --- |
-| `--root` | `<ROOT>` | `.` |  |
+| `--root` | `<ROOT>` | `.` | Repository root. Defaults to the current directory |
 | `--depth` | `<DEPTH>` | `30` | How many commits back to walk |
 
