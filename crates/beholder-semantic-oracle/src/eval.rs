@@ -5814,14 +5814,67 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
         }
         if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
             i += 2;
-            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                i += 1;
+            let mut cdepth = 1usize;
+            while i + 1 < bytes.len() && cdepth > 0 {
+                if bytes[i] == b'/' && bytes[i + 1] == b'*' {
+                    cdepth += 1;
+                    i += 2;
+                } else if bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                    cdepth -= 1;
+                    i += 2;
+                } else {
+                    i += 1;
+                }
             }
-            i = (i + 2).min(bytes.len());
+            if cdepth > 0 {
+                i = bytes.len();
+            }
             continue;
         }
-        // Skip string literals.
-        if b == b'"' {
+        // Skip raw string literals (`r"..."`, `r#"..."#`, `br#"..."#`, `cr#"..."#`).
+        {
+            let r_pos = if b == b'r' {
+                Some(i)
+            } else if matches!(b, b'b' | b'c') && bytes.get(i + 1) == Some(&b'r') {
+                Some(i + 1)
+            } else {
+                None
+            };
+            if let Some(rp) = r_pos {
+                let mut hashes = 0usize;
+                let mut j = rp + 1;
+                while bytes.get(j) == Some(&b'#') {
+                    hashes += 1;
+                    j += 1;
+                }
+                if bytes.get(j) == Some(&b'"') {
+                    let start = i;
+                    j += 1;
+                    while j < bytes.len() {
+                        if bytes[j] == b'"' {
+                            let mut h = 0usize;
+                            while h < hashes && bytes.get(j + 1 + h) == Some(&b'#') {
+                                h += 1;
+                            }
+                            if h == hashes {
+                                j += 1 + hashes;
+                                break;
+                            }
+                        }
+                        j += 1;
+                    }
+                    tokens.push(("\"\"".to_owned(), start));
+                    i = j;
+                    continue;
+                }
+            }
+        }
+        // Skip string literals (`"..."`, `b"..."`, `c"..."`).
+        if b == b'"' || (matches!(b, b'b' | b'c') && bytes.get(i + 1) == Some(&b'"')) {
+            let start = i;
+            if b != b'"' {
+                i += 1;
+            }
             i += 1;
             while i < bytes.len() {
                 if bytes[i] == b'\\' {
@@ -5833,7 +5886,7 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
                     i += 1;
                 }
             }
-            tokens.push(("\"\"".to_owned(), i));
+            tokens.push(("\"\"".to_owned(), start));
             continue;
         }
         // Lifetime `'a` (distinguished from char literal `'x'`).
@@ -5950,16 +6003,16 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
     // body's `{` block. Local `let` bindings take effect only after their
     // initializer terminates at `;` at depth 0, and are discarded on block exit.
     let mut scopes: Vec<Option<usize>> = vec![None];
-    let mut pending_fn_param: Option<Option<usize>> = None;
+    // `(param_binding, base_paren_depth, base_bracket_depth)` relative to the
+    // enclosing delimiters around `fn <name>` (supporting functions wrapped in
+    // `macro!(fn ...)` or `macro![fn ...]` as well as `-> [u8; 1]` return types).
+    let mut pending_fn_param: Option<(Option<usize>, usize, usize)> = None;
     let mut paren_depth = 0usize;
     let mut bracket_depth = 0usize;
     let mut k = 0;
     while k < tokens.len() {
         match tokens[k].0.as_str() {
-            "fn" if paren_depth == 0
-                && bracket_depth == 0
-                && tokens.get(k + 1).is_some_and(|(t, _)| is_ident_tok(t)) =>
-            {
+            "fn" if tokens.get(k + 1).is_some_and(|(t, _)| is_ident_tok(t)) => {
                 // Skip function name and optional generic parameter list `<...>`.
                 // `->`, `=>`, `<=`, `>=` are single tokens, and nested `()`/`[]`/`{}`
                 // inside generic bounds/const expressions are balanced so `<`/`>`
@@ -6044,25 +6097,39 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
                         }
                         m += 1;
                     }
-                    pending_fn_param = Some(param_binding);
+                    pending_fn_param = Some((param_binding, paren_depth, bracket_depth));
                     k = m;
                     continue;
                 }
             }
             "(" => paren_depth += 1,
-            ")" => paren_depth = paren_depth.saturating_sub(1),
+            ")" => {
+                paren_depth = paren_depth.saturating_sub(1);
+                if pending_fn_param.is_some_and(|(_, bp, _)| paren_depth < bp) {
+                    pending_fn_param = None;
+                }
+            }
             "[" => bracket_depth += 1,
-            "]" => bracket_depth = bracket_depth.saturating_sub(1),
+            "]" => {
+                bracket_depth = bracket_depth.saturating_sub(1);
+                if pending_fn_param.is_some_and(|(_, _, bb)| bracket_depth < bb) {
+                    pending_fn_param = None;
+                }
+            }
             "{" => {
-                let binding = if paren_depth == 0 && bracket_depth == 0 {
-                    pending_fn_param.take().flatten()
+                let binding = if pending_fn_param
+                    .is_some_and(|(_, bp, bb)| paren_depth == bp && bracket_depth == bb)
+                {
+                    pending_fn_param.take().and_then(|(b, _, _)| b)
                 } else {
                     None
                 };
                 scopes.push(binding);
             }
             "}" => {
-                if paren_depth == 0 && bracket_depth == 0 {
+                if pending_fn_param
+                    .is_some_and(|(_, bp, bb)| paren_depth == bp && bracket_depth == bb)
+                {
                     pending_fn_param = None;
                 }
                 if scopes.len() > 1 {
@@ -6070,10 +6137,11 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
                 }
             }
             ";" => {
-                // Only a top-level declaration-ending `;` (outside `[]` / `()`, so
-                // fixed-size array return types like `-> [u8; 1]` keep pending params)
-                // ends a bodyless `fn foo(...);` declaration.
-                if paren_depth == 0 && bracket_depth == 0 {
+                // Only a declaration-ending `;` at the function's own delimiter depth
+                // (not inside `-> [u8; 1]`) ends a bodyless `fn foo(...);` declaration.
+                if pending_fn_param
+                    .is_some_and(|(_, bp, bb)| paren_depth == bp && bracket_depth == bb)
+                {
                     pending_fn_param = None;
                 }
             }
