@@ -294,6 +294,11 @@ tasks:
       - rumdl fmt .
       - ryl format .
 
+  docs:generate:
+    desc: Regenerate published CLI and Rust library reference pages in docs/user
+    cmds:
+      - BEHOLDER_BLESS=1 cargo test --locked -p beholder-cli user_docs::the_generated_reference_is_committed
+
   demo:
     desc: Record the README's animated terminal demo, docs/user/assets/demo.gif, with VHS
     cmds:

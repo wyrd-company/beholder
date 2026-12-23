@@ -5,33 +5,39 @@ order: 2
 install: true
 ---
 
-Install the `beholder` command with Homebrew, Cargo, or npm.
+Install the `beholder` command-line tool with Homebrew, Cargo, or npm.
 
 ## Homebrew
 
-```bash
+Homebrew installs a prebuilt binary on macOS Apple Silicon and Linux:
+
+```sh
 brew install wyrd-company/tools/beholder
 ```
 
 ## Cargo
 
-Building from source with Cargo requires Rust 1.90 or later.
+Building from source with Cargo requires Rust 1.90 or later:
 
-```bash
+```sh
 cargo install beholder-cli
 ```
 
 ## npm
 
-```bash
+The npm package installs a launcher that downloads the checksum-verified platform binary for macOS, Linux, or Windows:
+
+```sh
 npm install --global @wyrd-company/beholder
 ```
 
-The npm package is a launcher for the platform-specific Beholder binary.
+## Verify the installation
 
-## Verify
+Confirm that `beholder` is on your `PATH`:
 
-```bash
+```sh
 beholder --version
 beholder --help
 ```
+
+Follow [Getting started](getting-started.md) to run your first index, delta, and ranked report.

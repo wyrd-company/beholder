@@ -47,6 +47,7 @@ Useful focused tasks:
 
 ```sh
 task format                 # Format Rust, Markdown, and YAML files
+task docs:generate          # Regenerate CLI and Rust library reference pages in docs/user/
 task lint                   # Run formatting checks, clippy, cargo-deny, rumdl, ryl, and workflow/script lints
 task test                   # Run the full Cargo workspace test suite
 task test:npm               # Run the npm launcher test suite

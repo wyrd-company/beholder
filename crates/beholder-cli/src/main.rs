@@ -10,6 +10,9 @@ use beholder::store::{Store, DEFAULT_REF, REFSPEC};
 use beholder::{jsonl, Config};
 use clap::{Args, Parser, Subcommand};
 
+#[cfg(test)]
+mod user_docs;
+
 #[derive(Parser)]
 #[command(name = "beholder", version, about, long_about = None)]
 struct Cli {
@@ -67,6 +70,7 @@ struct DeltaArgs {
     before: String,
     /// Revision to compare to.
     after: String,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// Read and append phase results in the beholder ref.
@@ -76,8 +80,11 @@ struct DeltaArgs {
 
 #[derive(Args)]
 struct ReportArgs {
+    /// Revision to compare from.
     before: String,
+    /// Revision to compare to.
     after: String,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// Which fan-in to weight by. Damped is the default; raw is for auditing
@@ -104,8 +111,10 @@ struct RenderArgs {
     /// this is `-` or absent.
     #[arg(long)]
     from: Option<PathBuf>,
+    /// How to render the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
+    /// What to render when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
@@ -151,20 +160,26 @@ impl From<Basis> for beholder::risk::FanInBasis {
 struct GitprArgs {
     /// Snapshot id. Defaults to the only open snapshot.
     pr: Option<String>,
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
+    /// Which fan-in to weight by.
     #[arg(long, value_enum, default_value_t = Basis::Damped)]
     basis: Basis,
+    /// Percentile at or above which a change is surfaced.
     #[arg(long, default_value_t = beholder::risk::DEFAULT_THRESHOLD)]
     threshold: f64,
+    /// How to render the report.
     #[arg(long, value_enum, default_value_t = Format::Text)]
     format: Format,
+    /// What to render when nothing crossed the threshold.
     #[arg(long, value_enum, default_value_t = WhenQuiet::Omit)]
     when_quiet: WhenQuiet,
 }
 
 #[derive(Args)]
 struct StoreArgs {
+    /// Repository root. Defaults to the current directory.
     #[arg(long, default_value = ".")]
     root: PathBuf,
     /// How many index commits to list.
