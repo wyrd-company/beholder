@@ -4206,4 +4206,129 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
         1,
         "binary bitwise AND must remain opaque"
     );
+
+    // (b8) Rust Deref wrapper vs proven reference: `(*A(B)).f()` and `fn caller(a: A) { (*a).f(); }`
+    // must NOT credit `A.f` (since `*` can invoke `Deref<Target = B>`), while `(*&A).f()`,
+    // `let a = &A; (*a).f();`, and `fn caller(a: &A) { (*a).f(); }` still credit `A.f`.
+    let mut ds_rs_deref_wrap = ds_rust_direct.clone();
+    ds_rs_deref_wrap["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 3], "end": [1, 4], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 5], "end": [1, 6], "text": "B" }, "from": "caller", "target": "B", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 9], "end": [1, 10], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_deref_wrap = eval_with_src(
+        &ds_rs_deref_wrap,
+        "(*A(B)).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 9, 1, 10),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_deref_wrap.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1,
+        "dereferencing wrapper `(*A(B)).f()` must not credit A.f"
+    );
+
+    let mut ds_rs_reborrow_wrap = ds_rust_direct.clone();
+    ds_rs_reborrow_wrap["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 4], "end": [1, 5], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 6], "end": [1, 7], "text": "B" }, "from": "caller", "target": "B", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 10], "end": [1, 11], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_reborrow_wrap = eval_with_src(
+        &ds_rs_reborrow_wrap,
+        "(&*A(B)).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 10, 1, 11),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_reborrow_wrap.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1,
+        "re-borrowing dereferenced wrapper `(&*A(B)).f()` must not credit A.f"
+    );
+
+    let mut ds_rs_param_val = ds_rust_direct.clone();
+    ds_rs_param_val["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 14], "end": [1, 15], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 24], "end": [1, 25], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_param_val = eval_with_src(
+        &ds_rs_param_val,
+        "fn caller(a: A) { (*a).f(); }\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 24, 1, 25),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_param_val.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1,
+        "dereferencing non-reference parameter `fn caller(a: A) {{ (*a).f(); }}` must not credit A.f"
+    );
+
+    let mut ds_rs_param_ref = ds_rust_direct.clone();
+    ds_rs_param_ref["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 15], "end": [1, 16], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 25], "end": [1, 26], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_param_ref = eval_with_src(
+        &ds_rs_param_ref,
+        "fn caller(a: &A) { (*a).f(); }\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 25, 1, 26),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_param_ref.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1,
+        "dereferencing reference parameter `fn caller(a: &A) {{ (*a).f(); }}` should credit A.f"
+    );
+
+    let mut ds_rs_deref_borrow = ds_rust_direct.clone();
+    ds_rs_deref_borrow["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 4], "end": [1, 5], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 7], "end": [1, 8], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_deref_borrow = eval_with_src(
+        &ds_rs_deref_borrow,
+        "(*&A).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 7, 1, 8),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_deref_borrow.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1,
+        "dereferencing immediate borrow `(*&A).f()` should credit A.f"
+    );
 }

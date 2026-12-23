@@ -5563,6 +5563,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
     }
 
     let mut unwrapped_opens: Vec<usize> = Vec::new();
+    let mut had_suffix_ctor_or_call = false;
     loop {
         skip_ws(&chars, &mut i);
         if i == 0 {
@@ -5583,6 +5584,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
                     skip_ws(&chars, &mut i);
                 }
                 if i > 0 && is_ident(chars[i - 1].2) {
+                    had_suffix_ctor_or_call = true;
                     break;
                 }
                 // Parenthesized receiver expression like `(new A()).f()` or `((T)new A()).f()`:
@@ -5598,6 +5600,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
                 if !balance_backward(&chars, &mut i, '{', '}') {
                     return SourceReceiver::Opaque;
                 }
+                had_suffix_ctor_or_call = true;
             }
             '>' => {
                 if !balance_backward(&chars, &mut i, '<', '>') {
@@ -5609,7 +5612,8 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
         }
     }
 
-    let Some((mut head_start, sl, sc, el, ec)) = collect_ident_span(&chars, i) else {
+    let head_end = i;
+    let Some((mut head_start, sl, sc, el, ec)) = collect_ident_span(&chars, head_end) else {
         return SourceReceiver::Opaque;
     };
 
@@ -5623,6 +5627,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
     };
 
     // Walk left past qualifier chains (`Ns.A` / `crate::A`) within `outer_open`.
+    let mut has_qualifier = false;
     loop {
         let mut prev = head_start;
         skip_ws(&chars, &mut prev);
@@ -5632,6 +5637,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
             if let Some((ns_start, ..)) = collect_ident_span(&chars, prev) {
                 if ns_start > outer_open {
                     head_start = ns_start;
+                    has_qualifier = true;
                     continue;
                 }
             }
@@ -5641,6 +5647,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
             if let Some((ns_start, ..)) = collect_ident_span(&chars, prev) {
                 if ns_start > outer_open {
                     head_start = ns_start;
+                    has_qualifier = true;
                     continue;
                 }
             }
@@ -5660,6 +5667,13 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
     let mut pos = head_start;
     skip_ws(&chars, &mut pos);
     let mut result = SourceReceiver::ExprHead(sl, sc, el, ec);
+    // In Rust, track the net borrow depth (`&`/`&mut` => +1, `*` => -1) and its
+    // minimum reached while scanning leftward from the head expression. A negative
+    // minimum means `*` dereferenced the head expression itself (not an inner `&`),
+    // which is only type-preserving when the head is a proven `&` reference rather
+    // than a `Deref` wrapper (such as `(*A(B)).f()` or `fn caller(a: A) { (*a).f(); }`).
+    let mut rust_borrow_depth: isize = 0;
+    let mut rust_min_borrow_depth: isize = 0;
 
     // Check for `new` (`new A(...)`) or `as` (`expr as T`) inside `outer_open`.
     if pos > outer_open + 1 {
@@ -5681,8 +5695,8 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
     // Walk leftward all the way to `outer_open` so the outermost cast or operator
     // governing the entire receiver wins (e.g. `((T)(A)x).f()` -> `T`,
     // `((T)(x as A)).f()` -> `T`, `(cond ? x : new A()).f()` -> `Opaque`),
-    // while preserving Rust unary borrows/dereferences (`(&A).f()`, `(&mut A).f()`,
-    // `(*a).f()`).
+    // while preserving Rust unary borrows (`(&A).f()`, `(&mut A).f()`) and
+    // dereferences of proven references (`(*&A).f()`, `let a = &A; (*a).f();`).
     loop {
         skip_ws(&chars, &mut pos);
         if pos <= outer_open + 1 {
@@ -5692,7 +5706,13 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
             '(' => {
                 pos -= 1;
             }
-            '&' | '*' if is_rust => {
+            '&' if is_rust => {
+                rust_borrow_depth += 1;
+                pos -= 1;
+            }
+            '*' if is_rust => {
+                rust_borrow_depth -= 1;
+                rust_min_borrow_depth = rust_min_borrow_depth.min(rust_borrow_depth);
                 pos -= 1;
             }
             ch if is_rust && is_ident(ch) => {
@@ -5704,6 +5724,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
                             let mut before_mut = kw_start;
                             skip_ws(&chars, &mut before_mut);
                             if before_mut > outer_open + 1 && chars[before_mut - 1].2 == '&' {
+                                rust_borrow_depth += 1;
                                 pos = before_mut - 1;
                                 accepted_mut_borrow = true;
                             }
@@ -5753,7 +5774,207 @@ fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> So
         }
     }
 
+    if is_rust && rust_min_borrow_depth < 0 && matches!(result, SourceReceiver::ExprHead(..)) {
+        let required_refs = (-rust_min_borrow_depth) as usize;
+        if had_suffix_ctor_or_call || has_qualifier {
+            return SourceReceiver::Opaque;
+        }
+        let head_ident: String = chars[head_start..head_end].iter().map(|c| c.2).collect();
+        if rust_binding_ref_depth(&chars[..outer_open], &head_ident) < required_refs {
+            return SourceReceiver::Opaque;
+        }
+    }
+
     result
+}
+
+/// Counts the leading Rust `&` reference depth of the most recent binding of
+/// `ident` before `outer_open` (either `let [mut] ident [: &...] = &...` or a
+/// parameter `ident: &...`). Returns `0` when no binding is found, when the
+/// binding is a non-reference value (such as `a: A` or `let a = A(B)`), or when
+/// the reference wraps a trait object (`&dyn ...`) or deref expression (`&*...`).
+fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize {
+    let text: String = prefix.iter().map(|c| c.2).collect();
+    let bytes = text.as_bytes();
+    let mut tokens: Vec<(String, usize)> = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b.is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+        // Skip `//` line comments and `/* ... */` block comments.
+        if b == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            i += 2;
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if b == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+            continue;
+        }
+        // Skip string literals.
+        if b == b'"' {
+            i += 1;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                } else if bytes[i] == b'"' {
+                    i += 1;
+                    break;
+                } else {
+                    i += 1;
+                }
+            }
+            tokens.push(("\"\"".to_owned(), i));
+            continue;
+        }
+        // Lifetime `'a` (distinguished from char literal `'x'`).
+        if b == b'\'' {
+            let start = i;
+            i += 1;
+            if i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_') {
+                let mut end = i;
+                while end < bytes.len()
+                    && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_')
+                {
+                    end += 1;
+                }
+                if bytes.get(end) != Some(&b'\'') {
+                    tokens.push((text[start..end].to_owned(), start));
+                    i = end;
+                    continue;
+                }
+            }
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i = (i + 2).min(bytes.len());
+                } else if bytes[i] == b'\'' {
+                    i += 1;
+                    break;
+                } else {
+                    i += 1;
+                }
+            }
+            tokens.push(("''".to_owned(), start));
+            continue;
+        }
+        // Identifier or raw identifier `r#foo`.
+        if b == b'r'
+            && bytes.get(i + 1) == Some(&b'#')
+            && bytes
+                .get(i + 2)
+                .is_some_and(|c| c.is_ascii_alphabetic() || *c == b'_')
+        {
+            let start = i;
+            i += 2;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            tokens.push((text[start..i].to_owned(), start));
+            continue;
+        }
+        if b.is_ascii_alphabetic() || b == b'_' {
+            let start = i;
+            while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+                i += 1;
+            }
+            tokens.push((text[start..i].to_owned(), start));
+            continue;
+        }
+        // Multi-char punctuation `::` and `&&`.
+        if b == b':' && bytes.get(i + 1) == Some(&b':') {
+            tokens.push(("::".to_owned(), i));
+            i += 2;
+            continue;
+        }
+        if b == b'&' && bytes.get(i + 1) == Some(&b'&') {
+            // Split `&&` into two `&` tokens so `&&A` and `&&T` count as depth 2.
+            tokens.push(("&".to_owned(), i));
+            tokens.push(("&".to_owned(), i + 1));
+            i += 2;
+            continue;
+        }
+        let ch = text[i..].chars().next().unwrap();
+        tokens.push((ch.to_string(), i));
+        i += ch.len_utf8();
+    }
+
+    let count_ref_tokens = |mut idx: usize, is_type: bool| -> usize {
+        let mut depth = 0usize;
+        while idx < tokens.len() && tokens[idx].0 == "&" {
+            depth += 1;
+            idx += 1;
+            if is_type && idx < tokens.len() && tokens[idx].0.starts_with('\'') {
+                idx += 1;
+            }
+            if idx < tokens.len() && tokens[idx].0 == "mut" {
+                idx += 1;
+            }
+        }
+        if depth == 0 {
+            return 0;
+        }
+        // Reject `&dyn Trait` (trait object) and `&*wrapper` / `&(*wrapper)` (re-borrow of a Deref).
+        while idx < tokens.len() && tokens[idx].0 == "(" {
+            idx += 1;
+        }
+        if let Some((next, _)) = tokens.get(idx) {
+            if next == "dyn" || next == "*" || next == "raw" {
+                return 0;
+            }
+        }
+        depth
+    };
+
+    // Scope the binding lookup to the enclosing `fn` when one precedes `outer_open`
+    // so bindings in earlier functions or struct definitions cannot leak in.
+    let start_k = tokens.iter().rposition(|(tok, _)| tok == "fn").unwrap_or(0);
+    let mut last_depth: Option<usize> = None;
+    let mut k = start_k;
+    while k < tokens.len() {
+        // Pattern 1: `let [mut] <ident> [: <ty>] = <expr>`
+        if tokens[k].0 == "let" {
+            let mut m = k + 1;
+            if m < tokens.len() && tokens[m].0 == "mut" {
+                m += 1;
+            }
+            if m < tokens.len() && tokens[m].0 == ident {
+                let mut after = m + 1;
+                if after < tokens.len() && tokens[after].0 == ":" {
+                    last_depth = Some(count_ref_tokens(after + 1, true));
+                } else {
+                    while after < tokens.len() && tokens[after].0 != "=" && tokens[after].0 != ";" {
+                        after += 1;
+                    }
+                    if after < tokens.len() && tokens[after].0 == "=" {
+                        last_depth = Some(count_ref_tokens(after + 1, false));
+                    }
+                }
+            }
+        }
+        // Pattern 2: parameter `<ident> : <ty>` preceded by `(`, `,`, or `mut` after `(`/`,`.
+        if tokens[k].0 == ident && k + 2 < tokens.len() && tokens[k + 1].0 == ":" {
+            let is_param_pos = if k > 0 && matches!(tokens[k - 1].0.as_str(), "(" | ",") {
+                true
+            } else {
+                k > 1 && tokens[k - 1].0 == "mut" && matches!(tokens[k - 2].0.as_str(), "(" | ",")
+            };
+            if is_param_pos {
+                last_depth = Some(count_ref_tokens(k + 2, true));
+            }
+        }
+        k += 1;
+    }
+
+    last_depth.unwrap_or(0)
 }
 
 fn value_has_stale_locator(v: &Value, stale_docs: &BTreeSet<String>) -> bool {
