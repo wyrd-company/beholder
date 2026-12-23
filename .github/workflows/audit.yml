@@ -10,11 +10,15 @@ on:
   push:
     branches: [main]
     paths:
+      - Cargo.toml
+      - crates/*/Cargo.toml
       - Cargo.lock
       - .cargo/audit.toml
       - .github/workflows/audit.yml
   pull_request:
     paths:
+      - Cargo.toml
+      - crates/*/Cargo.toml
       - Cargo.lock
       - .cargo/audit.toml
       - .github/workflows/audit.yml

@@ -6,7 +6,7 @@ Open an issue at [wyrd-company/beholder](https://github.com/wyrd-company/beholde
 
 ## Setting up
 
-Install Rust 1.90 or later, Node.js (for the `npm/` launcher tests), Python 3 (for script tests), [Task](https://taskfile.dev), [Lefthook](https://lefthook.dev), [rumdl](https://rumdl.dev), [ryl](https://github.com/owenlamont/ryl), and `cargo-deny`.
+Install Rust 1.90 or later with the `rustfmt` and `clippy` components, Node.js (for the `npm/` launcher tests), Python 3.11 or later (for `tomllib` and script tests), [Task](https://taskfile.dev), [Lefthook](https://lefthook.dev), [rumdl](https://rumdl.dev), [ryl](https://github.com/owenlamont/ryl), `cargo-deny`, [actionlint](https://github.com/rhysd/actionlint), [ShellCheck](https://www.shellcheck.net), [yq](https://github.com/mikefarah/yq) v4, and [jq](https://jqlang.org).
 
 Install the Git hooks from the repository root:
 

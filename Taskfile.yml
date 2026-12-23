@@ -263,7 +263,7 @@ tasks:
     cmds:
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets --locked -- -D warnings
-      - cargo deny --log-level error check licenses bans sources
+      - cargo deny --frozen --log-level error check licenses bans sources
       - rumdl check .
       - ryl check .
       - ryl format --check .

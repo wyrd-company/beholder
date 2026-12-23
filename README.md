@@ -11,9 +11,9 @@
   </picture>
 </h1>
 
-Beholder is a structural code index that answers two questions: what is risky, and what depends on what.
+Structural code index: symbols, complexity, and change-scoped risk.
 
-Metrics are views over the index, not an aggregate maintainability grade or a build gate.
+Beholder answers two questions about a codebase: what is risky, and what depends on what. Metrics are views over the index, not an aggregate maintainability grade or a build gate.
 
 ![Terminal recording showing beholder index, beholder delta, and beholder report ranking a changed Rust function by complexity delta and fan-in.](docs/user/assets/demo.gif)
 
@@ -64,11 +64,16 @@ beholder delta HEAD~1 HEAD
 beholder report HEAD~1 HEAD
 ```
 
-`beholder index` writes `symbols.jsonl`, `files.jsonl`, and `edges.jsonl` in the current directory. `beholder delta` prints changed symbols as JSON Lines, and `beholder report` ranks touched symbols from highest risk percentile down.
+`beholder index` writes `symbols.jsonl`, `files.jsonl`, and `edges.jsonl` at the repository root. `beholder delta` prints changed symbols as JSON Lines, and `beholder report` ranks touched symbols from highest risk percentile down.
 
-To run Beholder on pull requests, add the GitHub Action:
+To run Beholder on pull requests, save this workflow as `.github/workflows/beholder.yml`:
 
 ```yaml
+name: beholder
+
+on:
+  pull_request:
+
 permissions:
   contents: read
   pull-requests: write
@@ -88,7 +93,7 @@ jobs:
           sarif_file: ${{ steps.beholder.outputs.sarif }}
 ```
 
-Read the full [documentation on wyrd.foo](https://wyrd.foo/docs/beholder) for tutorials, command and library references, stored-index workflows, and GitHub Action options.
+Read the full [documentation on wyrd.foo](https://wyrd.foo/docs/beholder) for the overview, installation options, command usage, GitHub Action setup, and stored-results workflows.
 
 ## Credits
 
