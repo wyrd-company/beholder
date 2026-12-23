@@ -11,11 +11,7 @@ relationships:
     - semantic-oracle-profile-rust
     - semantic-oracle-profile-typescript
 objective: >-
-  Make the public API of a distribution state what a consumer depends on: the
-  members a consumer can name and the signature of each member. The Beholder
-  library then lets a consumer know that a public API changed by comparing two
-  snapshots, and the semantic-oracle corpus measures how accurate those
-  snapshots are.
+  Make the public API of a distribution state what a consumer depends on: the members a consumer can name and the signature of each member. The Beholder library then lets a consumer know that a public API changed by comparing two snapshots, and the semantic-oracle corpus measures how accurate those snapshots are.
 background:
   current-design: |
     The model's "Public API membership" section states that an external
@@ -41,25 +37,15 @@ background:
     - A comparison of symbol fingerprints reports a body edit as a change and cannot report a change that a declaration's text does not show.
 design-challenges:
   no-false-changes: >-
-    A reformat, a renamed import, a qualified name, or a second spelling of one
-    type does not change what a consumer depends on. A comparison reports none
-    of these.
+    A reformat, a renamed import, a qualified name, or a second spelling of one type does not change what a consumer depends on. A comparison reports none of these.
   no-missed-changes: >-
-    A declaration whose text is unchanged can still change: the import selects
-    another type of the same name, a private constant moves a public constant's
-    value, a body edit moves an inferred return type, or a private field removes an
-    auto trait. A comparison reports these.
+    A declaration whose text is unchanged can still change: the import selects another type of the same name, a private constant moves a public constant's value, a body edit moves an inferred return type, or a private field removes an auto trait. A comparison reports these.
   six-languages: >-
-    The six languages have different type syntax, parameter forms and inference
-    rules. One fact form carries them without a type grammar per language in
-    the model.
+    The six languages have different type syntax, parameter forms and inference rules. One fact form carries them without a type grammar per language in the model.
   independence: >-
-    Facts come from source, build configuration, language specifications and
-    reference compilers. SCIP, Beholder and other evaluated indexers are never
-    an input, including for inferred types.
+    Facts come from source, build configuration, language specifications and reference compilers. SCIP, Beholder and other evaluated indexers are never an input, including for inferred types.
   bounded-cost: >-
-    The facts cover what a consumer depends on, and 84 answer keys stay
-    authorable and reviewable. A reviewer checks most facts mechanically.
+    The facts cover what a consumer depends on, and 84 answer keys stay authorable and reviewable. A reviewer checks most facts mechanically.
 proposed-design:
   high-level-overview: |
     The public API of a distribution in a context is its members and their
