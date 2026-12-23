@@ -233,21 +233,40 @@ function extractExecutable(archive, target, destination, options = {}) {
   }
 }
 
+function stagedFilesDirectory(environment = process.env, cwd = process.cwd()) {
+  const value = environment.INTENTIONAL_RELEASE_FILES;
+  if (!value) {
+    return null;
+  }
+  const base = environment.INIT_CWD || cwd;
+  return path.resolve(base, value);
+}
+
 async function install(options = {}) {
   const packageRoot = options.packageRoot || __dirname;
   const packageMetadata = options.packageMetadata || require("./package.json");
   const target = options.target || selectTarget();
-  const urls = releaseUrls(packageMetadata.version, target);
+  const environment = options.environment || process.env;
+  const staged = stagedFilesDirectory(environment, options.cwd);
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "beholder-install-"));
-  const checksumFile = path.join(temporaryDirectory, "SHA256SUMS");
-  const archive = path.join(temporaryDirectory, target.asset);
   const nativeName = process.platform === "win32" ? "beholder-native.exe" : "beholder-native";
   const destination = path.join(packageRoot, "bin", nativeName);
 
   try {
-    console.log(`beholder: downloading ${target.asset}`);
-    await (options.download || download)(urls.checksums, checksumFile);
-    await (options.download || download)(urls.archive, archive);
+    let checksumFile;
+    let archive;
+    if (staged) {
+      checksumFile = path.join(staged, "SHA256SUMS");
+      archive = path.join(staged, target.asset);
+      console.log(`beholder: installing ${target.asset} from staged release files`);
+    } else {
+      const urls = releaseUrls(packageMetadata.version, target);
+      checksumFile = path.join(temporaryDirectory, "SHA256SUMS");
+      archive = path.join(temporaryDirectory, target.asset);
+      console.log(`beholder: downloading ${target.asset}`);
+      await (options.download || download)(urls.checksums, checksumFile);
+      await (options.download || download)(urls.archive, archive);
+    }
     const expected = parseChecksum(fs.readFileSync(checksumFile, "utf8"), target.asset);
     verifyChecksum(archive, expected);
     (options.extractExecutable || extractExecutable)(archive, target, destination);
@@ -280,6 +299,7 @@ module.exports = {
   parseChecksum,
   releaseUrls,
   selectTarget,
+  stagedFilesDirectory,
   validateArchiveEntries,
   verifyChecksum,
 };
