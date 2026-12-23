@@ -4331,4 +4331,60 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
         1,
         "dereferencing immediate borrow `(*&A).f()` should credit A.f"
     );
+
+    // (b9) Rust lexical shadowing, block exit, and function pointer parameters:
+    // - `fn caller(a: &A) { let a = (*a).f(); }` -> `a` is still `&A` during initializer -> credits `A.f`
+    // - `fn caller(a: A) { let a = &(*a).f(); }` -> `a` is still `A` (wrapper) -> rejects `A.f`
+    // - `fn caller(a: A) { { let a = &a; } (*a).f(); }` -> inner block exited -> rejects `A.f`
+    // - `fn caller(a: &A, cb: fn()) { (*a).f(); }` -> `fn()` param does not erase `a: &A` -> credits `A.f`
+    for (src, a_col, f_col, expect_equiv) in [
+        (
+            "fn caller(a: &A) { let a = (*a).f(); }\n",
+            15usize,
+            33usize,
+            true,
+        ),
+        ("fn caller(a: A) { let a = &(*a).f(); }\n", 14, 33, false),
+        (
+            "fn caller(a: A) { { let a = &a; } (*a).f(); }\n",
+            14,
+            40,
+            false,
+        ),
+        ("fn caller(a: &A, cb: fn()) { (*a).f(); }\n", 15, 35, true),
+    ] {
+        let mut ds_rs_scope = ds_rust_direct.clone();
+        ds_rs_scope["references"] = json!([
+            { "at": { "path": "src/a.txt", "start": [1, a_col], "end": [1, a_col + 1], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+            { "at": { "path": "src/a.txt", "start": [1, f_col], "end": [1, f_col + 1], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+        ]);
+        let rep_scope = eval_with_src(
+            &ds_rs_scope,
+            src,
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, f_col, 1, f_col + 1),
+                target: id("A.f"),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        if expect_equiv {
+            assert_eq!(
+                rep_scope.groupings.by_fact_kind["reference"]
+                    .counts
+                    .equivalent,
+                1,
+                "expected A.f credit for `{src}`"
+            );
+        } else {
+            assert_eq!(
+                rep_scope.groupings.by_fact_kind["reference"]
+                    .counts
+                    .wrong_target,
+                1,
+                "expected A.f rejection for `{src}`"
+            );
+        }
+    }
 }

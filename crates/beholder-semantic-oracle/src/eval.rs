@@ -5934,47 +5934,170 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
         depth
     };
 
-    // Scope the binding lookup to the enclosing `fn` when one precedes `outer_open`
-    // so bindings in earlier functions or struct definitions cannot leak in.
-    let start_k = tokens.iter().rposition(|(tok, _)| tok == "fn").unwrap_or(0);
-    let mut last_depth: Option<usize> = None;
-    let mut k = start_k;
+    let is_ident_tok = |tok: &str| -> bool {
+        tok.starts_with("r#")
+            || tok
+                .bytes()
+                .next()
+                .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+    };
+
+    // Maintain a lexical block scope stack (`{` pushes, `}` pops). Function
+    // declarations (`fn <name>`) parse only top-level parameters at paren depth 1
+    // (ignoring `fn(...)` function-pointer types) and attach them to the function
+    // body's `{` block. Local `let` bindings take effect only after their
+    // initializer terminates at `;` at depth 0, and are discarded on block exit.
+    let mut scopes: Vec<Option<usize>> = vec![None];
+    let mut pending_fn_param: Option<Option<usize>> = None;
+    let mut k = 0;
     while k < tokens.len() {
-        // Pattern 1: `let [mut] <ident> [: <ty>] = <expr>`
-        if tokens[k].0 == "let" {
-            let mut m = k + 1;
-            if m < tokens.len() && tokens[m].0 == "mut" {
-                m += 1;
-            }
-            if m < tokens.len() && tokens[m].0 == ident {
-                let mut after = m + 1;
-                if after < tokens.len() && tokens[after].0 == ":" {
-                    last_depth = Some(count_ref_tokens(after + 1, true));
-                } else {
-                    while after < tokens.len() && tokens[after].0 != "=" && tokens[after].0 != ";" {
-                        after += 1;
+        match tokens[k].0.as_str() {
+            "fn" if tokens.get(k + 1).is_some_and(|(t, _)| is_ident_tok(t)) => {
+                // Skip function name and optional generic parameter list `<...>`.
+                let mut m = k + 2;
+                if m < tokens.len() && tokens[m].0 == "<" {
+                    let mut gdepth = 0usize;
+                    while m < tokens.len() {
+                        if tokens[m].0 == "<" {
+                            gdepth += 1;
+                        } else if tokens[m].0 == ">" {
+                            gdepth -= 1;
+                            if gdepth == 0 {
+                                m += 1;
+                                break;
+                            }
+                        }
+                        m += 1;
                     }
-                    if after < tokens.len() && tokens[after].0 == "=" {
-                        last_depth = Some(count_ref_tokens(after + 1, false));
+                }
+                if m < tokens.len() && tokens[m].0 == "(" {
+                    // Parse top-level parameters at paren depth 1.
+                    let mut pdepth = 0usize;
+                    let mut adepth = 0usize;
+                    let mut bdepth = 0usize;
+                    let mut param_binding: Option<usize> = None;
+                    let mut at_param_start = false;
+                    while m < tokens.len() {
+                        let tok = tokens[m].0.as_str();
+                        if tok == "(" {
+                            pdepth += 1;
+                            if pdepth == 1 {
+                                at_param_start = true;
+                            }
+                            m += 1;
+                            continue;
+                        }
+                        if tok == ")" {
+                            pdepth = pdepth.saturating_sub(1);
+                            m += 1;
+                            if pdepth == 0 {
+                                break;
+                            }
+                            continue;
+                        }
+                        if pdepth == 1 && adepth == 0 && bdepth == 0 {
+                            if tok == "," {
+                                at_param_start = true;
+                                m += 1;
+                                continue;
+                            }
+                            if at_param_start {
+                                at_param_start = false;
+                                let mut p = m;
+                                if tokens.get(p).is_some_and(|(t, _)| t == "mut") {
+                                    p += 1;
+                                }
+                                if tokens.get(p).is_some_and(|(t, _)| t == ident)
+                                    && tokens.get(p + 1).is_some_and(|(t, _)| t == ":")
+                                {
+                                    param_binding = Some(count_ref_tokens(p + 2, true));
+                                }
+                            }
+                        }
+                        match tok {
+                            "<" => adepth += 1,
+                            ">" => adepth = adepth.saturating_sub(1),
+                            "[" => bdepth += 1,
+                            "]" => bdepth = bdepth.saturating_sub(1),
+                            _ => {}
+                        }
+                        m += 1;
+                    }
+                    pending_fn_param = Some(param_binding);
+                    k = m;
+                    continue;
+                }
+            }
+            "{" => {
+                scopes.push(pending_fn_param.take().flatten());
+            }
+            "}" => {
+                pending_fn_param = None;
+                if scopes.len() > 1 {
+                    scopes.pop();
+                }
+            }
+            ";" => {
+                // Bodyless `fn foo(...);` declaration ends without opening a block.
+                pending_fn_param = None;
+            }
+            "let" => {
+                let mut m = k + 1;
+                if m < tokens.len() && tokens[m].0 == "mut" {
+                    m += 1;
+                }
+                if m < tokens.len() && tokens[m].0 == ident {
+                    let after_ident = m + 1;
+                    let mut depth = 0usize;
+                    let mut has_binding_syntax = false;
+                    if after_ident < tokens.len() && tokens[after_ident].0 == ":" {
+                        depth = count_ref_tokens(after_ident + 1, true);
+                        has_binding_syntax = true;
+                    } else if after_ident < tokens.len() && tokens[after_ident].0 == "=" {
+                        depth = count_ref_tokens(after_ident + 1, false);
+                        has_binding_syntax = true;
+                    } else if after_ident < tokens.len() && tokens[after_ident].0 == ";" {
+                        depth = 0;
+                        has_binding_syntax = true;
+                    }
+                    if has_binding_syntax {
+                        // A local `let` binding only becomes visible AFTER its
+                        // initializer completes at `;` at brace/paren/bracket depth 0.
+                        let mut scan = after_ident;
+                        let mut brace_d = 0usize;
+                        let mut paren_d = 0usize;
+                        let mut bracket_d = 0usize;
+                        let mut finished_at: Option<usize> = None;
+                        while scan < tokens.len() {
+                            match tokens[scan].0.as_str() {
+                                "{" => brace_d += 1,
+                                "}" => brace_d = brace_d.saturating_sub(1),
+                                "(" => paren_d += 1,
+                                ")" => paren_d = paren_d.saturating_sub(1),
+                                "[" => bracket_d += 1,
+                                "]" => bracket_d = bracket_d.saturating_sub(1),
+                                ";" if brace_d == 0 && paren_d == 0 && bracket_d == 0 => {
+                                    finished_at = Some(scan);
+                                    break;
+                                }
+                                _ => {}
+                            }
+                            scan += 1;
+                        }
+                        if let Some(semi) = finished_at {
+                            *scopes.last_mut().unwrap() = Some(depth);
+                            k = semi + 1;
+                            continue;
+                        }
                     }
                 }
             }
-        }
-        // Pattern 2: parameter `<ident> : <ty>` preceded by `(`, `,`, or `mut` after `(`/`,`.
-        if tokens[k].0 == ident && k + 2 < tokens.len() && tokens[k + 1].0 == ":" {
-            let is_param_pos = if k > 0 && matches!(tokens[k - 1].0.as_str(), "(" | ",") {
-                true
-            } else {
-                k > 1 && tokens[k - 1].0 == "mut" && matches!(tokens[k - 2].0.as_str(), "(" | ",")
-            };
-            if is_param_pos {
-                last_depth = Some(count_ref_tokens(k + 2, true));
-            }
+            _ => {}
         }
         k += 1;
     }
 
-    last_depth.unwrap_or(0)
+    scopes.iter().rev().find_map(|&s| s).unwrap_or(0)
 }
 
 fn value_has_stale_locator(v: &Value, stale_docs: &BTreeSet<String>) -> bool {
