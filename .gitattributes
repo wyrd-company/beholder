@@ -1,8 +1,9 @@
 # Store text with LF line endings in the repository.
 * text=auto
 
-# Scripts keep LF on every platform, or they fail to run.
+# Scripts and the Intentional release model keep LF on every platform.
 *.sh text eol=lf
+.intentional/release-model.json text eol=lf
 
 # Semantic-oracle fixture projects: datasets record SHA-256 digests and
 # locators of the exact bytes, so no checkout may convert line endings.

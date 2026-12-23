@@ -39,6 +39,7 @@ release-units:
     path: docs/user
     depends-on:
       - beholder
+    release-record: none
     projections:
       - adapter: yaml
         file: docs.yml
