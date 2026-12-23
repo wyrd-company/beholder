@@ -209,8 +209,16 @@ pub fn adapt_index(
             };
 
             if is_def {
+                // Per the Rust profile, a crate root entity (`path: <crate>`,
+                // emitted by rust-analyzer as `crate/` spanning the root file)
+                // has no definition site (`definitions: []`), so omit `at`.
+                let at = if is_rust_crate_root_symbol(&occ.symbol, language) {
+                    None
+                } else {
+                    Some(site)
+                };
                 observations.push(Observation::Definition {
-                    at: Some(site),
+                    at,
                     entity,
                     out_of_profile: is_local,
                 });
@@ -729,6 +737,23 @@ fn format_descriptor_segment(desc: &ScipDescriptor, language: &str) -> String {
     }
 }
 
+fn is_rust_crate_root_symbol(symbol: &str, language: &str) -> bool {
+    if language != "rust" {
+        return false;
+    }
+    let Some(parsed) = parse_scip_symbol(symbol) else {
+        return false;
+    };
+    parsed.descriptors.is_empty()
+        || matches!(
+            parsed.descriptors.as_slice(),
+            [ScipDescriptor {
+                name,
+                kind: ScipDescriptorKind::Namespace,
+            }] if name == "crate"
+        )
+}
+
 fn format_descriptors_and_unit(
     package_name: &str,
     descriptors: &[ScipDescriptor],
@@ -738,7 +763,18 @@ fn format_descriptors_and_unit(
     match language {
         "rust" => {
             let crate_name = package_name.replace('-', "_");
-            let segments: Vec<String> = descriptors
+            // rust-analyzer emits the crate root as a `crate/` namespace descriptor
+            // (`rust-analyzer cargo <pkg> <ver> crate/`). Strip a leading `crate/`
+            // namespace marker so the crate root maps to `<crate_name>` (matching
+            // the Rust profile) and items under `crate/` map to `<crate_name>::<item>`.
+            let trimmed = match descriptors.first() {
+                Some(ScipDescriptor {
+                    name,
+                    kind: ScipDescriptorKind::Namespace,
+                }) if name == "crate" => &descriptors[1..],
+                _ => descriptors,
+            };
+            let segments: Vec<String> = trimmed
                 .iter()
                 .map(|d| format_descriptor_segment(d, language))
                 .collect();
