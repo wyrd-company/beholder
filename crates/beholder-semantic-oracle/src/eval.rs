@@ -1831,7 +1831,20 @@ impl DatasetIndex {
     fn ref_receiver_type(&self, r: &ContextRefInfo) -> Option<String> {
         let target = r.target.as_deref()?;
         match r.role.as_str() {
-            "construct" | "qualifier" | "type" => self
+            "construct" => self.entities.get(target).and_then(|e| {
+                if e.kind == "type" {
+                    Some(e.id.clone())
+                } else if e.language_kind.as_deref() == Some("constructor") {
+                    e.parent
+                        .as_deref()
+                        .and_then(|p| self.entities.get(p))
+                        .filter(|p| p.kind == "type")
+                        .map(|p| p.id.clone())
+                } else {
+                    None
+                }
+            }),
+            "qualifier" | "type" => self
                 .entities
                 .get(target)
                 .filter(|e| e.kind == "type")
@@ -1851,7 +1864,13 @@ impl DatasetIndex {
         from: &str,
         expected_target: &str,
     ) -> Option<String> {
-        // Tier 1: direct preceding receiver reference on the same line.
+        // Tier 1: directly adjacent receiver expression on the same line whose
+        // column gap cannot hide an intervening statement separator + local receiver:
+        // - `a.f` (`read`/`read-write`, gap == 1 for `.`)
+        // - `A::f` / `A.f` (`qualifier`, gap == 1 for `.` or 2 for `::`)
+        // - `make().f` (`call`, gap == 3 for `().`)
+        // - C# `new A().f` / `new A{}.f` (`construct`, gap == 3 for `().` / `{}.`;
+        //   a separate statement `new A();b.f` needs at least 5 columns `();b.`).
         let same_line_preceding = self
             .context_refs
             .iter()
@@ -1863,15 +1882,25 @@ impl DatasetIndex {
             })
             .max_by_key(|r| r.site.end_col);
         if let Some(prev) = same_line_preceding {
-            // Authoritative when present on the call line: either resolves to a
-            // concrete receiver type or leaves the receiver un-evidenced.
-            return self.ref_receiver_type(prev);
+            let gap = call_site.start_col.saturating_sub(prev.site.end_col);
+            let directly_attached = match prev.role.as_str() {
+                "read" | "read-write" => gap == 1,
+                "qualifier" => gap == 1 || gap == 2,
+                "call" => gap == 3,
+                "construct" if self.language == "csharp" => gap == 3,
+                _ => false,
+            };
+            if directly_attached {
+                return self.ref_receiver_type(prev);
+            }
         }
 
-        // Tier 2: when the call line has no preceding reference (e.g. an untracked
-        // local receiver `c.area()`), accept a unique prior subtype/implementor
-        // referenced in `from` strictly before `call_site`. If the trait/base type
-        // itself or multiple candidate types appear, the receiver is ambiguous.
+        // Tier 2: when no directly attached receiver expression sits immediately
+        // before `call_site`, accept a unique prior subtype/implementor referenced
+        // in `from` strictly before `call_site` (e.g. `let c = Circle { .. }; c.area()`).
+        // If the trait/base type itself or multiple candidate types appear in `from`
+        // (such as `let b = B; let _ = A; b.f();`), the receiver is ambiguous and
+        // remains uncredited.
         let expected_owner = self
             .entities
             .get(expected_target)
@@ -2117,6 +2146,7 @@ pub fn evaluate(dataset: &Value, observations: &ObservationSet) -> Result<Evalua
         ctx,
         caps,
         &observations.observations,
+        &stale_docs,
         &mut rec,
     );
 
@@ -2244,6 +2274,21 @@ fn eval_memberships(
         }
     }
 
+    // Keep unsupported membership facts out of pairing (preserving stale precedence).
+    if !caps.supports_form(ObservationForm::Membership) {
+        for f in &mut facts {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                format!("{}@{}", f.path, f.unit),
+                None,
+                Some(f.unit.clone()),
+                None,
+            );
+        }
+    }
+
     // Pass 1: exact
     for (i, (path, _, resolved_unit)) in obs_list.iter().enumerate() {
         if obs_done[i] {
@@ -2328,16 +2373,11 @@ fn eval_memberships(
         }
     }
 
-    // Pass 3: remainder
+    // Pass 3: remainder (unsupported facts were already recorded before Pass 1)
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_form(ObservationForm::Membership) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 format!("{}@{}", f.path, f.unit),
                 None,
@@ -2548,7 +2588,34 @@ fn eval_definitions(
         }
     }
 
-    // Pass 1: exact (prefer literal span match, then approved alternate span e.g. r#name / @name)
+    // Keep unsupported definition facts out of pairing (preserving stale precedence).
+    if !caps.supports_form(ObservationForm::Definition) {
+        for f in &mut facts {
+            f.paired = true;
+            let key = match &f.site {
+                Some(s) => format!("{}@{}", f.entity_id, s.display_compact()),
+                None => f.entity_id.clone(),
+            };
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                key,
+                None,
+                Some(f.entity_id.clone()),
+                None,
+            );
+        }
+    }
+
+    let def_allows_quote_span = |f: &Fact| -> bool {
+        idx.language == "typescript"
+            && idx
+                .entities
+                .get(&f.entity_id)
+                .is_some_and(|e| e.kind == "module" && e.path.starts_with("ambient:"))
+    };
+
+    // Pass 1: exact (prefer literal span match, then approved alternate span e.g. r#name / @name / ambient quotes)
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] || obs.out_of_profile {
             continue;
@@ -2574,7 +2641,13 @@ fn eval_definitions(
                         !f.paired
                             && f.entity_id == *resolved
                             && f.site.as_ref().is_some_and(|fs| {
-                                sites_match_with_alt_span(&idx.language, fs, obs_site).0
+                                sites_match_with_alt_span(
+                                    &idx.language,
+                                    fs,
+                                    obs_site,
+                                    def_allows_quote_span(f),
+                                )
+                                .0
                             })
                             && obs.obs_kind.as_deref().is_none_or(|k| k == f.kind)
                     })
@@ -2675,9 +2748,15 @@ fn eval_definitions(
                 .enumerate()
                 .filter(|(_, f)| {
                     !f.paired
-                        && f.site
-                            .as_ref()
-                            .is_some_and(|fs| sites_match_with_alt_span(&idx.language, fs, site).0)
+                        && f.site.as_ref().is_some_and(|fs| {
+                            sites_match_with_alt_span(
+                                &idx.language,
+                                fs,
+                                site,
+                                def_allows_quote_span(f),
+                            )
+                            .0
+                        })
                 })
                 .map(|(fi, _)| fi)
                 .collect();
@@ -2739,19 +2818,21 @@ fn eval_definitions(
         }
     }
 
-    // Pass 3: remainder
+    // Pass 3: remainder (unsupported facts were already recorded before Pass 1)
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_form(ObservationForm::Definition) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             let key = match &f.site {
                 Some(s) => format!("{}@{}", f.entity_id, s.display_compact()),
                 None => f.entity_id.clone(),
             };
-            rec.record(cat, &f.meta, key, None, Some(f.entity_id.clone()), None);
+            rec.record(
+                Category::Missing,
+                &f.meta,
+                key,
+                None,
+                Some(f.entity_id.clone()),
+                None,
+            );
         }
     }
 
@@ -3104,8 +3185,29 @@ fn eval_references(
         }
     }
 
+    let ref_allows_quote_span = |f: &Fact| -> bool {
+        let role_ok = match idx.language.as_str() {
+            "go" => f.role == "import",
+            "dart" | "typescript" => matches!(f.role.as_str(), "import" | "export"),
+            _ => false,
+        };
+        if !role_ok {
+            return false;
+        }
+        match &f.disp {
+            Disp::Resolved(t) => idx.entities.get(t).is_some_and(|e| e.kind == "module"),
+            Disp::External(t) => idx.externals.get(t).is_some_and(|e| e.kind == "module"),
+            Disp::Candidates(set) => set.iter().all(|t| {
+                idx.entities.get(t).is_some_and(|e| e.kind == "module")
+                    || idx.externals.get(t).is_some_and(|e| e.kind == "module")
+            }),
+            Disp::Nonexistent | Disp::Indeterminate => true,
+        }
+    };
+
     // Pass 1b: profile-approved equivalence targets and alternate spans (e.g.
-    // `typescript:constructor-for-class`, `rust:impl-item-for-trait-call`, `r#name`, `@name`).
+    // `typescript:constructor-for-class`, `rust:impl-item-for-trait-call`, `r#name`, `@name`,
+    // and quote-inclusive import/export string spans for Go, Dart, and TypeScript).
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] || obs.out_of_profile {
             continue;
@@ -3118,7 +3220,12 @@ fn eval_references(
             if f.paired {
                 return false;
             }
-            let (site_ok, _alt) = sites_match_with_alt_span(&idx.language, &f.site, &obs.at);
+            let (site_ok, _alt) = sites_match_with_alt_span(
+                &idx.language,
+                &f.site,
+                &obs.at,
+                ref_allows_quote_span(f),
+            );
             if !site_ok {
                 return false;
             }
@@ -3137,6 +3244,12 @@ fn eval_references(
             obs_done[i] = true;
             matched_exact.insert((
                 sp,
+                target.clone(),
+                obs.role.clone(),
+                obs.resolved_from.clone(),
+            ));
+            matched_exact.insert((
+                span_owned(&f.site),
                 target.clone(),
                 obs.role.clone(),
                 obs.resolved_from.clone(),
@@ -3199,7 +3312,14 @@ fn eval_references(
             .iter()
             .enumerate()
             .filter(|(_, f)| {
-                !f.paired && sites_match_with_alt_span(&idx.language, &f.site, &obs.at).0
+                !f.paired
+                    && sites_match_with_alt_span(
+                        &idx.language,
+                        &f.site,
+                        &obs.at,
+                        ref_allows_quote_span(f),
+                    )
+                    .0
             })
             .map(|(fi, _)| fi)
             .collect();
@@ -3581,6 +3701,21 @@ fn eval_relations(
         }
     }
 
+    // Keep unsupported relation facts out of pairing (preserving stale precedence).
+    for f in &mut facts {
+        if !caps.supports_relation_kind(&f.kind) {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                format_rel_key(&f.kind, &f.from, &f.to, f.name.as_deref()),
+                None,
+                Some(f.to.clone()),
+                None,
+            );
+        }
+    }
+
     // Pass 1: exact
     for (i, obs) in obs_list.iter().enumerate() {
         if obs_done[i] {
@@ -3680,16 +3815,11 @@ fn eval_relations(
         }
     }
 
-    // Pass 3: remainder
+    // Pass 3: remainder (unsupported facts were already recorded before Pass 1)
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_relation_kind(&f.kind) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 format_rel_key(&f.kind, &f.from, &f.to, f.name.as_deref()),
                 None,
@@ -3814,6 +3944,20 @@ fn eval_declared_visibility(
     let mut matched_exact: BTreeSet<(String, String)> = BTreeSet::new();
     let mut obs_done = vec![false; obs_list.len()];
 
+    if !caps.supports_form(ObservationForm::DeclaredVisibility) {
+        for f in &mut facts {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                f.entity.clone(),
+                None,
+                Some(f.value.clone()),
+                None,
+            );
+        }
+    }
+
     for (i, (_, resolved, value)) in obs_list.iter().enumerate() {
         let Some(eid) = resolved else {
             continue;
@@ -3887,13 +4031,8 @@ fn eval_declared_visibility(
 
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_form(ObservationForm::DeclaredVisibility) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 f.entity.clone(),
                 None,
@@ -4033,6 +4172,20 @@ fn eval_effective_visibility(
     let mut matched_exact: BTreeSet<(String, String, BTreeSet<BoundaryClause>)> = BTreeSet::new();
     let mut obs_done = vec![false; obs_list.len()];
 
+    for f in &mut facts {
+        if !caps.supports_visibility_boundary(&f.boundary) {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                format!("{}:{}", f.entity, f.boundary),
+                None,
+                Some(f.display.clone()),
+                None,
+            );
+        }
+    }
+
     for (i, obs) in obs_list.iter().enumerate() {
         let Some(eid) = &obs.entity else {
             continue;
@@ -4115,13 +4268,8 @@ fn eval_effective_visibility(
 
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_visibility_boundary(&f.boundary) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 format!("{}:{}", f.entity, f.boundary),
                 None,
@@ -4262,6 +4410,20 @@ fn eval_public_api_members(
     let mut matched_exact: BTreeSet<(String, String, String, Option<String>)> = BTreeSet::new();
     let mut obs_done = vec![false; obs_list.len()];
 
+    if !caps.supports_form(ObservationForm::PublicApiMember) {
+        for f in &mut facts {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                format!("{}:{}:{}", f.distribution, f.entity, f.path),
+                None,
+                Some(f.path.clone()),
+                None,
+            );
+        }
+    }
+
     // Pass 1: exact
     for (i, obs) in obs_list.iter().enumerate() {
         let Some(eid) = &obs.entity else {
@@ -4356,16 +4518,11 @@ fn eval_public_api_members(
         }
     }
 
-    // Pass 3: remainder
+    // Pass 3: remainder (unsupported facts were already recorded before Pass 1)
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_form(ObservationForm::PublicApiMember) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 format!("{}:{}:{}", f.distribution, f.entity, f.path),
                 None,
@@ -4817,6 +4974,7 @@ fn eval_extensions(
     ctx: &str,
     caps: &AdapterCapabilities,
     observations: &[Observation],
+    stale_docs: &BTreeSet<String>,
     rec: &mut Recorder,
 ) {
     let Some(ext_map) = dataset.get("extensions").and_then(Value::as_object) else {
@@ -4867,21 +5025,34 @@ fn eval_extensions(
                 .get("basis")
                 .and_then(Value::as_str)
                 .map(str::to_owned);
-            facts.push(Fact {
-                kind: kind.clone(),
-                key,
-                values,
-                meta: UnitMeta {
-                    form: ObservationForm::Extension,
-                    role: Some(kind.clone()),
-                    disposition: None,
-                    origin: None,
-                    basis,
-                    api_boundary,
-                    slot_class: None,
-                },
-                paired: false,
-            });
+            let meta = UnitMeta {
+                form: ObservationForm::Extension,
+                role: Some(kind.clone()),
+                disposition: None,
+                origin: None,
+                basis,
+                api_boundary,
+                slot_class: None,
+            };
+            let is_stale = has_stale_locator_in_maps(&key, &values, stale_docs);
+            if is_stale {
+                rec.record(
+                    Category::Stale,
+                    &meta,
+                    format!("{kind}:{}", json_key(&key)),
+                    Some("stale-document".to_owned()),
+                    Some(json_key(&values)),
+                    None,
+                );
+            } else {
+                facts.push(Fact {
+                    kind: kind.clone(),
+                    key,
+                    values,
+                    meta,
+                    paired: false,
+                });
+            }
         }
     }
 
@@ -4900,10 +5071,56 @@ fn eval_extensions(
             .then_with(|| json_key(&a.1).cmp(&json_key(&b.1)))
     });
 
+    // Keep unsupported extension facts out of pairing (preserving stale precedence).
+    for f in &mut facts {
+        if !caps.supports_extension(&f.kind) {
+            f.paired = true;
+            rec.record(
+                Category::Unsupported,
+                &f.meta,
+                format!("{}:{}", f.kind, json_key(&f.key)),
+                None,
+                Some(json_key(&f.values)),
+                None,
+            );
+        }
+    }
+
     let mut matched_exact: BTreeSet<(String, String, String)> = BTreeSet::new();
     let mut obs_done = vec![false; obs_list.len()];
 
+    // Stale extension observations first (using any locator members in key/values).
     for (i, (kind, key, values)) in obs_list.iter().enumerate() {
+        if has_stale_locator_in_maps(key, values, stale_docs) {
+            obs_done[i] = true;
+            let api_boundary = key.get("entity").and_then(Value::as_str).map_or_else(
+                || "non-public-api".to_owned(),
+                |e| idx.api_boundary_for_entity(e),
+            );
+            let meta = UnitMeta {
+                form: ObservationForm::Extension,
+                role: Some(kind.clone()),
+                disposition: None,
+                origin: None,
+                basis: None,
+                api_boundary,
+                slot_class: None,
+            };
+            rec.record(
+                Category::Stale,
+                &meta,
+                format!("{kind}:{}", json_key(key)),
+                Some("stale-document".to_owned()),
+                None,
+                Some(json_key(values)),
+            );
+        }
+    }
+
+    for (i, (kind, key, values)) in obs_list.iter().enumerate() {
+        if obs_done[i] {
+            continue;
+        }
         if let Some(f) = facts
             .iter_mut()
             .find(|f| !f.paired && f.kind == *kind && f.key == *key && f.values == *values)
@@ -4975,13 +5192,8 @@ fn eval_extensions(
 
     for f in &facts {
         if !f.paired {
-            let cat = if caps.supports_extension(&f.kind) {
-                Category::Missing
-            } else {
-                Category::Unsupported
-            };
             rec.record(
-                cat,
+                Category::Missing,
                 &f.meta,
                 format!("{}:{}", f.kind, json_key(&f.key)),
                 None,
@@ -5097,9 +5309,20 @@ fn value_in_context<'a>(raw: &'a Value, ctx: &str) -> Option<&'a Value> {
 }
 
 /// Checks whether `obs_site` matches `fact_site`, allowing profile-declared
-/// alternate spans (Rust raw identifier `r#name` -> `name`, C# verbatim `@name` -> `name`).
+/// alternate spans:
+/// - Rust raw identifier `r#name` -> `name`
+/// - C# verbatim identifier `@name` -> `name`
+/// - Quote-inclusive import/export/module string spans when `allow_quote_span` is true
+///   (Go import path strings, Dart import/export URI strings, TypeScript module specifiers
+///   and ambient module declarations).
+///
 /// Returns `(matched, is_alternate_span)`.
-fn sites_match_with_alt_span(language: &str, fact_site: &Site, obs_site: &Site) -> (bool, bool) {
+fn sites_match_with_alt_span(
+    language: &str,
+    fact_site: &Site,
+    obs_site: &Site,
+    allow_quote_span: bool,
+) -> (bool, bool) {
     if span_owned(fact_site) == span_owned(obs_site) {
         return (true, false);
     }
@@ -5107,8 +5330,28 @@ fn sites_match_with_alt_span(language: &str, fact_site: &Site, obs_site: &Site) 
         || fact_site.start_line != obs_site.start_line
         || fact_site.end_line != obs_site.end_line
         || fact_site.start_line != fact_site.end_line
-        || fact_site.end_col != obs_site.end_col
     {
+        return (false, false);
+    }
+    if allow_quote_span
+        && obs_site.start_col + 1 == fact_site.start_col
+        && obs_site.end_col == fact_site.end_col + 1
+    {
+        let text_ok = match (&fact_site.text, &obs_site.text) {
+            (Some(ft), Some(ot)) => {
+                let bytes = ot.as_bytes();
+                bytes.len() >= 2
+                    && bytes[0] == bytes[bytes.len() - 1]
+                    && matches!(bytes[0], b'"' | b'\'' | b'`')
+                    && &ot[1..ot.len() - 1] == ft
+            }
+            _ => true,
+        };
+        if text_ok {
+            return (true, true);
+        }
+    }
+    if fact_site.end_col != obs_site.end_col {
         return (false, false);
     }
     match language {
@@ -5130,6 +5373,40 @@ fn sites_match_with_alt_span(language: &str, fact_site: &Site, obs_site: &Site) 
         }
         _ => (false, false),
     }
+}
+
+fn value_has_stale_locator(v: &Value, stale_docs: &BTreeSet<String>) -> bool {
+    if let Some(loc) = Locator::from_value(v) {
+        return stale_docs.contains(&loc.path);
+    }
+    match v {
+        Value::Object(obj) => {
+            if let Some(path) = obj.get("path").and_then(Value::as_str) {
+                if obj.contains_key("start") && obj.contains_key("end") {
+                    return stale_docs.contains(path);
+                }
+            }
+            obj.values()
+                .any(|child| value_has_stale_locator(child, stale_docs))
+        }
+        Value::Array(items) => items
+            .iter()
+            .any(|child| value_has_stale_locator(child, stale_docs)),
+        _ => false,
+    }
+}
+
+fn has_stale_locator_in_maps(
+    key: &BTreeMap<String, Value>,
+    values: &BTreeMap<String, Value>,
+    stale_docs: &BTreeSet<String>,
+) -> bool {
+    if stale_docs.is_empty() {
+        return false;
+    }
+    key.values()
+        .chain(values.values())
+        .any(|v| value_has_stale_locator(v, stale_docs))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

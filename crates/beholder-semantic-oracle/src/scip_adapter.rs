@@ -84,7 +84,7 @@ pub fn adapt_index(
         .and_then(Value::as_str)
         .unwrap_or("unknown");
 
-    let project_packages = collect_project_packages(dataset);
+    let project_packages = collect_project_packages(dataset, language);
     let unit_names = collect_unit_names(dataset);
 
     let adapter_name = index
@@ -893,11 +893,8 @@ fn format_descriptors_and_unit(
     }
 }
 
-fn collect_project_packages(dataset: &Value) -> BTreeSet<String> {
+fn collect_project_packages(dataset: &Value, language: &str) -> BTreeSet<String> {
     let mut packages = BTreeSet::new();
-    if let Some(name) = dataset.pointer("/project/name").and_then(Value::as_str) {
-        packages.insert(name.to_owned());
-    }
     if let Some(dists) = dataset.get("distributions").and_then(Value::as_array) {
         for d in dists {
             if let Some(name) = d.get("name").and_then(Value::as_str) {
@@ -910,9 +907,18 @@ fn collect_project_packages(dataset: &Value) -> BTreeSet<String> {
             if let Some(pkg) = u.get("package").and_then(Value::as_str) {
                 packages.insert(pkg.to_owned());
             }
-            if let Some(name) = u.get("name").and_then(Value::as_str) {
-                packages.insert(name.to_owned());
+            if matches!(language, "csharp" | "go") {
+                if let Some(name) = u.get("name").and_then(Value::as_str) {
+                    packages.insert(name.to_owned());
+                }
             }
+        }
+    }
+    // Fall back to `/project/name` only when no distributions or unit package
+    // names are declared in the dataset.
+    if packages.is_empty() {
+        if let Some(name) = dataset.pointer("/project/name").and_then(Value::as_str) {
+            packages.insert(name.to_owned());
         }
     }
     packages

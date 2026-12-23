@@ -3093,3 +3093,441 @@ fn evaluator_round2_regressions_siteless_dup_alt_dart_receiver_equiv_caps_stale_
     assert_eq!(pyc.out_of_profile, 1);
     assert_eq!(pyc.unexpected, 1);
 }
+
+#[test]
+fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extensions() {
+    // 1. Scoped npm distribution (`@acme/geometry`) vs unscoped foreign package matching project label (`geometry`) + dot-package fallback.
+    let ts_ds = load_spec_example("semantic-oracle-profile-typescript.example.yml");
+    let idx_ref = ts_ds["references"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["at"]["path"] == "src/index.ts" && r["target"] == "shapes.Circle")
+        .unwrap();
+    let rloc = &idx_ref["at"];
+    let make_ts_index = |symbol: &str| {
+        let mut index = Index::new();
+        let mut doc = Document::new();
+        doc.relative_path = "src/index.ts".into();
+        doc.position_encoding = PositionEncoding::UTF32CodeUnitOffsetFromLineStart.into();
+        let mut occ = Occurrence::new();
+        occ.symbol = symbol.into();
+        occ.range = vec![
+            rloc["start"][0].as_i64().unwrap() as i32 - 1,
+            rloc["start"][1].as_i64().unwrap() as i32 - 1,
+            rloc["end"][1].as_i64().unwrap() as i32 - 1,
+        ];
+        doc.occurrences.push(occ);
+        index.documents.push(doc);
+        index
+    };
+    // Unscoped `geometry` must stay External (NOT local even though project.name == "geometry").
+    let unscoped_obs = adapt_index(
+        &make_ts_index("scip-typescript npm geometry 3.0.0 `src/shapes.ts`/Circle#"),
+        &ts_ds,
+        "esm",
+        None,
+    )
+    .unwrap();
+    assert!(unscoped_obs.observations.iter().any(|o| matches!(
+        o,
+        Observation::Reference {
+            target: EntityKeyObs::External { distribution, .. },
+            ..
+        } if distribution == "geometry"
+    )));
+    let unscoped_rep = evaluate(&ts_ds, &unscoped_obs).unwrap();
+    assert_eq!(
+        unscoped_rep.groupings.by_disposition["resolved"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        unscoped_rep.groupings.by_disposition["resolved"]
+            .counts
+            .wrong_target,
+        1
+    );
+    // Dot-package fallback `.` still resolves to project unit `src/shapes.ts`.
+    let dot_obs = adapt_index(
+        &make_ts_index("scip-typescript npm . . `src/shapes.ts`/Circle#"),
+        &ts_ds,
+        "esm",
+        None,
+    )
+    .unwrap();
+    let dot_rep = evaluate(&ts_ds, &dot_obs).unwrap();
+    assert_eq!(
+        dot_rep.groupings.by_disposition["resolved"].counts.matched,
+        1
+    );
+
+    // 2a. Rust `let b = B; let _ = A; b.f();` — preceding `A` on the same line is a separate statement
+    // (gap == 4) and `from` constructs both B and A, so NEITHER A.f nor B.f gets equivalent credit.
+    let ds_rust_stmt = minimal_dataset(
+        "rust",
+        json!({
+            "entities": [
+                { "id": "T", "kind": "type", "name": "T", "path": "T", "unit": "u1", "definitions": [] },
+                { "id": "T.f", "kind": "callable", "name": "f", "path": "T.f", "unit": "u1", "parent": "T", "definitions": [] },
+                { "id": "A", "kind": "type", "name": "A", "path": "A", "unit": "u1", "definitions": [] },
+                { "id": "A.f", "kind": "callable", "name": "f", "path": "A.f", "unit": "u1", "parent": "A", "definitions": [] },
+                { "id": "B", "kind": "type", "name": "B", "path": "B", "unit": "u1", "definitions": [] },
+                { "id": "B.f", "kind": "callable", "name": "f", "path": "B.f", "unit": "u1", "parent": "B", "definitions": [] },
+                { "id": "caller", "kind": "callable", "name": "caller", "path": "caller", "unit": "u1", "definitions": [] }
+            ],
+            "relations": [
+                { "kind": "implements", "from": "A", "to": "T" },
+                { "kind": "implements", "from": "B", "to": "T" },
+                { "kind": "overrides", "from": "A.f", "to": "T.f" },
+                { "kind": "overrides", "from": "B.f", "to": "T.f" }
+            ],
+            "references": [
+                { "at": { "path": "src/a.txt", "start": [1, 9], "end": [1, 10], "text": "B" }, "from": "caller", "target": "B", "role": "construct" },
+                { "at": { "path": "src/a.txt", "start": [2, 9], "end": [2, 10], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+                { "at": { "path": "src/a.txt", "start": [2, 14], "end": [2, 15], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+            ]
+        }),
+    );
+    for candidate in ["A.f", "B.f"] {
+        let rep = run(
+            &ds_rust_stmt,
+            caps_only(&[ObservationForm::Reference]),
+            vec![Observation::Reference {
+                at: site("src/a.txt", 2, 14, 2, 15),
+                target: id(candidate),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep.groupings.by_fact_kind["reference"].counts.matched, 0,
+            "uncertain receiver must not credit {candidate}"
+        );
+        assert_eq!(
+            rep.groupings.by_fact_kind["reference"].counts.wrong_target,
+            1
+        );
+    }
+
+    // 2b. C# `new A().f()` where `construct` targets constructor `A..ctor` (even with B constructed earlier):
+    // A.f matches as equivalent; B.f scores wrong_target.
+    let ds_cs_ctor = minimal_dataset(
+        "csharp",
+        json!({
+            "entities": [
+                { "id": "T", "kind": "type", "name": "T", "path": "T", "unit": "u1", "definitions": [] },
+                { "id": "T.f", "kind": "callable", "name": "f", "path": "T.f", "unit": "u1", "parent": "T", "definitions": [] },
+                { "id": "A", "kind": "type", "name": "A", "path": "A", "unit": "u1", "definitions": [] },
+                { "id": "A..ctor", "kind": "callable", "language-kind": "constructor", "name": ".ctor", "path": "A..ctor", "unit": "u1", "parent": "A", "definitions": [] },
+                { "id": "A.f", "kind": "callable", "name": "f", "path": "A.f", "unit": "u1", "parent": "A", "definitions": [] },
+                { "id": "B", "kind": "type", "name": "B", "path": "B", "unit": "u1", "definitions": [] },
+                { "id": "B..ctor", "kind": "callable", "language-kind": "constructor", "name": ".ctor", "path": "B..ctor", "unit": "u1", "parent": "B", "definitions": [] },
+                { "id": "B.f", "kind": "callable", "name": "f", "path": "B.f", "unit": "u1", "parent": "B", "definitions": [] },
+                { "id": "caller", "kind": "callable", "name": "caller", "path": "caller", "unit": "u1", "definitions": [] }
+            ],
+            "relations": [
+                { "kind": "inherits", "from": "A", "to": "T" },
+                { "kind": "inherits", "from": "B", "to": "T" },
+                { "kind": "overrides", "from": "A.f", "to": "T.f" },
+                { "kind": "overrides", "from": "B.f", "to": "T.f" }
+            ],
+            "references": [
+                { "at": { "path": "src/a.txt", "start": [1, 13], "end": [1, 14], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+                // `new A().f()`: `A` at 2:5..6, `().` is 3 chars, `f` at 2:9..10
+                { "at": { "path": "src/a.txt", "start": [2, 5], "end": [2, 6], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+                { "at": { "path": "src/a.txt", "start": [2, 9], "end": [2, 10], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+            ]
+        }),
+    );
+    let rep_cs_ok = run(
+        &ds_cs_ctor,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 9, 2, 10),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_cs_ok.groupings.by_fact_kind["reference"].counts.matched,
+        1
+    );
+    assert_eq!(
+        rep_cs_ok.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+    let rep_cs_wrong = run(
+        &ds_cs_ctor,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 9, 2, 10),
+            target: id("B.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_cs_wrong.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        rep_cs_wrong.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // 3. Quote-inclusive alternate spans for Go import, Dart export, and TypeScript export (while rejecting
+    // expanded spans on non-string identifier sites like `Circle`).
+    let go_ds = load_spec_example("semantic-oracle-profile-go.example.yml");
+    let rep_go_q = evaluate(
+        &go_ds,
+        &ObservationSet {
+            adapter: "go-q".into(),
+            context: "linux".into(),
+            capabilities: caps_only(&[ObservationForm::Reference]),
+            observations: vec![Observation::Reference {
+                at: site("shapes.go", 3, 8, 3, 15),
+                target: id("ext.embed"),
+                role: Some("import".into()),
+                from: Some(id("geometry")),
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_go_q.groupings.by_fact_kind["reference"].counts.matched,
+        1
+    );
+    assert_eq!(
+        rep_go_q.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+    assert_eq!(
+        rep_go_q.groupings.by_fact_kind["reference"]
+            .counts
+            .unexpected,
+        0
+    );
+
+    let dart_ds = load_spec_example("semantic-oracle-profile-dart.example.yml");
+    let rep_dart_q = evaluate(
+        &dart_ds,
+        &ObservationSet {
+            adapter: "dart-q".into(),
+            context: "vm".into(),
+            capabilities: caps_only(&[ObservationForm::Reference]),
+            observations: vec![Observation::Reference {
+                at: site("lib/geometry.dart", 1, 8, 1, 25),
+                target: id("shapes-library"),
+                role: Some("export".into()),
+                from: Some(id("geometry-library")),
+                out_of_profile: false,
+            }],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_dart_q.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_dart_q.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+
+    let rep_ts_q = evaluate(
+        &ts_ds,
+        &ObservationSet {
+            adapter: "ts-q".into(),
+            context: "esm".into(),
+            capabilities: caps_only(&[ObservationForm::Reference]),
+            observations: vec![
+                // Valid quote-inclusive module specifier string at src/index.ts:1:30..44 (vs 31..43)
+                Observation::Reference {
+                    at: site("src/index.ts", 1, 30, 1, 44),
+                    target: id("shapes"),
+                    role: Some("export".into()),
+                    from: Some(id("index")),
+                    out_of_profile: false,
+                },
+                // Invalid expanded span on identifier `Circle` at src/index.ts:1:9..17 (vs 10..16) -> unexpected!
+                Observation::Reference {
+                    at: site("src/index.ts", 1, 9, 1, 17),
+                    target: id("shapes.Circle"),
+                    role: Some("export".into()),
+                    from: Some(id("index")),
+                    out_of_profile: false,
+                },
+            ],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_ts_q.groupings.by_disposition["resolved"].counts.matched,
+        1
+    );
+    assert_eq!(
+        rep_ts_q.groupings.by_disposition["resolved"]
+            .counts
+            .equivalent,
+        1
+    );
+    assert_eq!(
+        rep_ts_q.groupings.by_fact_kind["reference"]
+            .counts
+            .unexpected,
+        1
+    );
+
+    // 4. Capability checks run BEFORE pairing for ALL forms (relations, memberships, definitions,
+    // declared/effective visibility, public API members, extensions).
+    let rust_ds = load_spec_example("semantic-oracle-profile-rust.example.yml");
+    let mut impl_only_caps = caps_only(&[ObservationForm::Relation]);
+    impl_only_caps.relation_kinds.insert("implements".into());
+    let mut pin_key = BTreeMap::new();
+    pin_key.insert("entity".into(), json!("geometry.Pin"));
+    let mut pin_vals = BTreeMap::new();
+    pin_vals.insert("macro".into(), json!("geometry.marker"));
+    pin_vals.insert(
+        "invocation".into(),
+        json!({"path": "src/lib.rs", "start": [21, 1], "end": [21, 7], "text": "marker"}),
+    );
+    let rep_undeclared = evaluate(
+        &rust_ds,
+        &ObservationSet {
+            adapter: "impl-only".into(),
+            context: "build".into(),
+            capabilities: impl_only_caps,
+            observations: vec![
+                // Restricted relation kind `overrides` (not in `implements`)
+                Observation::Relation {
+                    kind: "overrides".into(),
+                    from: id("geometry.shapes.Circle-as-Area.area"),
+                    to: id("geometry.shapes.Area.area"),
+                    name: None,
+                },
+                // Undeclared forms
+                Observation::Membership {
+                    path: "src/shapes.rs".into(),
+                    unit: beholder_semantic_oracle::eval::UnitKeyObs::Id("geometry-lib".into()),
+                },
+                Observation::Definition {
+                    at: Some(site("src/shapes.rs", 7, 12, 7, 18)),
+                    entity: id("geometry.shapes.Circle"),
+                    out_of_profile: false,
+                },
+                Observation::DeclaredVisibility {
+                    entity: id("geometry.shapes.Circle"),
+                    value: "pub".into(),
+                },
+                Observation::EffectiveVisibility {
+                    entity: id("geometry.shapes.Circle"),
+                    boundary: "external".into(),
+                    access: "all".into(),
+                    scope: None,
+                    within: None,
+                    value: None,
+                },
+                Observation::PublicApiMember {
+                    distribution: "geometry".into(),
+                    entity: id("geometry.shapes.Circle"),
+                    path: "geometry::shapes::Circle".into(),
+                    access: Some("all".into()),
+                },
+                Observation::Extension {
+                    kind: "rust:macro-expansion".into(),
+                    key: pin_key.clone(),
+                    values: pin_vals.clone(),
+                },
+            ],
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        rep_undeclared.groupings.by_role["overrides"].counts.matched,
+        0
+    );
+    assert_eq!(
+        rep_undeclared.groupings.by_role["overrides"]
+            .counts
+            .unsupported,
+        2
+    );
+    for form in [
+        "membership",
+        "definition",
+        "declared-visibility",
+        "effective-visibility",
+        "public-api-member",
+        "extension",
+    ] {
+        assert_eq!(
+            rep_undeclared.groupings.by_fact_kind[form].counts.matched, 0,
+            "undeclared form `{form}` must not earn matched credit"
+        );
+        assert!(
+            rep_undeclared.groupings.by_fact_kind[form]
+                .counts
+                .unsupported
+                >= 1,
+            "undeclared form `{form}` facts must be unsupported"
+        );
+    }
+
+    // 5. `eval_extensions` marks located facts & observations in stale documents as `stale`
+    // before pairing, while keeping site-less extensions (`rust:reachable-unnameable`) eligible.
+    let mut ext_caps = caps_only(&[ObservationForm::Document, ObservationForm::Extension]);
+    ext_caps.extensions.insert("rust:macro-expansion".into());
+    ext_caps
+        .extensions
+        .insert("rust:reachable-unnameable".into());
+    let rep_stale_ext = evaluate(
+        &rust_ds,
+        &ObservationSet {
+            adapter: "ext-stale".into(),
+            context: "build".into(),
+            capabilities: ext_caps,
+            observations: vec![
+                Observation::Document {
+                    path: "src/lib.rs".into(),
+                    sha256: Some(
+                        "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee".into(),
+                    ),
+                },
+                Observation::Extension {
+                    kind: "rust:macro-expansion".into(),
+                    key: pin_key,
+                    values: pin_vals,
+                },
+            ],
+        },
+    )
+    .unwrap();
+    let me = &rep_stale_ext.groupings.by_role["rust:macro-expansion"].counts;
+    assert_eq!(me.stale, 3); // 2 facts (lines 21 & 22) + 1 obs
+    assert_eq!(me.matched, 0);
+    assert_eq!(me.missing, 0);
+    assert_eq!(me.unexpected, 0);
+    // Site-less `rust:reachable-unnameable` stays eligible (missing, NOT stale).
+    let ru = &rep_stale_ext.groupings.by_role["rust:reachable-unnameable"].counts;
+    assert_eq!(ru.stale, 0);
+    assert!(ru.missing >= 1);
+}
