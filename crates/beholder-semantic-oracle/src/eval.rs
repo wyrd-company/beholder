@@ -1891,7 +1891,7 @@ impl DatasetIndex {
         // `A`, explicit casts like `((T)new A(new B())).f()` resolve to the cast
         // type `T`, and separate statements like `new A(); b.f()` resolve to `b`.
         if let Some(src) = self.doc_sources.get(&call_site.path) {
-            match find_source_receiver(src, call_site) {
+            match find_source_receiver(src, call_site, self.language == "rust") {
                 SourceReceiver::ExplicitType(sl, sc, el, ec) => {
                     return self
                         .context_refs
@@ -5462,9 +5462,10 @@ enum SourceReceiver {
 
 /// Scans backward from `call_site` in `src` with balanced delimiters (`()`, `{}`,
 /// `<>`) to identify the receiver expression's static type source (preserving
-/// explicit casts such as `((T)new A(new B())).f()` and rejecting opaque binary/
-/// conditional expressions).
-fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
+/// explicit C# casts such as `((T)new A(new B())).f()`, Rust unary borrows and
+/// derefs such as `(&A).f()` / `(&mut A).f()` / `(*a).f()`, and rejecting opaque
+/// binary/conditional expressions inside receiver parentheses).
+fn find_source_receiver(src: &SourceText, call_site: &Site, is_rust: bool) -> SourceReceiver {
     let mut chars: Vec<(usize, usize, char)> = Vec::new();
     for line_no in 1..=call_site.start_line {
         let Some(line_text) = src.line(line_no) else {
@@ -5679,7 +5680,9 @@ fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
 
     // Walk leftward all the way to `outer_open` so the outermost cast or operator
     // governing the entire receiver wins (e.g. `((T)(A)x).f()` -> `T`,
-    // `((T)(x as A)).f()` -> `T`, `(cond ? x : new A()).f()` -> `Opaque`).
+    // `((T)(x as A)).f()` -> `T`, `(cond ? x : new A()).f()` -> `Opaque`),
+    // while preserving Rust unary borrows/dereferences (`(&A).f()`, `(&mut A).f()`,
+    // `(*a).f()`).
     loop {
         skip_ws(&chars, &mut pos);
         if pos <= outer_open + 1 {
@@ -5689,7 +5692,30 @@ fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
             '(' => {
                 pos -= 1;
             }
-            ')' => {
+            '&' | '*' if is_rust => {
+                pos -= 1;
+            }
+            ch if is_rust && is_ident(ch) => {
+                let mut accepted_mut_borrow = false;
+                if let Some((kw_start, ..)) = collect_ident_span(&chars, pos) {
+                    if kw_start > outer_open {
+                        let kw: String = chars[kw_start..pos].iter().map(|c| c.2).collect();
+                        if kw == "mut" {
+                            let mut before_mut = kw_start;
+                            skip_ws(&chars, &mut before_mut);
+                            if before_mut > outer_open + 1 && chars[before_mut - 1].2 == '&' {
+                                pos = before_mut - 1;
+                                accepted_mut_borrow = true;
+                            }
+                        }
+                    }
+                }
+                if !accepted_mut_borrow {
+                    result = SourceReceiver::Opaque;
+                    pos = enclosing_open(pos);
+                }
+            }
+            ')' if !is_rust => {
                 let cast_close = pos;
                 let mut cast_open = cast_close;
                 if !balance_backward(&chars, &mut cast_open, '(', ')') || cast_open <= outer_open {

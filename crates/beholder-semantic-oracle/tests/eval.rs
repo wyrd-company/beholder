@@ -4134,4 +4134,76 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
             "expected A.f rejection for opaque receiver `{src}`"
         );
     }
+
+    // (b7) Rust unary borrow and deref receivers: `(&A).f()`, `(&mut A).f()`,
+    // and `let a = &A; (*a).f();` select `A.f` and reject unrelated `B.f`,
+    // while binary `(x & A).f()` remains opaque and rejects `A.f`.
+    for (src, a_col, f_col) in [
+        ("(&A).f();\n", 3usize, 6usize),
+        ("(&mut A).f();\n", 7, 10),
+        ("let a = &A; (*a).f();\n", 10, 18),
+    ] {
+        let mut ds_rs = ds_rust_direct.clone();
+        ds_rs["references"] = json!([
+            { "at": { "path": "src/a.txt", "start": [1, a_col], "end": [1, a_col + 1], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+            { "at": { "path": "src/a.txt", "start": [1, f_col], "end": [1, f_col + 1], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+        ]);
+        let rep_a = eval_with_src(
+            &ds_rs,
+            src,
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, f_col, 1, f_col + 1),
+                target: id("A.f"),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_a.groupings.by_fact_kind["reference"].counts.equivalent, 1,
+            "expected A.f credit for Rust `{src}`"
+        );
+        let rep_b = eval_with_src(
+            &ds_rs,
+            src,
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, f_col, 1, f_col + 1),
+                target: id("B.f"),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_b.groupings.by_fact_kind["reference"]
+                .counts
+                .wrong_target,
+            1,
+            "expected B.f rejection for Rust `{src}`"
+        );
+    }
+
+    let mut ds_rs_bin = ds_rust_direct.clone();
+    ds_rs_bin["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 6], "end": [1, 7], "text": "A" }, "from": "caller", "target": "A", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 9], "end": [1, 10], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_rs_bin = eval_with_src(
+        &ds_rs_bin,
+        "(x & A).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 9, 1, 10),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_rs_bin.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1,
+        "binary bitwise AND must remain opaque"
+    );
 }
