@@ -247,6 +247,11 @@ tasks:
       - dart pub get --directory scripts/semantic-oracle
       - python3 scripts/tests/semantic-oracle-reports.test.py
 
+  test:npm:
+    desc: Test the public npm launcher
+    cmds:
+      - npm test --prefix npm
+
   test:action:
     desc: Exercise the shell the GitHub Action runs
     summary: |
@@ -341,11 +346,12 @@ tasks:
       - cargo fmt --all -- --check
 
   check:
-    desc: Run everything CI runs, before pushing
+    desc: Run the main CI gate (lint, build, Cargo and npm tests, Action, release, and toolchain checks)
     cmds:
       - task: lint
       - task: build
       - task: test
+      - task: test:npm
       - task: test:action
       - task: test:release
       - task: test:oracle-toolchains

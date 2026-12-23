@@ -88,6 +88,8 @@ jobs:
           fetch-depth: 0
       - id: beholder
         uses: wyrd-company/beholder@0.1.1
+        with:
+          publish-index: false
       - uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ steps.beholder.outputs.sarif }}

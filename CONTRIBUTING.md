@@ -8,10 +8,11 @@ Open an issue at [wyrd-company/beholder](https://github.com/wyrd-company/beholde
 
 Install Rust 1.90 or later with the `rustfmt` and `clippy` components, Node.js (for the `npm/` launcher tests), Python 3.11 or later (for `tomllib` and script tests), [Task](https://taskfile.dev), [Lefthook](https://lefthook.dev), [rumdl](https://rumdl.dev), [ryl](https://github.com/owenlamont/ryl), `cargo-deny`, [actionlint](https://github.com/rhysd/actionlint), [ShellCheck](https://www.shellcheck.net), [yq](https://github.com/mikefarah/yq) v4, and [jq](https://jqlang.org).
 
-Install the Git hooks from the repository root:
+Install the Git hooks and pre-fetch the full multi-platform locked Cargo dependency graph (required for the offline `cargo deny --frozen` policy check) from the repository root:
 
 ```sh
 lefthook install
+cargo fetch --locked
 ```
 
 Check out the optional fixture corpus submodule when working on semantic-oracle datasets or evaluation:
@@ -36,7 +37,7 @@ Open a pull request targeting the branch you started from. Describe why the chan
 
 ## Checking a change
 
-Run everything CI checks before pushing:
+Run the main CI gate locally before pushing (the cross-platform Rust 1.90 matrix and optional semantic-oracle corpus submodule run in separate CI jobs):
 
 ```sh
 task check
@@ -48,6 +49,7 @@ Useful focused tasks:
 task format                 # Format Rust, Markdown, and YAML files
 task lint                   # Run formatting checks, clippy, cargo-deny, rumdl, ryl, and workflow/script lints
 task test                   # Run the full Cargo workspace test suite
+task test:npm               # Run the npm launcher test suite
 task test:oracle-schema     # Validate semantic-oracle schemas, examples, and CLI tests
 task test:action            # Exercise the GitHub Action shell helpers
 task release:check          # Run version consistency and packaging dry runs

@@ -44,12 +44,9 @@ Beholder is a structural index of a codebase that answers two questions: what is
 │   └── beholder-semantic-oracle-cli/   # Unpublished semantic-oracle CLI (`semantic-oracle`)
 ├── docs/
 │   ├── specifications/                 # Semantic-oracle model, language profiles, and JSON Schemas
-│   ├── technical-designs/              # Semantic-oracle technical designs
-│   ├── terms/                          # Canonical glossary term definitions
-│   └── user/                           # Public documentation published to wyrd.foo
+│   └── technical-designs/              # Semantic-oracle technical designs
 ├── fixtures/                           # On-demand submodule for wyrd-company/beholder-fixtures (`task fixtures:init`)
-├── npm/                                # Public npm launcher package (`@wyrd-company/beholder`)
-└── scripts/                            # Action shell helpers, release scripts, brand generators, and oracle tools
+└── npm/                                # Public npm launcher package (`@wyrd-company/beholder`)
 ```
 
 - Checks: `task check` (alias `task ci`). [CONTRIBUTING.md](CONTRIBUTING.md) lists focused test, formatting, and semantic-oracle tasks.

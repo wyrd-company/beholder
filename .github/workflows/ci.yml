@@ -33,9 +33,16 @@ jobs:
         with:
           tool: shellcheck,cargo-deny@0.22.3
           fallback: none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: 26
+          # Use a matching runner-cached Node before querying the remote manifest.
+          check-latest: false
       - run: |
           pipx install rumdl==0.4.2
           pipx install ryl==0.30.1
+      # Populate the full multi-platform locked graph before task lint's offline cargo-deny check.
+      - run: cargo fetch --locked
       - run: task check
   corpus:
     name: Semantic-oracle corpus
