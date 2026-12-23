@@ -55,10 +55,9 @@ pub fn is_repo_relative(path: &str) -> bool {
 
 /// Phase 2 — a function of the complete phase 1 output.
 ///
-/// Reference resolution, fan-in/fan-out and cohesion components land here. What
-/// exists today is the within-language percentile rank, which already has the
-/// defining phase 2 property: adding or removing any file can change the value
-/// for a symbol in a file that did not change.
+/// Computes within-language complexity percentiles alongside reference
+/// resolution, fan-in/fan-out degrees, and cohesion components. Adding or
+/// removing any file can change values for symbols in untouched files.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Phase2 {
     /// Symbol id to percentile rank of its cognitive complexity within its own

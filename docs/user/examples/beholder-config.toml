@@ -1,0 +1,4 @@
+# Place this file at the repository root as beholder.toml.
+ignored_extensions = ["lock", "snap"]
+ignored_paths = ["generated/", "vendor/"]
+only_paths = ["src/", "crates/"]

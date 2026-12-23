@@ -20,7 +20,8 @@ tasks:
   test:oracle-schema:
     desc: Check the semantic-oracle schemas, validator and authoring commands
     summary: |
-      Validates every valid example dataset in docs/specifications with a
+      Validates every valid example dataset in
+      crates/beholder-semantic-oracle/tests/fixtures/schema-examples/ with a
       Draft 2020-12 validator, confirms that every invalid example fails with
       exactly the errors it names, and runs the validator, audit, locator and
       CLI tests against a small fixture project. `test` runs the same checks
@@ -294,11 +295,21 @@ tasks:
       - rumdl fmt .
       - ryl format .
 
+  docs:generate:
+    desc: Regenerate published CLI and Rust library reference pages in docs/user
+    cmds:
+      - BEHOLDER_BLESS=1 cargo test --locked -p beholder-cli user_docs::the_generated_reference_is_committed
+
   demo:
-    desc: Record the README's animated terminal demo, docs/user/assets/demo.gif, with VHS
+    desc: Regenerate published terminal recordings and screenshots in docs/user/assets with VHS
     cmds:
       - cargo build --locked -p beholder-cli
       - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/demo.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/report.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/install.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/select-files.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/github-action.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/stored-results.tape
 
   release:check:
     desc: Everything the release does that can be proved without publishing
@@ -335,7 +346,9 @@ tasks:
             esac
           done
           if [ "${#others[@]}" -gt 0 ]; then
-            actionlint "${others[@]}"
+            actionlint "${others[@]}" docs/user/examples/beholder-pr-workflow.yml docs/user/examples/beholder-publish-index.yml
+          else
+            actionlint docs/user/examples/beholder-pr-workflow.yml docs/user/examples/beholder-publish-index.yml
           fi
       - shellcheck scripts/*.sh scripts/tests/*.sh scripts/release/*.sh
 

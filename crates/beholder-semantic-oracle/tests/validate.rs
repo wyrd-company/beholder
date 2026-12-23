@@ -1318,7 +1318,7 @@ fn an_extension_target_exists_in_every_context_of_its_fact() {
 fn an_assembly_name_equal_to_an_id_does_not_own_an_extension_fact() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/specifications/semantic-oracle-profile-csharp.example.yml"
+        "/tests/fixtures/schema-examples/semantic-oracle-profile-csharp.example.yml"
     );
     let mut dataset = parse_yaml(&std::fs::read_to_string(path).unwrap()).unwrap();
     // The aliased assembly's name equals the id of an entity in a unit
@@ -1340,7 +1340,7 @@ fn an_assembly_name_equal_to_an_id_does_not_own_an_extension_fact() {
 fn a_csharp_unit_root_is_no_public_api_member() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/specifications/semantic-oracle-profile-csharp.example.yml"
+        "/tests/fixtures/schema-examples/semantic-oracle-profile-csharp.example.yml"
     );
     let mut dataset = parse_yaml(&std::fs::read_to_string(path).unwrap()).unwrap();
     // The assembly is the unit root, visible at every boundary, and still no
@@ -1401,7 +1401,7 @@ fn a_site_is_in_a_document_of_its_fact_unit() {
 fn an_unowned_extension_fact_holds_where_its_site_unit_is_built() {
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/specifications/semantic-oracle-profile-csharp.example.yml"
+        "/tests/fixtures/schema-examples/semantic-oracle-profile-csharp.example.yml"
     );
     let mut dataset = parse_yaml(&std::fs::read_to_string(path).unwrap()).unwrap();
     // The alias site's document is compiled only in `debug`, while its unit

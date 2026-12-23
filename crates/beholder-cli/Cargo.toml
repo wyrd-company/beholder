@@ -21,3 +21,7 @@ serde_json.workspace = true
 clap = { version = "4", features = ["derive"] }
 gix.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
+tempfile = "3"

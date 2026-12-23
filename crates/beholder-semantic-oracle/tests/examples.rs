@@ -4,8 +4,8 @@
 // ---
 //! Checks the semantic-oracle schema assets against their examples.
 //!
-//! Every `<specification>.example.yml` in `docs/specifications` is a valid
-//! dataset and must validate with no error. Every
+//! Every `<specification>.example.yml` in `tests/fixtures/schema-examples` is a
+//! valid dataset and must validate with no error. Every
 //! `<specification>.invalid-examples.yml` lists cases; each case applies a
 //! JSON Patch to a valid example and names the one reason the result fails:
 //! the instance location of the defect and the schema keyword that rejects
@@ -30,20 +30,20 @@ use beholder_semantic_oracle::{
 use jsonschema::{error::ValidationErrorKind, Validator};
 use serde_json::{json, Value};
 
-fn specifications() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/specifications")
+fn schema_examples() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/schema-examples")
 }
 
 fn load(name: &str) -> Value {
-    let path = specifications().join(name);
+    let path = schema_examples().join(name);
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     parse_yaml(&text).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()))
 }
 
-/// Asset file names in `docs/specifications` that end with `suffix`.
+/// Asset file names in `tests/fixtures/schema-examples` that end with `suffix`.
 fn assets(suffix: &str) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(specifications())
-        .expect("read docs/specifications")
+    let mut names: Vec<String> = fs::read_dir(schema_examples())
+        .expect("read tests/fixtures/schema-examples")
         .map(|entry| {
             entry
                 .expect("read entry")

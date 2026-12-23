@@ -4,7 +4,8 @@
 //! [`crate::risk::Report`]; what surfaces and in what order was decided before
 //! this module saw it.
 //!
-//! Only changes above the report's threshold become results. SARIF drives
+//! Only positive-score changes at or above the report's threshold (`score > 0`
+//! and `percentile >= threshold_percentile`) become results. SARIF drives
 //! inline annotations on a pull request, and annotating every changed symbol
 //! would bury the ones worth reading.
 
