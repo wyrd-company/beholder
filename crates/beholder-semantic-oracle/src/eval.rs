@@ -18,7 +18,8 @@ use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use crate::locator::{Locator, Position};
+use crate::locator::{Locator, Position, SourceText};
+use crate::project::ProjectFiles;
 use crate::rules::ProfileRules;
 use crate::signature::{self, SlotClass};
 
@@ -1229,10 +1230,17 @@ struct DatasetIndex {
     entity_value_types: BTreeMap<String, String>,
     /// Declared return type entity id (when a single concrete type) for callables.
     callable_return_types: BTreeMap<String, String>,
+    /// Loaded source texts for documents referenced by bound-context call sites
+    /// (when project files are supplied to [`evaluate_with_files`]).
+    doc_sources: BTreeMap<String, SourceText>,
 }
 
 impl DatasetIndex {
-    fn build(dataset: &Value, bound_context: &str) -> Result<Self> {
+    fn build(
+        dataset: &Value,
+        bound_context: &str,
+        files: Option<&dyn ProjectFiles>,
+    ) -> Result<Self> {
         let project = dataset
             .pointer("/project/name")
             .and_then(Value::as_str)
@@ -1644,6 +1652,18 @@ impl DatasetIndex {
             }
         }
 
+        let mut doc_sources = BTreeMap::new();
+        if let Some(project_files) = files {
+            let paths: BTreeSet<&str> = context_refs.iter().map(|r| r.site.path.as_str()).collect();
+            for path in paths {
+                if let Ok(Some(bytes)) = project_files.read(path) {
+                    if let Ok(src) = SourceText::decode(&bytes) {
+                        doc_sources.insert(path.to_owned(), src);
+                    }
+                }
+            }
+        }
+
         Ok(Self {
             project,
             language,
@@ -1661,6 +1681,7 @@ impl DatasetIndex {
             context_refs,
             entity_value_types,
             callable_return_types,
+            doc_sources,
         })
     }
 
@@ -1864,36 +1885,56 @@ impl DatasetIndex {
         from: &str,
         expected_target: &str,
     ) -> Option<String> {
-        // Tier 1: directly adjacent receiver expression on the same line whose
-        // column gap cannot hide an intervening statement separator + local receiver:
-        // - `a.f` (`read`/`read-write`, gap == 1 for `.`)
-        // - `A::f` / `A.f` (`qualifier`, gap == 1 for `.` or 2 for `::`)
-        // - `make().f` (`call`, gap == 3 for `().`)
-        // - Rust unit struct `A.f` (`construct`, gap == 1 for `.`; `A;b.f` needs >= 3)
-        // - C# `new A().f` / `new A{}.f` / `new A(1).f` (`construct`, gap 3..=4;
-        //   a separate statement `new A();b.f` needs at least 5 columns `();b.`).
-        let same_line_preceding = self
-            .context_refs
-            .iter()
-            .filter(|r| {
-                r.from == from
-                    && r.site.path == call_site.path
-                    && r.site.start_line == call_site.start_line
-                    && r.site.end_col < call_site.start_col
-            })
-            .max_by_key(|r| r.site.end_col);
-        if let Some(prev) = same_line_preceding {
-            let gap = call_site.start_col.saturating_sub(prev.site.end_col);
-            let directly_attached = match prev.role.as_str() {
-                "read" | "read-write" => gap == 1,
-                "qualifier" => gap == 1 || gap == 2,
-                "call" => gap == 3,
-                "construct" if self.language == "rust" => gap == 1,
-                "construct" if self.language == "csharp" => gap == 3 || gap == 4,
-                _ => false,
-            };
-            if directly_attached {
-                return self.ref_receiver_type(prev);
+        // Tier 1a: when document source is available, parse the receiver expression
+        // immediately before `call_site` with balanced delimiters (`()`, `{}`, `<>`)
+        // so nested calls like `new A(new B()).f()` and `new A(42).f()` resolve to
+        // `A` while separate statements like `new A(); b.f()` resolve to `b`.
+        if let Some(src) = self.doc_sources.get(&call_site.path) {
+            if let Some((sl, sc, el, ec)) = find_source_receiver_span(src, call_site) {
+                if let Some(recv_ref) = self.context_refs.iter().find(|r| {
+                    r.from == from
+                        && r.site.path == call_site.path
+                        && r.site.start_line == sl
+                        && r.site.start_col == sc
+                        && r.site.end_line == el
+                        && r.site.end_col == ec
+                }) {
+                    return self.ref_receiver_type(recv_ref);
+                }
+            }
+        } else {
+            // Tier 1b (no source text available): accept only strictly un-nestable
+            // directly attached receiver expressions whose column gap cannot hide
+            // an intervening argument list or separate statement:
+            // - `a.f` (`read`/`read-write`, gap == 1 for `.`)
+            // - `A::f` / `A.f` (`qualifier`, gap == 1 for `.` or 2 for `::`)
+            // - `make().f` (`call`, gap == 3 for `().`)
+            // - Rust unit struct `A.f` (`construct`, gap == 1 for `.`)
+            // - C# parameterless `new A().f` / `new A{}.f` (`construct`, gap == 3;
+            //   nested `new A(new B()).f()` has gap 4 `()).` and requires source).
+            let same_line_preceding = self
+                .context_refs
+                .iter()
+                .filter(|r| {
+                    r.from == from
+                        && r.site.path == call_site.path
+                        && r.site.start_line == call_site.start_line
+                        && r.site.end_col < call_site.start_col
+                })
+                .max_by_key(|r| r.site.end_col);
+            if let Some(prev) = same_line_preceding {
+                let gap = call_site.start_col.saturating_sub(prev.site.end_col);
+                let directly_attached = match prev.role.as_str() {
+                    "read" | "read-write" => gap == 1,
+                    "qualifier" => gap == 1 || gap == 2,
+                    "call" => gap == 3,
+                    "construct" if self.language == "rust" => gap == 1,
+                    "construct" if self.language == "csharp" => gap == 3,
+                    _ => false,
+                };
+                if directly_attached {
+                    return self.ref_receiver_type(prev);
+                }
             }
         }
 
@@ -2051,7 +2092,17 @@ impl DatasetIndex {
 
 /// Evaluates `observations` against `dataset` for `observations.context`.
 pub fn evaluate(dataset: &Value, observations: &ObservationSet) -> Result<EvaluationReport> {
-    let idx = DatasetIndex::build(dataset, &observations.context)?;
+    evaluate_with_files(dataset, observations, None)
+}
+
+/// Evaluates `observations` against `dataset` for `observations.context`,
+/// optionally reading project source files for source-backed receiver checks.
+pub fn evaluate_with_files(
+    dataset: &Value,
+    observations: &ObservationSet,
+    files: Option<&dyn ProjectFiles>,
+) -> Result<EvaluationReport> {
+    let idx = DatasetIndex::build(dataset, &observations.context, files)?;
     let ctx = observations.context.as_str();
     let caps = &observations.capabilities;
 
@@ -5375,6 +5426,151 @@ fn sites_match_with_alt_span(
         }
         _ => (false, false),
     }
+}
+
+/// Scans backward from `call_site` in `src` with balanced delimiters (`()`, `{}`,
+/// `<>`) to find the 1-based `(start_line, start_col, end_line, end_col)` span of
+/// the receiver expression's head identifier (for example `A` in `new A(new B()).f()`,
+/// `new A(42).f()`, `A { x: 1 }.f()`, `A.f()`, or `a` in `a.f()`).
+fn find_source_receiver_span(
+    src: &SourceText,
+    call_site: &Site,
+) -> Option<(usize, usize, usize, usize)> {
+    let mut chars: Vec<(usize, usize, char)> = Vec::new();
+    for line_no in 1..=call_site.start_line {
+        let line_text = src.line(line_no)?;
+        for (idx, ch) in line_text.chars().enumerate() {
+            let col = idx + 1;
+            if line_no == call_site.start_line && col >= call_site.start_col {
+                break;
+            }
+            chars.push((line_no, col, ch));
+        }
+        if line_no < call_site.start_line {
+            chars.push((line_no, line_text.chars().count() + 1, '\n'));
+        }
+    }
+
+    let is_ident = |ch: char| ch.is_alphanumeric() || ch == '_';
+    let skip_ws = |chars: &[(usize, usize, char)], i: &mut usize| {
+        while *i > 0 && chars[*i - 1].2.is_whitespace() {
+            *i -= 1;
+        }
+    };
+    let balance_backward =
+        |chars: &[(usize, usize, char)], i: &mut usize, open: char, close: char| -> bool {
+            if *i == 0 || chars[*i - 1].2 != close {
+                return false;
+            }
+            let mut depth = 0usize;
+            let mut quote: Option<char> = None;
+            while *i > 0 {
+                *i -= 1;
+                let ch = chars[*i].2;
+                if let Some(q) = quote {
+                    if ch == q {
+                        let mut slashes = 0usize;
+                        let mut k = *i;
+                        while k > 0 && chars[k - 1].2 == '\\' {
+                            slashes += 1;
+                            k -= 1;
+                        }
+                        if slashes & 1 == 0 {
+                            quote = None;
+                        }
+                    }
+                    continue;
+                }
+                if ch == '"' {
+                    quote = Some('"');
+                    continue;
+                }
+                if ch == close {
+                    depth += 1;
+                } else if ch == open {
+                    depth -= 1;
+                    if depth == 0 {
+                        return true;
+                    }
+                }
+            }
+            false
+        };
+
+    let mut i = chars.len();
+    skip_ws(&chars, &mut i);
+    // Require a member/path operator immediately before the call site.
+    if i >= 2
+        && ((chars[i - 2].2 == ':' && chars[i - 1].2 == ':')
+            || (chars[i - 2].2 == '?' && chars[i - 1].2 == '.'))
+    {
+        i -= 2;
+    } else if i >= 1 && chars[i - 1].2 == '.' {
+        i -= 1;
+    } else {
+        return None;
+    }
+
+    loop {
+        skip_ws(&chars, &mut i);
+        if i == 0 {
+            return None;
+        }
+        match chars[i - 1].2 {
+            ')' => {
+                let close_pos = i;
+                if !balance_backward(&chars, &mut i, '(', ')') {
+                    return None;
+                }
+                let open_pos = i;
+                skip_ws(&chars, &mut i);
+                if i > 0 && chars[i - 1].2 == '>' {
+                    if !balance_backward(&chars, &mut i, '<', '>') {
+                        return None;
+                    }
+                    skip_ws(&chars, &mut i);
+                }
+                if i > 0 && is_ident(chars[i - 1].2) {
+                    break;
+                }
+                // Parenthesized receiver expression like `(new A()).f()`: inspect inside.
+                if close_pos > open_pos + 1 {
+                    i = close_pos - 1;
+                    continue;
+                }
+                return None;
+            }
+            '}' => {
+                if !balance_backward(&chars, &mut i, '{', '}') {
+                    return None;
+                }
+            }
+            '>' => {
+                if !balance_backward(&chars, &mut i, '<', '>') {
+                    return None;
+                }
+            }
+            ch if is_ident(ch) => break,
+            _ => return None,
+        }
+    }
+
+    let end_idx = i;
+    while i > 0 && is_ident(chars[i - 1].2) {
+        i -= 1;
+    }
+    if i == end_idx {
+        return None;
+    }
+    // Include Rust `r#` or C# `@` verbatim identifier prefixes if present.
+    if i >= 2 && chars[i - 2].2 == 'r' && chars[i - 1].2 == '#' {
+        i -= 2;
+    } else if i >= 1 && chars[i - 1].2 == '@' {
+        i -= 1;
+    }
+    let (sl, sc, _) = chars[i];
+    let (el, lc, _) = chars[end_idx - 1];
+    Some((sl, sc, el, lc + 1))
 }
 
 fn value_has_stale_locator(v: &Value, stale_docs: &BTreeSet<String>) -> bool {

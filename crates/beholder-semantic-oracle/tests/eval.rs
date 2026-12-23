@@ -3626,16 +3626,51 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
         1
     );
 
-    // (b) C# `new A(1).f()` (construct A..ctor at 2:5..6, call at 2:10..11, gap 4) -> A.f equivalent, B.f wrong_target.
+    // (b) C# `new A(1).f()`, `new A(new B()).f()`, `new A(42).f()`, and `new A();b.f()`:
+    // Balanced-delimiter source scanning selects `A` for nested/argument constructors
+    // and rejects `B` / separate statements, while without source files nested/4-col gaps
+    // stay safely uncredited (never falsely crediting constructor arguments).
+    struct MemFiles(BTreeMap<String, Vec<u8>>);
+    impl beholder_semantic_oracle::project::ProjectFiles for MemFiles {
+        fn tracked(&self) -> anyhow::Result<Vec<String>> {
+            Ok(self.0.keys().cloned().collect())
+        }
+
+        fn read(&self, path: &str) -> anyhow::Result<Option<Vec<u8>>> {
+            Ok(self.0.get(path).cloned())
+        }
+    }
+    let eval_with_src = |ds: &serde_json::Value,
+                         src: &str,
+                         obs: Vec<Observation>|
+     -> beholder_semantic_oracle::eval::EvaluationReport {
+        let mut map = BTreeMap::new();
+        map.insert("src/a.txt".to_owned(), src.as_bytes().to_vec());
+        let files = MemFiles(map);
+        beholder_semantic_oracle::eval::evaluate_with_files(
+            ds,
+            &ObservationSet {
+                adapter: "controlled".into(),
+                context: "c1".into(),
+                capabilities: caps_only(&[ObservationForm::Reference]),
+                observations: obs,
+            },
+            Some(&files),
+        )
+        .unwrap()
+    };
+
+    // (b1) C# `new A(1).f()` with source text -> A.f matched + equivalent, B.f wrong_target.
     let mut ds_cs_arg = ds_cs_ctor.clone();
     ds_cs_arg["references"] = json!([
         { "at": { "path": "src/a.txt", "start": [1, 13], "end": [1, 14], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
         { "at": { "path": "src/a.txt", "start": [2, 5], "end": [2, 6], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
         { "at": { "path": "src/a.txt", "start": [2, 10], "end": [2, 11], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
     ]);
-    let rep_cs_arg_ok = run(
+    let cs_arg_src = "var b = new B();\nnew A(1).f();\n";
+    let rep_cs_arg_ok = eval_with_src(
         &ds_cs_arg,
-        caps_only(&[ObservationForm::Reference]),
+        cs_arg_src,
         vec![Observation::Reference {
             at: site("src/a.txt", 2, 10, 2, 11),
             target: id("A.f"),
@@ -3656,9 +3691,9 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
             .equivalent,
         1
     );
-    let rep_cs_arg_wrong = run(
+    let rep_cs_arg_wrong = eval_with_src(
         &ds_cs_arg,
-        caps_only(&[ObservationForm::Reference]),
+        cs_arg_src,
         vec![Observation::Reference {
             at: site("src/a.txt", 2, 10, 2, 11),
             target: id("B.f"),
@@ -3669,6 +3704,137 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
     );
     assert_eq!(
         rep_cs_arg_wrong.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // (b2) C# nested constructor `new A(new B()).f();`:
+    // With source -> A.f matched + equivalent, B.f wrong_target.
+    // Without source -> neither A.f nor B.f receives false credit.
+    let mut ds_cs_nested = ds_cs_ctor.clone();
+    ds_cs_nested["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 5], "end": [1, 6], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 11], "end": [1, 12], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [1, 16], "end": [1, 17], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let nested_src = "new A(new B()).f();\n";
+    let rep_nested_a = eval_with_src(
+        &ds_cs_nested,
+        nested_src,
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 16, 1, 17),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_nested_a.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        1
+    );
+    assert_eq!(
+        rep_nested_a.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+
+    let rep_nested_b = eval_with_src(
+        &ds_cs_nested,
+        nested_src,
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 16, 1, 17),
+            target: id("B.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_nested_b.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        rep_nested_b.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // Without source files, `new A(new B()).f()` MUST NOT credit B.f (stays uncredited).
+    let rep_nested_nosrc_b = run(
+        &ds_cs_nested,
+        caps_only(&[ObservationForm::Reference]),
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 16, 1, 17),
+            target: id("B.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_nested_nosrc_b.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        rep_nested_nosrc_b.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    // (b3) Identical spans disambiguated by source: `new A(42).f();` vs `new A();b.f();`
+    let mut ds_cs_42 = ds_cs_ctor.clone();
+    ds_cs_42["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 13], "end": [1, 14], "text": "B" }, "from": "caller", "target": "B..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [2, 5], "end": [2, 6], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+        { "at": { "path": "src/a.txt", "start": [2, 11], "end": [2, 12], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_42 = eval_with_src(
+        &ds_cs_42,
+        "var b = new B();\nnew A(42).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 11, 2, 12),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(rep_42.groupings.by_fact_kind["reference"].counts.matched, 1);
+    assert_eq!(
+        rep_42.groupings.by_fact_kind["reference"].counts.equivalent,
+        1
+    );
+
+    let rep_sep_stmt = eval_with_src(
+        &ds_cs_42,
+        "var b = new B();\nnew A();b.f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 2, 11, 2, 12),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_sep_stmt.groupings.by_fact_kind["reference"]
+            .counts
+            .matched,
+        0
+    );
+    assert_eq!(
+        rep_sep_stmt.groupings.by_fact_kind["reference"]
             .counts
             .wrong_target,
         1

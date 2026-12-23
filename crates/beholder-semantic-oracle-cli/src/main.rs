@@ -22,7 +22,7 @@ use std::{
 use anyhow::{bail, Context, Result};
 use beholder_semantic_oracle::{
     audit_with_reports,
-    eval::{evaluate, ObservationSet},
+    eval::{evaluate_with_files, ObservationSet},
     locator::{capture, SourceText},
     parse_yaml,
     project::{inventory, GitProject, ProjectFiles, DATASET_FILE},
@@ -192,11 +192,15 @@ fn run(command: Command) -> Result<ExitCode> {
                 .with_context(|| format!("read {}", dataset_file.display()))?;
             let dataset =
                 parse_yaml(&text).with_context(|| format!("parse {}", dataset_file.display()))?;
+            let git_project = GitProject::open(&root).ok();
+            let dir_files = DirProjectFiles(root.clone());
+            let files_ref: &dyn ProjectFiles = match git_project.as_ref() {
+                Some(g) => g,
+                None => &dir_files,
+            };
             let obs_set = match (scip, observations) {
                 (Some(scip_path), None) => {
-                    let git_project = GitProject::open(&root).ok();
-                    let files_ref = git_project.as_ref().map(|g| g as &dyn ProjectFiles);
-                    read_scip_file(&scip_path, &dataset, &context, files_ref)?
+                    read_scip_file(&scip_path, &dataset, &context, Some(files_ref))?
                 }
                 (None, Some(obs_path)) => {
                     let raw = std::fs::read_to_string(&obs_path)
@@ -215,7 +219,7 @@ fn run(command: Command) -> Result<ExitCode> {
                 }
                 _ => bail!("specify exactly one of --scip or --observations"),
             };
-            let report = evaluate(&dataset, &obs_set)?;
+            let report = evaluate_with_files(&dataset, &obs_set, Some(files_ref))?;
             match format {
                 OutputFormat::Text => write!(out, "{}", report.format_human())?,
                 OutputFormat::Json => {
@@ -262,6 +266,23 @@ fn check(out: &mut impl Write, target: &Path, check: Check<'_>) -> Result<ExitCo
     } else {
         ExitCode::from(1)
     })
+}
+
+struct DirProjectFiles(PathBuf);
+
+impl ProjectFiles for DirProjectFiles {
+    fn tracked(&self) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    fn read(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        let full = self.0.join(path);
+        match std::fs::read(&full) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e).with_context(|| format!("read {}", full.display())),
+        }
+    }
 }
 
 /// The project root and dataset file for a target that is either.
