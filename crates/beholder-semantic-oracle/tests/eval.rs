@@ -3982,4 +3982,156 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
         rep_if.groupings.by_fact_kind["reference"].counts.equivalent,
         1
     );
+
+    // (b5) Nested casts: `((T)(A)x).f()` and `((T)(x as A)).f()` have outermost static
+    // receiver `T`, so `A.f` must be rejected (`wrong_target`), while `(x as A).f()` credits `A.f`.
+    let mut ds_nested_cast = ds_cs_ctor.clone();
+    ds_nested_cast["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 3], "end": [1, 4], "text": "T" }, "from": "caller", "target": "T", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 6], "end": [1, 7], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 11], "end": [1, 12], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_nested_cast = eval_with_src(
+        &ds_nested_cast,
+        "((T)(A)x).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 11, 1, 12),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_nested_cast.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    let mut ds_nested_as = ds_cs_ctor.clone();
+    ds_nested_as["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 3], "end": [1, 4], "text": "T" }, "from": "caller", "target": "T", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 11], "end": [1, 12], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 15], "end": [1, 16], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_nested_as = eval_with_src(
+        &ds_nested_as,
+        "((T)(x as A)).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 15, 1, 16),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_nested_as.groupings.by_fact_kind["reference"]
+            .counts
+            .wrong_target,
+        1
+    );
+
+    let mut ds_plain_as = ds_cs_ctor.clone();
+    ds_plain_as["references"] = json!([
+        { "at": { "path": "src/a.txt", "start": [1, 7], "end": [1, 8], "text": "A" }, "from": "caller", "target": "A", "role": "type" },
+        { "at": { "path": "src/a.txt", "start": [1, 10], "end": [1, 11], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+    ]);
+    let rep_plain_as = eval_with_src(
+        &ds_plain_as,
+        "(x as A).f();\n",
+        vec![Observation::Reference {
+            at: site("src/a.txt", 1, 10, 1, 11),
+            target: id("A.f"),
+            role: Some("call".into()),
+            from: Some(id("caller")),
+            out_of_profile: false,
+        }],
+    );
+    assert_eq!(
+        rep_plain_as.groupings.by_fact_kind["reference"]
+            .counts
+            .equivalent,
+        1
+    );
+
+    // (b6) Conditional / null-coalescing outside vs inside receiver:
+    // Outside (`cond ? new A().f() : 0`, `cond ? 0 : new A().f()`, `x ?? new A().f()`):
+    // credits `A.f` and rejects `B.f`.
+    // Inside (`(cond ? x : new A()).f()`, `(x ?? new A()).f()`):
+    // opaque receiver, rejects `A.f`.
+    for (src, a_col, f_col) in [
+        ("var n = cond ? new A().f() : 0;\n", 20usize, 24usize),
+        ("var n = cond ? 0 : new A().f();\n", 24, 28),
+        ("var n = x ?? new A().f();\n", 18, 22),
+    ] {
+        let mut ds_branch = ds_cs_ctor.clone();
+        ds_branch["references"] = json!([
+            { "at": { "path": "src/a.txt", "start": [1, a_col], "end": [1, a_col + 1], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+            { "at": { "path": "src/a.txt", "start": [1, f_col], "end": [1, f_col + 1], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+        ]);
+        let rep_ok = eval_with_src(
+            &ds_branch,
+            src,
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, f_col, 1, f_col + 1),
+                target: id("A.f"),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_ok.groupings.by_fact_kind["reference"].counts.equivalent, 1,
+            "expected A.f credit for `{src}`"
+        );
+        let rep_wrong = eval_with_src(
+            &ds_branch,
+            src,
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, f_col, 1, f_col + 1),
+                target: id("B.f"),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_wrong.groupings.by_fact_kind["reference"]
+                .counts
+                .wrong_target,
+            1,
+            "expected B.f rejection for `{src}`"
+        );
+    }
+
+    for (src, a_col, f_col) in [
+        ("(cond ? x : new A()).f();\n", 17usize, 22usize),
+        ("(x ?? new A()).f();\n", 11, 16),
+    ] {
+        let mut ds_in_recv = ds_cs_ctor.clone();
+        ds_in_recv["references"] = json!([
+            { "at": { "path": "src/a.txt", "start": [1, a_col], "end": [1, a_col + 1], "text": "A" }, "from": "caller", "target": "A..ctor", "role": "construct" },
+            { "at": { "path": "src/a.txt", "start": [1, f_col], "end": [1, f_col + 1], "text": "f" }, "from": "caller", "target": "T.f", "role": "call" }
+        ]);
+        let rep_opaque = eval_with_src(
+            &ds_in_recv,
+            src,
+            vec![Observation::Reference {
+                at: site("src/a.txt", 1, f_col, 1, f_col + 1),
+                target: id("A.f"),
+                role: Some("call".into()),
+                from: Some(id("caller")),
+                out_of_profile: false,
+            }],
+        );
+        assert_eq!(
+            rep_opaque.groupings.by_fact_kind["reference"]
+                .counts
+                .wrong_target,
+            1,
+            "expected A.f rejection for opaque receiver `{src}`"
+        );
+    }
 }

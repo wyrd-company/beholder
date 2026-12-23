@@ -5561,7 +5561,7 @@ fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
         return SourceReceiver::None;
     }
 
-    let mut unwrapped_parens = 0usize;
+    let mut unwrapped_opens: Vec<usize> = Vec::new();
     loop {
         skip_ws(&chars, &mut i);
         if i == 0 {
@@ -5585,9 +5585,9 @@ fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
                     break;
                 }
                 // Parenthesized receiver expression like `(new A()).f()` or `((T)new A()).f()`:
-                // inspect inside the parentheses.
+                // record the enclosing `(` and inspect inside the parentheses.
                 if close_pos > open_pos + 1 {
-                    unwrapped_parens += 1;
+                    unwrapped_opens.push(open_pos);
                     i = close_pos - 1;
                     continue;
                 }
@@ -5612,114 +5612,122 @@ fn find_source_receiver(src: &SourceText, call_site: &Site) -> SourceReceiver {
         return SourceReceiver::Opaque;
     };
 
-    // Walk left past qualifier chains (`Ns.A` / `crate::A`) and `new` keyword to
-    // check whether a C# cast `(Type)` or conditional/coalescing operator wraps
-    // this receiver expression.
+    // Because `.` / `?.` / `::` bind tighter than unary casts `(T)`, `as`, `??`,
+    // and `?:`, operators outside an unparenthesized receiver (for example
+    // `cond ? new A().f() : 0` or `x ?? new A().f()`) surround the call rather
+    // than the receiver itself. Only inspect casts/operators inside enclosing
+    // receiver parentheses.
+    let Some(&outer_open) = unwrapped_opens.first() else {
+        return SourceReceiver::ExprHead(sl, sc, el, ec);
+    };
+
+    // Walk left past qualifier chains (`Ns.A` / `crate::A`) within `outer_open`.
     loop {
         let mut prev = head_start;
         skip_ws(&chars, &mut prev);
-        if prev >= 2 && chars[prev - 2].2 == ':' && chars[prev - 1].2 == ':' {
+        if prev >= outer_open + 3 && chars[prev - 2].2 == ':' && chars[prev - 1].2 == ':' {
             prev -= 2;
             skip_ws(&chars, &mut prev);
             if let Some((ns_start, ..)) = collect_ident_span(&chars, prev) {
-                head_start = ns_start;
-                continue;
+                if ns_start > outer_open {
+                    head_start = ns_start;
+                    continue;
+                }
             }
-        } else if prev >= 1 && chars[prev - 1].2 == '.' {
+        } else if prev >= outer_open + 2 && chars[prev - 1].2 == '.' {
             prev -= 1;
             skip_ws(&chars, &mut prev);
             if let Some((ns_start, ..)) = collect_ident_span(&chars, prev) {
-                head_start = ns_start;
-                continue;
+                if ns_start > outer_open {
+                    head_start = ns_start;
+                    continue;
+                }
             }
         }
         break;
     }
 
-    let mut before_expr = head_start;
-    skip_ws(&chars, &mut before_expr);
-    // Check for `new` keyword (C# `new A(...)`) or `as` keyword (`expr as T`).
-    if let Some((kw_start, ..)) = collect_ident_span(&chars, before_expr) {
-        let kw: String = chars[kw_start..before_expr].iter().map(|c| c.2).collect();
-        if kw == "as" {
-            // `expr as T` -> the head identifier `T` IS the explicit cast type!
-            return SourceReceiver::ExplicitType(sl, sc, el, ec);
-        }
-        if kw == "new" {
-            before_expr = kw_start;
-            skip_ws(&chars, &mut before_expr);
+    let enclosing_open = |pos: usize| -> usize {
+        unwrapped_opens
+            .iter()
+            .copied()
+            .rev()
+            .find(|&open| open < pos)
+            .unwrap_or(outer_open)
+    };
+
+    let mut pos = head_start;
+    skip_ws(&chars, &mut pos);
+    let mut result = SourceReceiver::ExprHead(sl, sc, el, ec);
+
+    // Check for `new` (`new A(...)`) or `as` (`expr as T`) inside `outer_open`.
+    if pos > outer_open + 1 {
+        if let Some((kw_start, ..)) = collect_ident_span(&chars, pos) {
+            if kw_start > outer_open {
+                let kw: String = chars[kw_start..pos].iter().map(|c| c.2).collect();
+                if kw == "as" {
+                    // `expr as T` gives this parenthesized subexpression static type `T`,
+                    // but an outer cast like `((T)(x as A)).f()` can still override it.
+                    result = SourceReceiver::ExplicitType(sl, sc, el, ec);
+                    pos = enclosing_open(kw_start);
+                } else if kw == "new" {
+                    pos = kw_start;
+                }
+            }
         }
     }
 
-    // Check at this expression boundary and across any enclosing unwrapped `(` levels
-    // (for example `((T)(new A(new B()))).f()`) for an explicit C# prefix cast `(T)`
-    // or a ternary/null-coalescing operator (`?` / `:`).
-    let mut remaining_parens = unwrapped_parens;
+    // Walk leftward all the way to `outer_open` so the outermost cast or operator
+    // governing the entire receiver wins (e.g. `((T)(A)x).f()` -> `T`,
+    // `((T)(x as A)).f()` -> `T`, `(cond ? x : new A()).f()` -> `Opaque`).
     loop {
-        if before_expr > 0 && chars[before_expr - 1].2 == ')' {
-            let cast_close = before_expr;
-            let mut cast_open = cast_close;
-            if balance_backward(&chars, &mut cast_open, '(', ')') {
-                // Exclude control-flow headers such as `if (cond) new A().f();`.
-                let mut before_cast = cast_open;
-                skip_ws(&chars, &mut before_cast);
-                let is_control_header =
-                    collect_ident_span(&chars, before_cast).is_some_and(|(kw_start, ..)| {
-                        let kw: String = chars[kw_start..before_cast].iter().map(|c| c.2).collect();
-                        matches!(
-                            kw.as_str(),
-                            "if" | "while"
-                                | "for"
-                                | "foreach"
-                                | "using"
-                                | "lock"
-                                | "fixed"
-                                | "catch"
-                                | "switch"
-                                | "when"
-                        )
-                    });
-                if !is_control_header {
-                    let mut inner = cast_close - 1;
-                    skip_ws(&chars, &mut inner);
-                    // Strip optional nullable `?` or generic args `<...>` on the cast target type.
-                    if inner > cast_open && chars[inner - 1].2 == '?' {
-                        inner -= 1;
-                        skip_ws(&chars, &mut inner);
-                    }
-                    if inner > cast_open && chars[inner - 1].2 == '>' {
-                        let mut g = inner;
-                        if balance_backward(&chars, &mut g, '<', '>') && g > cast_open {
-                            inner = g;
-                            skip_ws(&chars, &mut inner);
-                        }
-                    }
-                    if let Some((_, csl, csc, cel, cec)) = collect_ident_span(&chars, inner) {
-                        return SourceReceiver::ExplicitType(csl, csc, cel, cec);
-                    }
+        skip_ws(&chars, &mut pos);
+        if pos <= outer_open + 1 {
+            break;
+        }
+        match chars[pos - 1].2 {
+            '(' => {
+                pos -= 1;
+            }
+            ')' => {
+                let cast_close = pos;
+                let mut cast_open = cast_close;
+                if !balance_backward(&chars, &mut cast_open, '(', ')') || cast_open <= outer_open {
                     return SourceReceiver::Opaque;
                 }
-            } else {
-                return SourceReceiver::Opaque;
+                let mut inner = cast_close - 1;
+                skip_ws(&chars, &mut inner);
+                // Strip optional nullable `?` or generic args `<...>` on the cast target type.
+                if inner > cast_open && chars[inner - 1].2 == '?' {
+                    inner -= 1;
+                    skip_ws(&chars, &mut inner);
+                }
+                if inner > cast_open && chars[inner - 1].2 == '>' {
+                    let mut g = inner;
+                    if balance_backward(&chars, &mut g, '<', '>') && g > cast_open {
+                        inner = g;
+                        skip_ws(&chars, &mut inner);
+                    }
+                }
+                if let Some((_, csl, csc, cel, cec)) = collect_ident_span(&chars, inner) {
+                    result = SourceReceiver::ExplicitType(csl, csc, cel, cec);
+                } else {
+                    result = SourceReceiver::Opaque;
+                }
+                pos = cast_open;
+            }
+            _ => {
+                // Conditional (`?:`), null-coalescing (`??`), assignment, or binary
+                // operator inside the current parenthesized group makes this group's
+                // static type opaque, while still allowing an enclosing outer cast
+                // (e.g. `((T)(cond ? x : new A())).f()`) to determine the outer type.
+                result = SourceReceiver::Opaque;
+                pos = enclosing_open(pos);
             }
         }
-
-        // Reject ternary/null-coalescing RHS (`cond ? a : b`) as opaque so we never
-        // attribute the whole expression's static type to only its right operand.
-        if before_expr > 0 && matches!(chars[before_expr - 1].2, '?' | ':') {
-            return SourceReceiver::Opaque;
-        }
-
-        if remaining_parens > 0 && before_expr > 0 && chars[before_expr - 1].2 == '(' {
-            before_expr -= 1;
-            remaining_parens -= 1;
-            skip_ws(&chars, &mut before_expr);
-            continue;
-        }
-        break;
     }
 
-    SourceReceiver::ExprHead(sl, sc, el, ec)
+    result
 }
 
 fn value_has_stale_locator(v: &Value, stale_docs: &BTreeSet<String>) -> bool {
