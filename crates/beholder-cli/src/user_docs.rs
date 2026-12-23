@@ -1799,11 +1799,13 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
     let mut other_targets = Vec::new();
     let mut malformed_links = Vec::new();
     let mut ref_defs: BTreeMap<String, String> = BTreeMap::new();
-    let mut ref_uses: Vec<(String, bool)> = Vec::new();
-    let mut shortcut_uses: Vec<(String, bool)> = Vec::new();
-    let mut in_fence = false;
+    let mut ref_def_lines: BTreeSet<usize> = BTreeSet::new();
 
-    for line in cleaned.lines() {
+    // Pass 1: collect all reference link definitions (`[label]: target [title]`)
+    // outside fenced code blocks so Pass 2 can resolve inner shortcut links
+    // left-to-right per CommonMark §6.3 (links cannot contain links).
+    let mut in_fence = false;
+    for (line_idx, line) in cleaned.lines().enumerate() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("```") {
             in_fence = !in_fence;
@@ -1812,29 +1814,54 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
         if in_fence {
             continue;
         }
-
-        // Reference link definition: `[label]: target` (with optional quoted/parenthesized title)
         if let Some(rest) = trimmed.strip_prefix('[') {
             if let Some((label, after)) = rest.split_once("]:") {
                 if !label.is_empty() && !label.contains(']') {
                     if let Some((target, _)) = parse_link_destination_and_title(after, false) {
-                        ref_defs.insert(label.trim().to_ascii_lowercase(), target.clone());
+                        ref_defs
+                            .entry(label.trim().to_ascii_lowercase())
+                            .or_insert_with(|| target.clone());
                         all_targets.push(target);
-                        continue;
+                        ref_def_lines.insert(line_idx);
                     } else if !after.trim().is_empty() {
                         malformed_links.push(trimmed.to_owned());
-                        continue;
+                        ref_def_lines.insert(line_idx);
                     }
                 }
             }
+        }
+    }
+
+    // Pass 2: parse inline links/images, full/collapsed/shortcut reference links/images,
+    // autolinks, bare GFM URLs, and HTML tags.
+    let mut unresolved_refs = Vec::new();
+    let mut in_fence = false;
+    for (line_idx, line) in cleaned.lines().enumerate() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence || ref_def_lines.contains(&line_idx) {
+            continue;
         }
 
         let bytes = line.as_bytes();
         let mut i = 0;
         let mut in_code = false;
-        let mut bracket_stack: Vec<(usize, bool)> = Vec::new();
-        let mut consumed_ranges: Vec<(usize, usize)> = Vec::new();
-        let mut line_shortcuts: Vec<(usize, usize, String, bool)> = Vec::new();
+        // Stack of open brackets: `(open_byte_index, is_image, is_active)`.
+        // When a non-image link resolves, CommonMark §6.3 deactivates all
+        // enclosing non-image `[` openers (links cannot contain links), while
+        // keeping enclosing image `![` openers active.
+        let mut bracket_stack: Vec<(usize, bool, bool)> = Vec::new();
+        let deactivate_link_openers = |stack: &mut [(usize, bool, bool)]| {
+            for (_, is_img, active) in stack.iter_mut() {
+                if !*is_img {
+                    *active = false;
+                }
+            }
+        };
+
         while i < bytes.len() {
             if bytes[i] == b'`' {
                 in_code = !in_code;
@@ -1847,46 +1874,71 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                     continue;
                 }
                 if bytes[i] == b'!' && bytes.get(i + 1) == Some(&b'[') {
-                    bracket_stack.push((i, true));
+                    bracket_stack.push((i, true, true));
                     i += 2;
                     continue;
                 }
                 if bytes[i] == b'[' {
-                    bracket_stack.push((i, false));
+                    bracket_stack.push((i, false, true));
                     i += 1;
                     continue;
                 }
                 // Angle-bracket autolink `<http://...>`, `<https://...>`, `<mailto:...>`,
-                // or HTML tag containing `href=...` / `src=...`.
+                // or CommonMark HTML open tag containing `href=...` / `src=...` (with
+                // closing `>` located outside quoted attribute values).
                 if bytes[i] == b'<' {
                     if let Some(close) = line[i + 1..].find('>') {
-                        let inner = &line[i + 1..i + 1 + close];
-                        if inner.starts_with("http://")
-                            || inner.starts_with("https://")
-                            || inner.starts_with("mailto:")
+                        let auto = &line[i + 1..i + 1 + close];
+                        if (auto.starts_with("http://")
+                            || auto.starts_with("https://")
+                            || auto.starts_with("mailto:"))
+                            && !auto.bytes().any(|b| b.is_ascii_whitespace())
                         {
-                            all_targets.push(inner.to_owned());
-                            rendered_links.push(inner.to_owned());
+                            all_targets.push(auto.to_owned());
+                            rendered_links.push(auto.to_owned());
                             i = i + 1 + close + 1;
                             continue;
                         }
-                        match extract_html_tag_destinations(inner) {
-                            Ok(html_dests) if !html_dests.is_empty() => {
-                                for (dest, kind) in html_dests {
-                                    all_targets.push(dest.clone());
-                                    match kind {
-                                        HtmlTargetKind::Link => rendered_links.push(dest),
-                                        HtmlTargetKind::Image => rendered_images.push(dest),
-                                        HtmlTargetKind::Other => other_targets.push(dest),
+                    }
+                    if bytes.get(i + 1).is_some_and(|b| b.is_ascii_alphabetic()) {
+                        match find_html_open_tag_end(line, i) {
+                            Ok(close_idx) => {
+                                let inner = &line[i + 1..close_idx];
+                                match extract_html_tag_destinations(inner) {
+                                    Ok(html_dests) if !html_dests.is_empty() => {
+                                        for (dest, kind) in html_dests {
+                                            all_targets.push(dest.clone());
+                                            match kind {
+                                                HtmlTargetKind::Link => rendered_links.push(dest),
+                                                HtmlTargetKind::Image => rendered_images.push(dest),
+                                                HtmlTargetKind::Other => other_targets.push(dest),
+                                            }
+                                        }
+                                        i = close_idx + 1;
+                                        continue;
+                                    }
+                                    Ok(_) => {}
+                                    Err(()) => {
+                                        malformed_links.push(format!("<{inner}>"));
+                                        i = close_idx + 1;
+                                        continue;
                                     }
                                 }
-                                i = i + 1 + close + 1;
-                                continue;
                             }
-                            Ok(_) => {}
                             Err(()) => {
-                                malformed_links.push(format!("<{inner}>"));
-                                i = i + 1 + close + 1;
+                                // Unterminated quote inside `<a ...` or `<img ...`.
+                                let rest = &line[i + 1..];
+                                let tag = rest
+                                    .split(|c: char| {
+                                        c.is_ascii_whitespace() || c == '/' || c == '>'
+                                    })
+                                    .next()
+                                    .unwrap_or("");
+                                if tag.eq_ignore_ascii_case("a") || tag.eq_ignore_ascii_case("img")
+                                {
+                                    malformed_links.push(line[i..].to_owned());
+                                }
+                                i += 1;
                                 continue;
                             }
                         }
@@ -1916,11 +1968,17 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                     i = end;
                     continue;
                 }
-                // Inline link/image `[text](target)` or `![alt](target)` — requires a matching
+                // Inline link/image `[text](target)` or `![alt](target)` — requires an active
                 // opening bracket and a syntactically complete CommonMark destination + optional title.
                 if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') {
-                    if let Some((open, is_image)) = bracket_stack.pop() {
+                    if let Some((_, is_image, is_active)) = bracket_stack.pop() {
                         let start = i + 2;
+                        if !is_active {
+                            // Outer `[...](...)` deactivated by an inner link; renders as plain text.
+                            malformed_links.push(line[i..].to_owned());
+                            i = start;
+                            continue;
+                        }
                         if let Some((target, consumed)) =
                             parse_link_destination_and_title(&line[start..], true)
                         {
@@ -1929,10 +1987,9 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                                 rendered_images.push(target);
                             } else {
                                 rendered_links.push(target);
+                                deactivate_link_openers(&mut bracket_stack);
                             }
-                            let end = start + consumed;
-                            consumed_ranges.push((open, end));
-                            i = end;
+                            i = start + consumed;
                             continue;
                         }
                         malformed_links.push(line[i..].to_owned());
@@ -1946,21 +2003,33 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                 }
                 // Reference link/image `[text][label]` or collapsed `[label][]`.
                 if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'[') {
-                    if let Some((open, is_image)) = bracket_stack.pop() {
+                    if let Some((open, is_image, is_active)) = bracket_stack.pop() {
                         if let Some(close) = line[i + 2..].find(']') {
+                            if !is_active {
+                                malformed_links.push(line[i..].to_owned());
+                                i = i + 2 + close + 1;
+                                continue;
+                            }
                             let label = line[i + 2..i + 2 + close].trim();
-                            if !label.is_empty() {
-                                ref_uses.push((label.to_ascii_lowercase(), is_image));
+                            let key = if !label.is_empty() {
+                                label.to_ascii_lowercase()
                             } else {
                                 let text_start = if is_image { open + 2 } else { open + 1 };
-                                let collapsed = line[text_start..i].trim();
-                                if !collapsed.is_empty() {
-                                    ref_uses.push((collapsed.to_ascii_lowercase(), is_image));
+                                line[text_start..i].trim().to_ascii_lowercase()
+                            };
+                            if !key.is_empty() {
+                                if let Some(dest) = ref_defs.get(&key) {
+                                    if is_image {
+                                        rendered_images.push(dest.clone());
+                                    } else {
+                                        rendered_links.push(dest.clone());
+                                        deactivate_link_openers(&mut bracket_stack);
+                                    }
+                                } else {
+                                    unresolved_refs.push(key);
                                 }
                             }
-                            let end = i + 2 + close + 1;
-                            consumed_ranges.push((open, end));
-                            i = end;
+                            i = i + 2 + close + 1;
                             continue;
                         }
                     } else {
@@ -1969,51 +2038,26 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         continue;
                     }
                 }
+                // Shortcut reference link/image `[label]` or `![label]` when `label` is defined.
                 if bytes[i] == b']' {
-                    if let Some((open, is_image)) = bracket_stack.pop() {
+                    if let Some((open, is_image, is_active)) = bracket_stack.pop() {
                         let next = bytes.get(i + 1).copied();
-                        if !matches!(next, Some(b'(' | b'[' | b':')) {
+                        if is_active && !matches!(next, Some(b'(' | b'[' | b':')) {
                             let text_start = if is_image { open + 2 } else { open + 1 };
                             let candidate = line[text_start..i].trim().to_ascii_lowercase();
-                            if !candidate.is_empty() {
-                                line_shortcuts.push((open, i + 1, candidate, is_image));
+                            if let Some(dest) = ref_defs.get(&candidate) {
+                                if is_image {
+                                    rendered_images.push(dest.clone());
+                                } else {
+                                    rendered_links.push(dest.clone());
+                                    deactivate_link_openers(&mut bracket_stack);
+                                }
                             }
                         }
                     }
                 }
             }
             i += 1;
-        }
-
-        // Only keep shortcut reference candidates that were not inside a wider
-        // consumed inline or full/collapsed reference link/image on this line.
-        for (s_start, s_end, candidate, is_image) in line_shortcuts {
-            let inside_consumed = consumed_ranges
-                .iter()
-                .any(|&(c_start, c_end)| s_start >= c_start && s_end <= c_end);
-            if !inside_consumed {
-                shortcut_uses.push((candidate, is_image));
-            }
-        }
-    }
-
-    // Resolve shortcut reference links/images against defined labels.
-    for (candidate, is_image) in shortcut_uses {
-        if ref_defs.contains_key(&candidate) {
-            ref_uses.push((candidate, is_image));
-        }
-    }
-
-    let mut unresolved_refs = Vec::new();
-    for (label, is_image) in ref_uses {
-        if let Some(dest) = ref_defs.get(&label) {
-            if is_image {
-                rendered_images.push(dest.clone());
-            } else {
-                rendered_links.push(dest.clone());
-            }
-        } else {
-            unresolved_refs.push(label);
         }
     }
 
@@ -2027,52 +2071,108 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
     }
 }
 
+/// Finds the closing `>` of an HTML open tag starting at `open_lt`, ignoring `>`
+/// inside quoted attribute values (`"..."` or `'...'`). Returns `Err(())` if a
+/// quoted attribute value is unterminated before end-of-line.
+fn find_html_open_tag_end(line: &str, open_lt: usize) -> Result<usize, ()> {
+    let bytes = line.as_bytes();
+    let mut i = open_lt + 1;
+    let mut quote: Option<u8> = None;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match quote {
+            Some(q) => {
+                if b == q {
+                    quote = None;
+                }
+            }
+            None => match b {
+                b'"' | b'\'' => quote = Some(b),
+                b'>' => return Ok(i),
+                b'<' => return Err(()),
+                _ => {}
+            },
+        }
+        i += 1;
+    }
+    Err(())
+}
+
+/// Parses an HTML open tag inner slice (`tagname attr="val" ...`) according to
+/// CommonMark §6.6 open-tag rules: whitespace is required before every attribute,
+/// attribute names match `[A-Za-z_:][A-Za-z0-9_.:-]*`, and quoted values must be
+/// cleanly terminated without trailing stray quotes.
 fn extract_html_tag_destinations(tag_inner: &str) -> Result<Vec<(String, HtmlTargetKind)>, ()> {
     let mut out = Vec::new();
-    let trimmed = tag_inner.trim();
+    let trimmed = tag_inner.trim_end();
     if trimmed.is_empty() || trimmed.starts_with('/') || trimmed.starts_with('!') {
         return Ok(out);
     }
     let bytes = trimmed.as_bytes();
     let mut i = 0;
-    let tag_start = i;
-    while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'/' {
+    if !bytes[0].is_ascii_alphabetic() {
+        return Ok(out);
+    }
+    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'-') {
         i += 1;
     }
-    let tag_name = &trimmed[tag_start..i];
+    let tag_name = &trimmed[..i];
     let is_anchor_tag = tag_name.eq_ignore_ascii_case("a");
     let is_img_tag = tag_name.eq_ignore_ascii_case("img");
+    let fail = || {
+        if is_anchor_tag || is_img_tag {
+            Err(())
+        } else {
+            Ok(Vec::new())
+        }
+    };
+
     while i < bytes.len() {
-        while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
+        let ws_start = i;
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
             i += 1;
         }
         if i >= bytes.len() {
             break;
         }
+        // Optional self-closing `/` must appear only at the very end of the tag.
+        if bytes[i] == b'/' {
+            return if i + 1 == bytes.len() {
+                Ok(out)
+            } else {
+                fail()
+            };
+        }
+        // CommonMark §6.6 requires whitespace before every attribute name.
+        if i == ws_start {
+            return fail();
+        }
+        // Attribute name: `[A-Za-z_:][A-Za-z0-9_.:-]*`
+        if !(bytes[i].is_ascii_alphabetic() || matches!(bytes[i], b'_' | b':')) {
+            return fail();
+        }
         let name_start = i;
+        i += 1;
         while i < bytes.len()
-            && !bytes[i].is_ascii_whitespace()
-            && bytes[i] != b'='
-            && bytes[i] != b'/'
+            && (bytes[i].is_ascii_alphanumeric() || matches!(bytes[i], b'_' | b'.' | b':' | b'-'))
         {
             i += 1;
         }
         let attr_name = &trimmed[name_start..i];
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
+        let mut eq_scan = i;
+        while eq_scan < bytes.len() && bytes[eq_scan].is_ascii_whitespace() {
+            eq_scan += 1;
         }
-        if i >= bytes.len() || bytes[i] != b'=' {
+        if eq_scan >= bytes.len() || bytes[eq_scan] != b'=' {
+            // Boolean attribute without `= value`.
             continue;
         }
-        i += 1; // '='
+        i = eq_scan + 1; // consume '='
         while i < bytes.len() && bytes[i].is_ascii_whitespace() {
             i += 1;
         }
         if i >= bytes.len() {
-            if is_anchor_tag || is_img_tag {
-                return Err(());
-            }
-            break;
+            return fail();
         }
         let val = if bytes[i] == b'"' || bytes[i] == b'\'' {
             let quote = bytes[i];
@@ -2081,26 +2181,26 @@ fn extract_html_tag_destinations(tag_inner: &str) -> Result<Vec<(String, HtmlTar
             while i < bytes.len() && bytes[i] != quote {
                 i += 1;
             }
-            // Reject unterminated quoted attribute values (Astro escapes the tag as text).
             if i >= bytes.len() {
-                if is_anchor_tag || is_img_tag {
-                    return Err(());
-                }
-                return Ok(Vec::new());
+                return fail();
             }
             let slice = &trimmed[val_start..i];
             i += 1; // consume closing quote
+                    // Reject stray quote or glued attribute immediately after closing quote.
+            if i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'/' {
+                return fail();
+            }
             slice
         } else {
             let val_start = i;
             while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'/' {
-                if matches!(bytes[i], b'"' | b'\'' | b'<' | b'>' | b'`') {
-                    if is_anchor_tag || is_img_tag {
-                        return Err(());
-                    }
-                    return Ok(Vec::new());
+                if matches!(bytes[i], b'"' | b'\'' | b'=' | b'<' | b'>' | b'`') {
+                    return fail();
                 }
                 i += 1;
+            }
+            if i == val_start {
+                return fail();
             }
             &trimmed[val_start..i]
         };
@@ -2330,6 +2430,26 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
             && !html_unterminated_href.malformed_links.is_empty(),
         "HTML anchor with unterminated href quote must not count as clickable and must be flagged malformed"
     );
+    let html_double_quote_typo = extract_markdown_links(
+        "<a href=\"examples/beholder-config.toml\"\">beholder-config.toml</a>\n",
+    );
+    assert!(
+        html_double_quote_typo.rendered_links.is_empty()
+            && !html_double_quote_typo.malformed_links.is_empty(),
+        "HTML anchor with extra closing quote must not count as clickable and must be flagged malformed"
+    );
+    let html_title_with_gt = extract_markdown_links(
+        "<a href=\"examples/beholder-config.toml\" title=\"Beholder >= 0.2\">beholder-config.toml</a>\n",
+    );
+    assert_eq!(
+        html_title_with_gt.rendered_links,
+        vec!["examples/beholder-config.toml"]
+    );
+    assert!(
+        html_title_with_gt.malformed_links.is_empty(),
+        "valid HTML anchor with `>=` in quoted title must pass cleanly: {:?}",
+        html_title_with_gt.malformed_links
+    );
     let html_clickable = extract_markdown_links(
         "<a href=\"examples/beholder-config.toml\">beholder-config.toml</a>\n",
     );
@@ -2338,6 +2458,23 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
         vec!["examples/beholder-config.toml"]
     );
     assert!(html_clickable.malformed_links.is_empty());
+    let nested_shortcut_defined = extract_markdown_links(
+        "[Sample configuration [TOML]](examples/beholder-config.toml)\n\n[TOML]: install.md\n",
+    );
+    assert_eq!(
+        nested_shortcut_defined.rendered_links,
+        vec!["install.md"],
+        "defined inner shortcut must resolve first and deactivate outer inline link"
+    );
+    assert!(!nested_shortcut_defined.malformed_links.is_empty());
+    let nested_shortcut_undefined =
+        extract_markdown_links("[Sample configuration [TOML]](examples/beholder-config.toml)\n");
+    assert_eq!(
+        nested_shortcut_undefined.rendered_links,
+        vec!["examples/beholder-config.toml"],
+        "undefined inner brackets must leave outer inline link active"
+    );
+    assert!(nested_shortcut_undefined.malformed_links.is_empty());
     assert!(!is_image_asset("examples/beholder-config.toml"));
     assert!(is_image_asset("assets/report.png"));
 
