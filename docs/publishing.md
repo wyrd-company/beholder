@@ -7,28 +7,24 @@ relationships:
 
 # Publishing
 
-Pull requests run `task ci`, Intentional checks and Beholder reports. Linux x86_64 and arm64, macOS and Windows test the locked workspace with Rust 1.90 and run the npm launcher tests. Formatting and Clippy use the stable Rust toolchain. Local minimum-version checks must select Cargo, rustc and rustdoc from the same Rust 1.90 toolchain; selecting Cargo alone does not select its compiler. Release builds and crate publication use Rust 1.100.1.
+Pull requests run `task check`, Intentional version and release-model checks (`intentional check`), the semantic-oracle corpus check, and Beholder reports. Linux x86_64 and arm64, macOS, and Windows test the locked workspace with Rust 1.90 and run the npm launcher tests. Formatting and Clippy use the stable Rust toolchain. Local minimum-version checks must select Cargo, rustc, and rustdoc from the same Rust 1.90 toolchain; selecting Cargo alone does not select its compiler. CLI archive builds use Rust 1.100.1, while crate packaging and publication pin Cargo 1.90.0 in `build.yml` and `publish-crates-io.yml`.
 
-The Release workflow accepts manual dispatch for a build-only run. It runs the CI workflow against the selected commit, then checks manifest version agreement, builds the four supported archive targets and retains the archives as workflow artifacts. The Linux arm64 archive is executed on a native arm64 runner before the GitHub Release job can start. It does not require publication credentials or publish packages. A manually selected tag also runs build-only.
+Releases run through the `wyrd-company/intentional-release` workflow chain (`version.yml`, `release.yml`, `build.yml`, `smoke.yml`, `abandon.yml`, and `publish-*.yml`) configured by `.github/intentional/plan.json` and `.intentional/release-model.json`. Pushing a plain version tag or a `beholder-docs@*` tag directly does not trigger publication.
 
-A plain Semantic Versioning tag push starts publication. Intentional manages versions, changelog entries and release tags. The tag must agree with Cargo and npm versions and have a matching changelog section.
+When `CI` succeeds on `main`, `version.yml` cuts a release if pending intents exist and no release is currently in flight: it runs `intentional apply`, refreshes `Cargo.lock` with `cargo update --workspace`, commits the version update directly to `main`, creates the release tags atomically with the `intentional-release/in-flight` branch mark, and dispatches `release.yml` with the computed release plan. `version.yml` also accepts manual `workflow_dispatch` on `main` (for example after a prior release finishes or is abandoned).
 
-The workflow creates or verifies the GitHub Release with all four archives and `SHA256SUMS`. The repository must enable immutable releases so that the release and its assets can be verified. Only after that job succeeds do the three package channels run:
+`release.yml` orchestrates building, smoke-testing, and publishing a claimed release. Manual `workflow_dispatch` on `release.yml` takes a `plan` JSON input and runs the full publication pipeline for that claimed release; it is not build-only. For a `beholder` release, `build.yml` builds the four supported archive targets (Linux x86_64, Linux arm64 cross-compiled on `ubuntu-latest`, macOS arm64, and Windows x86_64) and `SHA256SUMS`, and `smoke.yml` verifies the staged CLI archives (executing Linux arm64 on a native `ubuntu-26.04-arm` runner), Cargo packaging, Homebrew formula, and npm installer before publication.
 
-- crates.io: `beholder`, followed by `beholder-cli`;
-- npm: `@wyrd-company/beholder`;
-- Homebrew: `wyrd-company/tools/beholder`.
+After `smoke.yml` passes, `release.yml` publishes the channels declared in `.github/intentional/plan.json`:
 
-Each channel verifies matching published content on a retry and rejects conflicting content. Clean-client jobs install the published CLI through each channel. Release runs for the same Git ref execute in sequence.
+- GitHub Release (`publish-github-release.yml`): creates or verifies the immutable GitHub Release with all four archives and `SHA256SUMS` using the workflow `GITHUB_TOKEN`.
+- crates.io (`publish-crates-io.yml`): publishes `beholder`, then `beholder-cli`, using OIDC Trusted Publishing bound to `wyrd-company/beholder` and `release.yml` (no long-lived `CARGO_REGISTRY_TOKEN` secret).
+- npm (`publish-npm.yml`, after `github-release`): publishes `@wyrd-company/beholder` using OIDC Trusted Publishing bound to `wyrd-company/beholder` and `release.yml` (no long-lived `NPM_TOKEN` secret).
+- Homebrew (`publish-homebrew.yml`, after `github-release`): renders and publishes `Formula/beholder.rb` to `wyrd-company/homebrew-tools` using `FORMULAE_PUBLISH_KEY`.
+- GitHub Action major tag (`publish-github-action-major-tag.yml`): updates the floating major tag only for stable `1.0` and later releases; `0.x` releases and prereleases skip this target in `.github/actions/intentional-release/release-targets.jq`.
 
-Publication requires the configured `CARGO_REGISTRY_TOKEN`, `FORMULAE_PUBLISH_KEY` and `NPM_TOKEN` secrets. Values remain in GitHub Actions. The GitHub Release job uses the workflow token.
+Each channel verifies matching published content on retry and rejects conflicting content. `abandon.yml` handles cancelling or clearing a stuck in-flight release.
 
-Public documentation lives in `docs/user/`: its `docs.yml` and its pages are what wyrd.foo publishes. Every other folder under `docs/` is private.
+Public documentation lives in `docs/user/`: its `docs.yml` and pages are what wyrd.foo publishes. Every other folder under `docs/` is private.
 
-Documentation publishes to wyrd.foo through the wyrd.foo reusable workflow, `publish-docs.yml` at its `2.3.0` release (pinned by commit), called by the Publish docs workflow. A plain push to `main` does not publish. Publish docs runs when:
-
-- the Release workflow succeeds for a pushed version tag, so the GitHub Release the publisher reads exists;
-- a `beholder-docs@*` tag is pushed;
-- it is dispatched by hand with a `ref` (a tag or a commit).
-
-Every run publishes all of the repository's products from the files at the ref. A docs-only change releases through the `beholder-docs` unit: record an intent for it, apply, and push the `beholder-docs@*` tag. A docs tag pushed in the same push as a version tag can run before the GitHub Release exists and fail; the run for the version tag, after the Release workflow, then publishes. Runs for the repository execute in sequence. They use `WYRD_TOOLS_DOCS_PUBLISHER_APP_ID` and `WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`.
+Documentation publishes to wyrd.foo through `publish-docs.yml`, which calls the commit-pinned `wyrd-company/wyrd.foo` reusable workflow. In the release chain, `release.yml` calls `publish-docs.yml` as the `docs` release hook via `workflow_call` after `github-release` completes whenever the release includes `beholder-docs`; the release hook publishes by default. `publish-docs.yml` also supports manual `workflow_dispatch` with a `ref` (a tag or commit), which defaults to `dry-run: true` and requires clearing `dry-run` to publish live. A publishing run deploys all of the repository's products from the files at that `ref` using `WYRD_TOOLS_DOCS_PUBLISHER_APP_ID` and `WYRD_TOOLS_DOCS_PUBLISHER_PRIVATE_KEY`. To publish a docs-only update, record an intent for `beholder-docs` and merge to `main` so `version.yml` cuts the `beholder-docs@*` release and `release.yml` runs the `docs` hook.

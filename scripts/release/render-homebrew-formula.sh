@@ -2,9 +2,21 @@
 
 set -euo pipefail
 
-version="${1:?version is required}"
-artifact_directory="${2:?artifact directory is required}"
-output="${3:?output path is required}"
+if [[ $# -eq 3 ]]; then
+  version="${1:?version is required}"
+  release="$version"
+  artifact_directory="${2:?artifact directory is required}"
+  output="${3:?output path is required}"
+elif [[ $# -eq 4 ]]; then
+  version="${1:?version is required}"
+  release="${2:?release tag is required}"
+  artifact_directory="${3:?artifact directory is required}"
+  output="${4:?output path is required}"
+else
+  echo "Usage: $0 <version> [release-tag] <artifact-directory> <output-path>" >&2
+  exit 2
+fi
+
 repository="wyrd-company/beholder"
 
 linux_x86_64_archive="$artifact_directory/beholder-linux-x86_64.tar.gz"
@@ -26,24 +38,23 @@ cat > "$output" <<FORMULA
 class Beholder < Formula
   desc "Structural code index: symbols, complexity, and change-scoped risk"
   homepage "https://github.com/$repository"
+  url "https://github.com/$repository/releases/download/$release/beholder-macos-arm64.tar.gz"
   version "$version"
+  sha256 "$macos_arm64_sha256"
   license "Apache-2.0"
 
   on_macos do
-    on_arm do
-      url "https://github.com/$repository/releases/download/$version/beholder-macos-arm64.tar.gz"
-      sha256 "$macos_arm64_sha256"
-    end
+    depends_on arch: :arm
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/$repository/releases/download/$version/beholder-linux-arm64.tar.gz"
+      url "https://github.com/$repository/releases/download/$release/beholder-linux-arm64.tar.gz"
       sha256 "$linux_arm64_sha256"
     end
 
     on_intel do
-      url "https://github.com/$repository/releases/download/$version/beholder-linux-x86_64.tar.gz"
+      url "https://github.com/$repository/releases/download/$release/beholder-linux-x86_64.tar.gz"
       sha256 "$linux_x86_64_sha256"
     end
   end
