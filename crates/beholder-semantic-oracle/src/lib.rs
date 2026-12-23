@@ -19,9 +19,11 @@
 //! source text, and [`project`] reads a project's tracked files.
 
 pub mod canonical;
+pub mod eval;
 pub mod locator;
 pub mod project;
 pub mod rules;
+pub mod scip_adapter;
 pub mod signature;
 mod validate;
 
