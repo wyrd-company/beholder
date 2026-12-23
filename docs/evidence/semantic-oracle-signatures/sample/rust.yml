@@ -6,10 +6,10 @@
 # Hand-written sample. Not an answer key. Random members from seed 62, then chosen hard forms.
 signatures:
   # random sample
-  - entity: mvr.visibility_restricted.PublicItem     # struct: nothing to state; no record needed
+  - entity: mvr.visibility_restricted.PublicItem  # struct: nothing to state; no record needed
   - entity: mvr.glob_ambiguity.source_b.Option.0
     type: u32
-  - entity: mvr.custom_mapped.nested.NestedType      # nothing to state
+  - entity: mvr.custom_mapped.nested.NestedType  # nothing to state
   - entity: mvr.namespaces.import_demo.uses_multi_namespace
     returns: "(@{mvr.namespaces.Beta}, @{mvr.namespaces.Gamma})"
   - entity: mvr.standalone_file.inner_child.ChildType.x
@@ -18,10 +18,10 @@ signatures:
     returns: "(@{ext.core.option.Option}<u32>, @{ext.core.option.Option}<u32>)"
   - entity: mvr.raw_identifiers.gen
     returns: u32
-  - entity: mvr.glob_ambiguity.source_b.Option       # nothing to state
-  - entity: mvr.visibility_fields.MixedStruct        # nothing to state; private fields are field entities
-  - entity: mvr.intra_doc_links.LinkDemo             # nothing to state
-  - entity: mvr.glob_ambiguity.source_b.CollidingEnum # nothing to state; values on the variants
+  - entity: mvr.glob_ambiguity.source_b.Option  # nothing to state
+  - entity: mvr.visibility_fields.MixedStruct  # nothing to state; private fields are field entities
+  - entity: mvr.intra_doc_links.LinkDemo  # nothing to state
+  - entity: mvr.glob_ambiguity.source_b.CollidingEnum  # nothing to state; values on the variants
   - entity: mvr.glob_ambiguity.source_b.CollidingEnum.VariantA
     value: "0"
   - entity: mvr.glob_ambiguity.source_b.CollidingEnum.VariantB

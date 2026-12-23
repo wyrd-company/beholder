@@ -12,11 +12,11 @@ signatures:
     returns: string
   - entity: packages.dual-pkg.dist-types.types-only.d.ts#DescribeTypesOnly
     type: "(value: @{packages.dual-pkg.dist-types.types-only.d.ts#TypesOnlyMarker}) => string"
-  - entity: packages.typed-via-exports.dist-types.index.d.ts#ViaExportsMarker        # nothing to state
+  - entity: packages.typed-via-exports.dist-types.index.d.ts#ViaExportsMarker  # nothing to state
   - entity: packages.types-versions-pkg.dist-types.v5.index.d.ts#VersionedMarker.modern
     type: "true"
-  - entity: packages.atypes-generic-ambient.index.d.ts#GenericAmbientMarker          # nothing to state
-  - entity: packages.workspace-b.dist.index.d.ts#WorkspaceBMarker                    # nothing to state
+  - entity: packages.atypes-generic-ambient.index.d.ts#GenericAmbientMarker  # nothing to state
+  - entity: packages.workspace-b.dist.index.d.ts#WorkspaceBMarker  # nothing to state
   - entity: packages.custom-conditions-dep.dist-types.workspace.d.ts#CustomDepDefault
     type: '{ extra: string; kind: "workspace" }'
   - entity: local-packages.direct-dep.index.d.ts#DirectMarker.transitive
@@ -31,13 +31,13 @@ signatures:
     parameters:
       - {name: value, type: string}
     returns: string
-  - entity: packages.typed-conventional.index.d.ts#ConventionalMarker                # nothing to state
-  - entity: packages.typed-via-typings.dist.index.d.ts#ViaTypingsMarker              # nothing to state
+  - entity: packages.typed-conventional.index.d.ts#ConventionalMarker  # nothing to state
+  - entity: packages.typed-via-typings.dist.index.d.ts#ViaTypingsMarker  # nothing to state
   - entity: packages.exports-map.dist-types.bundle.d.mts#bundleFeature
     parameters:
       - {name: value, type: string}
     returns: string
-  - entity: packages.dual-pkg.dist-types.index.d.mts#DualMarkerMts                   # nothing to state
+  - entity: packages.dual-pkg.dist-types.index.d.mts#DualMarkerMts  # nothing to state
   - entity: packages.dual-pkg.dist-types.types-only.d.ts#TypesOnlyMarker.value
     type: string
   - entity: packages.legacy-fallback.dist.index.d.ts#legacyValue
