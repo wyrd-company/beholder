@@ -50,7 +50,7 @@ Phase 1 is per file and depends only on that file's path and content. Phase 2 is
 | const | `pub const PATH_RULES: &str = "repo-relative-posix"` | The only path spelling beholder stores or accepts. |
 | method | `Fingerprint::new(config: &crate::Config) -> Self` |  |
 | fn | `pub fn is_repo_relative(path: &str) -> bool` | Does this path obey the stored-path rules? |
-| struct | `pub struct Phase2` | Phase 2 — a function of the complete phase 1 output. Reference resolution, fan-in/fan-out and cohesion components land here. What exists today is the within-language percentile rank, which already has the defining phase 2 property: adding or removing any file can change the value for a symbol in a file that did not change. |
+| struct | `pub struct Phase2` | Phase 2 — a function of the complete phase 1 output. Computes within-language complexity percentiles alongside reference resolution, fan-in/fan-out degrees, and cohesion components. Adding or removing any file can change values for symbols in untouched files. |
 | field | `Phase2.complexity_percentile: BTreeMap<String, f32>` | Symbol id to percentile rank of its cognitive complexity within its own language, 0.0 to 100.0. Never compared across languages. |
 | field | `Phase2.graph: crate::graph::Graph` | Resolved references, degrees, cohesion components and the error bar. |
 | struct | `pub struct Analysis` | A complete analysis of one file set. |
@@ -397,9 +397,9 @@ Two rules govern the arithmetic and neither is negotiable. Raw complexity is nev
 
 | Kind | Signature | Summary |
 | --- | --- | --- |
-| enum | `pub enum FanInBasis` | Which fan-in a ranking weights by. Both are produced for every report. The production basis is not settled; measurement rejected filtering to high confidence alone, and the two candidates left are compared on real changes rather than on statistics. |
-| variant | `FanInBasis::Raw` | Every resolved edge. The benchmark: it tracks the oracle's ordering best, and carries the collision noise that comes with that. |
-| variant | `FanInBasis::Damped` | Every edge, with the low-confidence contribution damped rather than discarded. Low-confidence fan-in is where the resolver's errors concentrate, but discarding it loses more signal than it removes noise. |
+| enum | `pub enum FanInBasis` | Which fan-in weighting a report uses to score changed symbols. Each `Report` records both total and high-confidence distinct resolved caller counts (`fan_in` and `fan_in_high_confidence`) on every `RankedChange`, and ranks changes using the single selected `FanInBasis` weight (`FanInBasis::Damped` is the CLI default). |
+| variant | `FanInBasis::Raw` | Every distinct resolved caller weighted equally. Useful for auditing and benchmarking against resolver measurements. |
+| variant | `FanInBasis::Damped` | Distinct high-confidence resolved callers plus the square root of distinct low-confidence resolved callers, dampening collision noise without discarding heuristic signal. |
 | method | `FanInBasis::label(self) -> &'static str` |  |
 | method | `FanInBasis::fan_in(self, degree: &Degree) -> f64` | The fan-in this basis attributes to a symbol. Damping is smooth. A hard cap makes two symbols either side of it indistinguishable and moves the ordering discontinuously as code changes; `sqrt` keeps every low-confidence reference contributing something while stopping a hundred of them from dominating. |
 | enum | `pub enum WeightCaveat` | Why a symbol's fan-in was not used as an ordinary weight. |
@@ -433,7 +433,7 @@ Two rules govern the arithmetic and neither is negotiable. Raw complexity is nev
 | method | `Report::is_quiet(&self) -> bool` | Is there anything worth saying? Silence is a valid report. |
 | const | `pub const DEFAULT_THRESHOLD: f64 = 80.0` | Default percentile at or above which a change is worth surfacing. |
 | fn | `pub fn rank(before_revision: &str, after_revision: &str, delta: &Delta, before: &Analysis, after: &Analysis, basis: FanInBasis, threshold_percentile: f64) -> Report` | Rank a delta. Both analyses are needed. A surviving symbol takes its degree from `after`, because risk is about the code as it now stands. A deleted one has to take its degree from `before`, where it still existed — reading the after-graph for a symbol that is no longer in it returns nothing, and deleting the most depended-upon function in a codebase would rank as if nothing depended on it. |
-| fn | `pub fn render(report: &Report) -> String` | Render a report for a person to read. The surfaces in step 7 render the same `Report`; this exists so the ranking can be judged before any of them are built. |
+| fn | `pub fn render(report: &Report) -> String` | Render a report as plain text for a person to read. JSON, SARIF, and Markdown renderers consume the same `Report`. |
 
 ## `beholder::sarif`
 

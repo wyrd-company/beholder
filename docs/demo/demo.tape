@@ -12,7 +12,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 35ms
 
 Hide
-Type `DEMO_DIR=$(mktemp -d /tmp/beholder-demo.XXXXXX) && cd "$DEMO_DIR"`
+Type `DEMO_DIR=$(mktemp -d /tmp/beholder-demo.XXXXXX) && cd "$DEMO_DIR" || { rm -rf "${DEMO_DIR:-}"; exit 1; }`
 Enter
 Type `git init -q && git config user.name 'Demo User' && git config user.email 'demo@example.com'`
 Enter

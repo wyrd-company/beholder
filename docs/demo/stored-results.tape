@@ -12,7 +12,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 35ms
 
 Hide
-Type `STORE_DIR=$(mktemp -d /tmp/beholder-store.XXXXXX) && cd "$STORE_DIR"`
+Type `STORE_DIR=$(mktemp -d /tmp/beholder-store.XXXXXX) && cd "$STORE_DIR" || { rm -rf "${STORE_DIR:-}"; exit 1; }`
 Enter
 Type `git init -q && git config user.name 'Demo Author' && git config user.email 'demo@example.com'`
 Enter

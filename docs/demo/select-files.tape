@@ -12,7 +12,7 @@ Set Theme "Catppuccin Mocha"
 Set TypingSpeed 35ms
 
 Hide
-Type `SEL_DIR=$(mktemp -d /tmp/beholder-select.XXXXXX) && OUT_DIR=$(mktemp -d /tmp/beholder-select-out.XXXXXX) && cd "$SEL_DIR"`
+Type `SEL_DIR=$(mktemp -d /tmp/beholder-select.XXXXXX) && OUT_DIR=$(mktemp -d /tmp/beholder-select-out.XXXXXX) && cd "$SEL_DIR" || { rm -rf "${SEL_DIR:-}" "${OUT_DIR:-}"; exit 1; }`
 Enter
 Type `git init -q && git config user.name 'Demo Author' && git config user.email 'demo@example.com'`
 Enter

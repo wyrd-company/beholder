@@ -1446,6 +1446,26 @@ fn published_examples_are_valid() {
         pub_wf.trim(),
         "Publish-index workflow block in github-action.md drifted from examples/beholder-publish-index.yml"
     );
+
+    // Every `beholder ...` invocation in published shell code blocks must parse with Clap.
+    for page_name in [
+        "getting-started.md",
+        "install.md",
+        "select-files.md",
+        "stored-results.md",
+    ] {
+        let md = read_text_lf(&dir.join(page_name));
+        for block in extract_fenced_blocks(&md, "sh") {
+            for line in block.lines() {
+                let trimmed = line.trim();
+                if trimmed.starts_with("beholder ") || trimmed == "beholder" {
+                    validate_beholder_cli_line(trimmed).unwrap_or_else(|e| {
+                        panic!("{page_name}: invalid CLI example `{trimmed}`: {e}")
+                    });
+                }
+            }
+        }
+    }
 }
 
 #[test]
@@ -1608,7 +1628,8 @@ fn heading_anchors(body: &str) -> BTreeSet<String> {
     let mut anchors = BTreeSet::new();
     let mut seen_counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut in_fence = false;
-    for line in strip_front_matter(body).lines() {
+    let cleaned = strip_html_comments(body);
+    for line in cleaned.lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("```") {
             in_fence = !in_fence;
@@ -1756,6 +1777,7 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
         let bytes = line.as_bytes();
         let mut i = 0;
         let mut in_code = false;
+        let mut open_brackets: usize = 0;
         while i < bytes.len() {
             if bytes[i] == b'`' {
                 in_code = !in_code;
@@ -1763,6 +1785,15 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                 continue;
             }
             if !in_code {
+                if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == b'[' {
+                    open_brackets += 1;
+                    i += 1;
+                    continue;
+                }
                 // Angle-bracket autolink `<http://...>`, `<https://...>`, `<mailto:...>`,
                 // or HTML tag containing `href=...` / `src=...`.
                 if bytes[i] == b'<' {
@@ -1812,8 +1843,9 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                     i = end;
                     continue;
                 }
-                // Inline link `[text](target)`
-                if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') {
+                // Inline link `[text](target)` — requires a matching opening `[`.
+                if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') && open_brackets > 0 {
+                    open_brackets -= 1;
                     let start = i + 2;
                     let mut depth = 1usize;
                     let mut j = start;
@@ -1842,8 +1874,9 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         continue;
                     }
                 }
-                // Reference link `[text][label]` or collapsed `[label][]`
-                if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'[') {
+                // Reference link `[text][label]` or collapsed `[label][]` — requires opening `[`.
+                if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'[') && open_brackets > 0 {
+                    open_brackets -= 1;
                     if let Some(close) = line[i + 2..].find(']') {
                         let label = line[i + 2..i + 2 + close].trim();
                         if !label.is_empty() {
@@ -1857,6 +1890,9 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         i = i + 2 + close + 1;
                         continue;
                     }
+                }
+                if bytes[i] == b']' && open_brackets > 0 {
+                    open_brackets -= 1;
                 }
             }
             i += 1;
@@ -2083,6 +2119,72 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
             && cli_ref.contains("Cannot be used with `--fetch`"),
         "CLI reference missing --fetch/--rebuild-onto conflict"
     );
+
+    // 6. Broken inline link missing opening `[` is NOT credited as a rendered link.
+    let broken_inline = extract_markdown_links(
+        "Download beholder-config.toml](examples/beholder-config.toml) here.\n",
+    );
+    assert!(
+        broken_inline.rendered_targets.is_empty(),
+        "missing opening `[` must not be credited as a rendered link: {:?}",
+        broken_inline.rendered_targets
+    );
+
+    // 7. Headings inside HTML comments produce no fragment anchor.
+    let commented_heading =
+        heading_anchors("<!--\n## Publish stored results after main CI\n-->\n\n## Real heading\n");
+    assert!(!commented_heading.contains("publish-stored-results-after-main-ci"));
+    assert!(commented_heading.contains("real-heading"));
+
+    // 8. Tutorial CLI line validator accepts valid invocations and rejects typos like `--threshol`.
+    assert!(validate_beholder_cli_line("beholder report HEAD~1 HEAD --threshold 0").is_ok());
+    assert!(validate_beholder_cli_line("beholder --help").is_ok());
+    assert!(validate_beholder_cli_line("beholder report HEAD~1 HEAD --threshol 0").is_err());
+
+    // 9. Rust reference has no stale planning notes ("step 7" / "Both are produced for every report").
+    assert!(!rust_ref.contains("step 7"));
+    assert!(!rust_ref.contains("Both are produced for every report"));
+}
+
+/// Tokenizes a single shell `beholder ...` invocation (stopping at shell redirections
+/// or pipes) and validates it against Clap's `Cli` definition without executing it.
+fn validate_beholder_cli_line(line: &str) -> Result<(), String> {
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut chars = line.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match quote {
+            Some(q) if ch == q => quote = None,
+            Some(_) => cur.push(ch),
+            None => match ch {
+                '\'' | '"' => quote = Some(ch),
+                '>' | '<' | '|' | ';' => break,
+                '&' if chars.peek() == Some(&'&') => break,
+                c if c.is_whitespace() => {
+                    if !cur.is_empty() {
+                        tokens.push(std::mem::take(&mut cur));
+                    }
+                }
+                _ => cur.push(ch),
+            },
+        }
+    }
+    if !cur.is_empty() {
+        tokens.push(cur);
+    }
+    match Cli::command().try_get_matches_from(tokens) {
+        Ok(_) => Ok(()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            ) =>
+        {
+            Ok(())
+        }
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 fn is_design_document_url(target: &str) -> bool {
