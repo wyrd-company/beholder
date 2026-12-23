@@ -1481,6 +1481,45 @@ fn scip_adapter_evaluates_real_scip_binary_against_tally_fixture() {
         "expected per-group macro exclusions in text report:\n{human}"
     );
 
+    // Verify rust-analyzer's real crate-root `crate/` file-spanning definition:
+    // adding `rust-analyzer cargo tally 0.1.0 crate/` with range [0, 0, 5, 0]
+    // normalizes to `tally` with `at: None`, matching `tally.crate` with
+    // precision 1.0, recall 1.0, 0 missing, 0 unexpected, and all 22 unsupported preserved.
+    let mut with_root_index = index.clone();
+    let crate_sym = "rust-analyzer cargo tally 0.1.0 crate/".to_owned();
+    let mut def_crate = Occurrence::new();
+    def_crate.range = vec![0, 0, 5, 0];
+    def_crate.symbol = crate_sym.clone();
+    def_crate.symbol_roles = SymbolRole::Definition as i32;
+    with_root_index.documents[0]
+        .occurrences
+        .insert(0, def_crate);
+    let mut sym_crate = SymbolInformation::new();
+    sym_crate.symbol = crate_sym;
+    sym_crate.kind = ScipKind::Module.into();
+    with_root_index.documents[0].symbols.insert(0, sym_crate);
+    let with_root_obs = adapt_index(&with_root_index, &dataset, "default", files_ref).unwrap();
+    let with_root_report = evaluate(&dataset, &with_root_obs).unwrap();
+    let wr_def = &with_root_report.groupings.by_fact_kind["definition"];
+    assert_eq!(wr_def.counts.matched, 3);
+    assert_eq!(wr_def.counts.missing, 0);
+    assert_eq!(wr_def.counts.unexpected, 0);
+    assert_eq!(wr_def.precision, Some(1.0));
+    assert_eq!(wr_def.recall, Some(1.0));
+    let wr_ref = &with_root_report.groupings.by_fact_kind["reference"];
+    assert_eq!(wr_ref.counts.matched, 2);
+    assert_eq!(wr_ref.counts.missing, 0);
+    assert_eq!(wr_ref.counts.unexpected, 0);
+    assert_eq!(wr_ref.precision, Some(1.0));
+    assert_eq!(wr_ref.recall, Some(1.0));
+    let total_unsupported: usize = with_root_report
+        .groupings
+        .by_fact_kind
+        .values()
+        .map(|g| g.counts.unsupported)
+        .sum();
+    assert_eq!(total_unsupported, 22);
+
     // Verify failure case: missing reference + wrong target + stale document
     let mut bad_index = index.clone();
     bad_index.documents[0]
