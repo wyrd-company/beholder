@@ -23,7 +23,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
-      - uses: wyrd-company/beholder@0.1.1
+      - uses: wyrd-company/beholder@0.2.0
         with:
           mode: index
           publish-index: 'true'

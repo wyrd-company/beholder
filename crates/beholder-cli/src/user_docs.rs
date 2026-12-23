@@ -28,6 +28,12 @@ fn user_docs_dir() -> PathBuf {
     repo_root().join("docs/user")
 }
 
+fn read_text_lf(path: &Path) -> String {
+    fs::read_to_string(path)
+        .unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+        .replace("\r\n", "\n")
+}
+
 fn generated_pages() -> Vec<(&'static str, String)> {
     vec![
         ("command-line.md", generate_command_line()),
@@ -86,7 +92,6 @@ fn render_subcommand(out: &mut String, prefix: &str, cmd: &clap::Command) {
         writeln!(out, "{}\n", normalize_prose(&about.to_string())).unwrap();
     }
 
-    // Usage block
     let mut usage_cmd = cmd.clone();
     let usage = usage_cmd.render_usage().to_string();
     let usage_line = usage.strip_prefix("Usage: ").unwrap_or(&usage).trim();
@@ -233,9 +238,17 @@ struct RustItem {
     doc: String,
 }
 
+#[derive(Clone)]
+enum ContainerKind {
+    Struct(String),
+    Enum(String),
+    Trait(String),
+    Impl(String),
+}
+
 fn generate_rust_library() -> String {
     let crate_src = repo_root().join("crates/beholder/src");
-    let lib_src = fs::read_to_string(crate_src.join("lib.rs")).expect("read beholder lib.rs");
+    let lib_src = read_text_lf(&crate_src.join("lib.rs"));
 
     let crate_doc = extract_module_doc(&lib_src);
     let mut modules = Vec::new();
@@ -283,8 +296,7 @@ fn generate_rust_library() -> String {
 
     for module in &modules {
         let path = crate_src.join(format!("{module}.rs"));
-        let source =
-            fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let source = read_text_lf(&path);
         let mod_doc = extract_module_doc(&source);
         let mut items = Vec::new();
         extract_public_items(&source, &mut items);
@@ -364,9 +376,8 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
     let lines: Vec<&str> = source.lines().collect();
     let mut i = 0usize;
     let mut doc_lines: Vec<String> = Vec::new();
-    let mut current_impl: Option<String> = None;
+    let mut container: Option<(ContainerKind, i32)> = None;
     let mut brace_depth: i32 = 0;
-    let mut impl_depth: Option<i32> = None;
     let mut in_cfg_test = false;
 
     while i < lines.len() {
@@ -411,32 +422,22 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                 .next()
                 .unwrap_or("")
                 .trim();
-            // Strip leading generic parameters `<...>` if present
-            let target = if let Some(after) = strip_leading_generics(header) {
-                after.trim()
-            } else {
-                header
-            };
+            let target = strip_leading_generics(header).unwrap_or(header).trim();
             let target = target.split("where").next().unwrap_or(target).trim();
-            if !target.is_empty() {
-                current_impl = Some(target.to_owned());
-                impl_depth = Some(1);
-            }
             doc_lines.clear();
             brace_depth += count_braces(raw);
+            if !target.is_empty() && brace_depth >= 1 {
+                container = Some((ContainerKind::Impl(target.to_owned()), 1));
+            }
             i += 1;
             continue;
         }
 
-        let is_top = brace_depth == 0;
-        let is_impl_member = current_impl.is_some() && Some(brace_depth) == impl_depth;
-
-        if (is_top || is_impl_member) && trimmed.starts_with("pub ") && !trimmed.starts_with("pub(")
-        {
+        // Top-level public declarations
+        if brace_depth == 0 && trimmed.starts_with("pub ") && !trimmed.starts_with("pub(") {
             let doc = first_paragraph(&doc_lines);
             doc_lines.clear();
 
-            // Gather multi-line signature until `{`, `;`, or `= ` (for const/static).
             let mut sig_parts = vec![trimmed.to_owned()];
             let mut j = i;
             while !sig_terminates(sig_parts.last().unwrap()) && j + 1 < lines.len() {
@@ -444,7 +445,7 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
                 sig_parts.push(lines[j].trim().to_owned());
             }
             let full_sig = sig_parts.join(" ");
-            let (kind, clean_sig) = parse_pub_signature(&full_sig, current_impl.as_deref());
+            let (kind, name, clean_sig) = parse_pub_signature(&full_sig, None);
             if let Some(kind) = kind {
                 out.push(RustItem {
                     kind,
@@ -456,22 +457,187 @@ fn extract_public_items(source: &str, out: &mut Vec<RustItem>) {
             for line in &lines[i..=j] {
                 brace_depth += count_braces(line);
             }
-            if impl_depth.is_some_and(|d| brace_depth < d) {
-                current_impl = None;
-                impl_depth = None;
+            if brace_depth == 1 {
+                container = match kind {
+                    Some("struct") => Some((ContainerKind::Struct(name), 1)),
+                    Some("enum") => Some((ContainerKind::Enum(name), 1)),
+                    Some("trait") => Some((ContainerKind::Trait(name), 1)),
+                    _ => None,
+                };
             }
             i = j + 1;
             continue;
         }
 
+        // Members directly inside a pub struct, pub enum, pub trait, or inherent impl
+        if let Some((ref ckind, cdepth)) = container.clone() {
+            if brace_depth == cdepth && trimmed != "}" && !trimmed.starts_with('}') {
+                match ckind {
+                    ContainerKind::Impl(ty) => {
+                        if trimmed.starts_with("pub ") && !trimmed.starts_with("pub(") {
+                            let doc = first_paragraph(&doc_lines);
+                            doc_lines.clear();
+                            let mut sig_parts = vec![trimmed.to_owned()];
+                            let mut j = i;
+                            while !sig_terminates(sig_parts.last().unwrap()) && j + 1 < lines.len()
+                            {
+                                j += 1;
+                                sig_parts.push(lines[j].trim().to_owned());
+                            }
+                            let full_sig = sig_parts.join(" ");
+                            let (kind, _, clean_sig) = parse_pub_signature(&full_sig, Some(ty));
+                            if let Some(kind) = kind {
+                                out.push(RustItem {
+                                    kind,
+                                    signature: clean_sig,
+                                    doc,
+                                });
+                            }
+                            for line in &lines[i..=j] {
+                                brace_depth += count_braces(line);
+                            }
+                            if brace_depth < cdepth {
+                                container = None;
+                            }
+                            i = j + 1;
+                            continue;
+                        }
+                    }
+                    ContainerKind::Struct(sname) => {
+                        if trimmed.starts_with("pub ") && !trimmed.starts_with("pub(") {
+                            let doc = first_paragraph(&doc_lines);
+                            doc_lines.clear();
+                            let mut parts = vec![trimmed.to_owned()];
+                            let mut j = i;
+                            while !parts.last().unwrap().ends_with(',')
+                                && !parts.last().unwrap().ends_with('}')
+                                && j + 1 < lines.len()
+                            {
+                                j += 1;
+                                parts.push(lines[j].trim().to_owned());
+                            }
+                            let field_sig = compact_sig(
+                                parts
+                                    .join(" ")
+                                    .trim_start_matches("pub ")
+                                    .trim_end_matches([',', '}'])
+                                    .trim(),
+                            );
+                            out.push(RustItem {
+                                kind: "field",
+                                signature: format!("{sname}.{field_sig}"),
+                                doc,
+                            });
+                            for line in &lines[i..=j] {
+                                brace_depth += count_braces(line);
+                            }
+                            if brace_depth < cdepth {
+                                container = None;
+                            }
+                            i = j + 1;
+                            continue;
+                        }
+                    }
+                    ContainerKind::Enum(ename) => {
+                        let doc = first_paragraph(&doc_lines);
+                        doc_lines.clear();
+                        let mut parts = vec![trimmed.to_owned()];
+                        let mut j = i;
+                        let mut variant_depth = count_braces(raw);
+                        while variant_depth > 0
+                            || (!parts.last().unwrap().ends_with(',')
+                                && !parts.last().unwrap().ends_with('}')
+                                && j + 1 < lines.len())
+                        {
+                            j += 1;
+                            parts.push(lines[j].trim().to_owned());
+                            variant_depth += count_braces(lines[j]);
+                        }
+                        let raw_variant = parts.join(" ");
+                        let clean_var = compact_sig(raw_variant.trim_end_matches(',').trim());
+                        if !clean_var.is_empty() {
+                            out.push(RustItem {
+                                kind: "variant",
+                                signature: format!("{ename}::{clean_var}"),
+                                doc,
+                            });
+                        }
+                        for line in &lines[i..=j] {
+                            brace_depth += count_braces(line);
+                        }
+                        if brace_depth < cdepth {
+                            container = None;
+                        }
+                        i = j + 1;
+                        continue;
+                    }
+                    ContainerKind::Trait(tname) => {
+                        if trimmed.starts_with("fn ") || trimmed.starts_with("type ") {
+                            let doc = first_paragraph(&doc_lines);
+                            doc_lines.clear();
+                            let mut sig_parts = vec![trimmed.to_owned()];
+                            let mut j = i;
+                            while !sig_terminates(sig_parts.last().unwrap()) && j + 1 < lines.len()
+                            {
+                                j += 1;
+                                sig_parts.push(lines[j].trim().to_owned());
+                            }
+                            let raw_sig = sig_parts.join(" ");
+                            let header = compact_sig(
+                                raw_sig
+                                    .split('{')
+                                    .next()
+                                    .unwrap_or(&raw_sig)
+                                    .trim()
+                                    .trim_end_matches(';')
+                                    .trim(),
+                            );
+                            let member_sig = header
+                                .strip_prefix("fn ")
+                                .or_else(|| header.strip_prefix("type "))
+                                .unwrap_or(&header);
+                            let member_kind = if header.starts_with("type ") {
+                                "assoc-type"
+                            } else {
+                                "method"
+                            };
+                            out.push(RustItem {
+                                kind: member_kind,
+                                signature: format!("{tname}::{member_sig}"),
+                                doc,
+                            });
+                            for line in &lines[i..=j] {
+                                brace_depth += count_braces(line);
+                            }
+                            if brace_depth < cdepth {
+                                container = None;
+                            }
+                            i = j + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+
         doc_lines.clear();
         brace_depth += count_braces(raw);
-        if impl_depth.is_some_and(|d| brace_depth < d) {
-            current_impl = None;
-            impl_depth = None;
+        if container.as_ref().is_some_and(|(_, d)| brace_depth < *d) {
+            container = None;
         }
         i += 1;
     }
+}
+
+fn compact_sig(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("( ", "(")
+        .replace(", )", ")")
+        .replace(" )", ")")
+        .replace("{ ", "{")
+        .replace(" }", "}")
 }
 
 fn strip_leading_generics(s: &str) -> Option<&str> {
@@ -530,7 +696,10 @@ fn sig_terminates(line: &str) -> bool {
     line.contains('{') || line.ends_with(';')
 }
 
-fn parse_pub_signature(raw: &str, impl_for: Option<&str>) -> (Option<&'static str>, String) {
+fn parse_pub_signature(
+    raw: &str,
+    impl_for: Option<&str>,
+) -> (Option<&'static str>, String, String) {
     let without_body = raw
         .split('{')
         .next()
@@ -538,40 +707,36 @@ fn parse_pub_signature(raw: &str, impl_for: Option<&str>) -> (Option<&'static st
         .trim()
         .trim_end_matches(';')
         .trim();
-    let compact = without_body
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .replace("( ", "(")
-        .replace(", )", ")")
-        .replace(" )", ")");
+    let compact = compact_sig(without_body);
 
     let rest = compact.strip_prefix("pub ").unwrap_or(&compact);
-    let kind = if rest.starts_with("struct ") {
-        "struct"
-    } else if rest.starts_with("enum ") {
-        "enum"
-    } else if rest.starts_with("trait ") {
-        "trait"
-    } else if rest.starts_with("fn ") {
-        if impl_for.is_some() {
-            "method"
-        } else {
-            "fn"
-        }
-    } else if rest.starts_with("const ") {
-        "const"
-    } else if rest.starts_with("static ") {
-        "static"
-    } else if rest.starts_with("type ") {
-        "type"
-    } else if rest.starts_with("use ") {
-        "use"
-    } else if rest.starts_with("mod ") {
-        "mod"
+    let (kind, after_kw) = if let Some(r) = rest.strip_prefix("struct ") {
+        ("struct", r)
+    } else if let Some(r) = rest.strip_prefix("enum ") {
+        ("enum", r)
+    } else if let Some(r) = rest.strip_prefix("trait ") {
+        ("trait", r)
+    } else if let Some(r) = rest.strip_prefix("fn ") {
+        (if impl_for.is_some() { "method" } else { "fn" }, r)
+    } else if let Some(r) = rest.strip_prefix("const ") {
+        ("const", r)
+    } else if let Some(r) = rest.strip_prefix("static ") {
+        ("static", r)
+    } else if let Some(r) = rest.strip_prefix("type ") {
+        ("type", r)
+    } else if let Some(r) = rest.strip_prefix("use ") {
+        ("use", r)
+    } else if let Some(r) = rest.strip_prefix("mod ") {
+        ("mod", r)
     } else {
-        return (None, String::new());
+        return (None, String::new(), String::new());
     };
+
+    let name = after_kw
+        .split(['(', '<', ':', '=', ' '])
+        .next()
+        .unwrap_or("")
+        .to_owned();
 
     let display_sig = match (kind, impl_for) {
         ("method", Some(ty)) => {
@@ -579,7 +744,6 @@ fn parse_pub_signature(raw: &str, impl_for: Option<&str>) -> (Option<&'static st
             format!("{ty}::{fn_part}")
         }
         ("const" | "static", _) => {
-            // Keep type; truncate large array literals after `= &[`
             if let Some((head, val)) = compact.split_once(" = ") {
                 if val.len() > 40 || val.starts_with("&[") {
                     head.to_owned()
@@ -593,7 +757,7 @@ fn parse_pub_signature(raw: &str, impl_for: Option<&str>) -> (Option<&'static st
         _ => compact.clone(),
     };
 
-    (Some(kind), display_sig)
+    (Some(kind), name, display_sig)
 }
 
 fn first_paragraph(lines: &[String]) -> String {
@@ -614,7 +778,6 @@ fn first_paragraph(lines: &[String]) -> String {
 }
 
 fn clean_rustdoc(text: &str) -> String {
-    // Convert intra-doc links `[`Foo`]` into `` `Foo` `` and strip private `docs/...` file pointers.
     let mut out = String::with_capacity(text.len());
     let bytes = text.as_bytes();
     let mut i = 0;
@@ -632,7 +795,6 @@ fn clean_rustdoc(text: &str) -> String {
         out.push(ch);
         i += ch.len_utf8();
     }
-    // Remove trailing references to internal `docs/...` design files in doc comments.
     let out = out.replace("; see `docs/resolver-accuracy.md`", "");
     normalize_prose(&out)
 }
@@ -666,7 +828,7 @@ fn the_generated_reference_is_committed() {
     for (name, expected) in &generated {
         let path = dir.join(name);
         match fs::read_to_string(&path) {
-            Ok(actual) if actual == *expected => {}
+            Ok(actual) if actual.replace("\r\n", "\n") == *expected => {}
             Ok(_) => diffs.push(format!(
                 "{} is out of date; run `task docs:generate`",
                 path.display()
@@ -678,7 +840,6 @@ fn the_generated_reference_is_committed() {
         }
     }
 
-    // Fail on obsolete generated pages left behind in docs/user/.
     for entry in fs::read_dir(&dir).expect("read docs/user") {
         let path = entry.expect("dir entry").path();
         if path.extension().and_then(|e| e.to_str()) != Some("md") {
@@ -688,7 +849,7 @@ fn the_generated_reference_is_committed() {
         if expected_names.contains(name) {
             continue;
         }
-        let body = fs::read_to_string(&path).expect("read page");
+        let body = read_text_lf(&path);
         if body.contains(GENERATED_MARKER) {
             diffs.push(format!("obsolete generated page: {}", path.display()));
         }
@@ -708,13 +869,20 @@ fn every_link_resolves_inside_the_published_documentation() {
     let mut errors = Vec::new();
 
     for path in markdown_pages(&dir) {
-        let body = fs::read_to_string(&path).expect("read page");
+        let body = read_text_lf(&path);
         anchors_cache.insert(path.clone(), heading_anchors(&body));
     }
 
     for path in markdown_pages(&dir) {
-        let body = fs::read_to_string(&path).expect("read page");
-        for target in extract_markdown_targets(&body) {
+        let body = read_text_lf(&path);
+        let (targets, unresolved_refs) = extract_markdown_targets(&body);
+        for missing_ref in unresolved_refs {
+            errors.push(format!(
+                "{}: unresolved reference link label [{missing_ref}]",
+                path.display()
+            ));
+        }
+        for target in targets {
             if is_design_document_url(&target) {
                 errors.push(format!(
                     "{}: forbidden link to design/builder document: {target}",
@@ -768,6 +936,31 @@ fn every_link_resolves_inside_the_published_documentation() {
         }
     }
 
+    // Also verify every `repo://beholder/...` asset URI in docs/specifications/*.yml exists.
+    let specs_dir = repo_root().join("docs/specifications");
+    for entry in fs::read_dir(&specs_dir).expect("read docs/specifications") {
+        let path = entry.expect("entry").path();
+        if path.extension().and_then(|e| e.to_str()) != Some("yml") {
+            continue;
+        }
+        let text = read_text_lf(&path);
+        for line in text.lines() {
+            if let Some(idx) = line.find("repo://beholder/") {
+                let rel = line[idx + "repo://beholder/".len()..]
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches(['"', '\'']);
+                if !repo_root().join(rel).is_file() {
+                    errors.push(format!(
+                        "{}: dangling repo URI repo://beholder/{rel}",
+                        path.display()
+                    ));
+                }
+            }
+        }
+    }
+
     assert!(
         errors.is_empty(),
         "documentation link errors:\n{}",
@@ -778,7 +971,7 @@ fn every_link_resolves_inside_the_published_documentation() {
 #[test]
 fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
     let dir = user_docs_dir();
-    let docs_yml_text = fs::read_to_string(dir.join("docs.yml")).expect("read docs/user/docs.yml");
+    let docs_yml_text = read_text_lf(&dir.join("docs.yml"));
     let docs: Value = serde_saphyr::from_str(&docs_yml_text).expect("parse docs/user/docs.yml");
 
     let listed_assets: Vec<String> = docs["assets"]
@@ -809,12 +1002,12 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
         }
     }
 
-    // Collect every asset path linked from any owning-product Markdown page.
     let mut page_linked_assets: BTreeSet<String> = BTreeSet::new();
     let pages = markdown_pages(&dir);
     for page in &pages {
-        let body = fs::read_to_string(page).expect("read page");
-        for target in extract_markdown_targets(&body) {
+        let body = read_text_lf(page);
+        let (targets, _) = extract_markdown_targets(&body);
+        for target in targets {
             if target.starts_with("http://")
                 || target.starts_with("https://")
                 || target.starts_with('#')
@@ -848,7 +1041,15 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
         }
     }
 
-    // Every example file under docs/user/examples/ must be listed in docs.yml assets.
+    // Reverse check: every local asset referenced by a page or a product field MUST be listed.
+    for asset in page_linked_assets.union(&product_field_assets) {
+        if !listed_set.contains(asset) {
+            errors.push(format!(
+                "referenced local asset is missing from docs.yml assets: {asset}"
+            ));
+        }
+    }
+
     let examples_dir = dir.join("examples");
     if examples_dir.is_dir() {
         for entry in fs::read_dir(&examples_dir).expect("read examples") {
@@ -866,7 +1067,6 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
         }
     }
 
-    // Check navigation audience/kind structure and 1:1 coverage of every page.
     let allowed_sections: BTreeSet<&str> = ["Users", "Developers", "Administration", "References"]
         .into_iter()
         .collect();
@@ -916,7 +1116,7 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
         if !seen_nav.contains(&slug) {
             errors.push(format!("page missing from docs.yml nav: {slug}.md"));
         }
-        let body = fs::read_to_string(page).expect("read page");
+        let body = read_text_lf(page);
         assert!(
             body.starts_with("---\n"),
             "{} must start with YAML front matter",
@@ -949,18 +1149,14 @@ fn every_asset_is_listed_and_used_and_every_page_is_in_the_navigation() {
 fn published_examples_are_valid() {
     let examples = user_docs_dir().join("examples");
 
-    // Validate beholder-config.toml with beholder::Config::from_toml
-    let cfg_text = fs::read_to_string(examples.join("beholder-config.toml"))
-        .expect("read beholder-config.toml");
+    let cfg_text = read_text_lf(&examples.join("beholder-config.toml"));
     let cfg = beholder::Config::from_toml(&cfg_text).expect("parse beholder-config.toml");
     assert!(!cfg.ignored_extensions.is_empty());
     assert!(!cfg.ignored_paths.is_empty());
     assert!(!cfg.only_paths.is_empty());
 
-    // Validate both GitHub Action workflow examples as valid YAML workflow mappings
     for name in ["beholder-pr-workflow.yml", "beholder-publish-index.yml"] {
-        let text =
-            fs::read_to_string(examples.join(name)).unwrap_or_else(|e| panic!("read {name}: {e}"));
+        let text = read_text_lf(&examples.join(name));
         let wf: Value =
             serde_saphyr::from_str(&text).unwrap_or_else(|e| panic!("parse {name}: {e}"));
         assert!(wf["name"].is_string(), "{name}: missing name");
@@ -972,74 +1168,114 @@ fn published_examples_are_valid() {
 
 #[test]
 fn developers_tutorial_code_runs_against_synthetic_repo() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let root = dir.path();
+    // Extract the exact published Rust blocks from docs/user/rust-library-tutorial.md
+    // and docs/user/use-stored-results-from-rust.md so any broken edit fails this test.
+    let tutorial_md = read_text_lf(&user_docs_dir().join("rust-library-tutorial.md"));
+    let tutorial_blocks = extract_fenced_blocks(&tutorial_md, "rust");
+    assert_eq!(
+        tutorial_blocks.len(),
+        1,
+        "expected one Rust snippet in rust-library-tutorial.md"
+    );
+    let howto_md = read_text_lf(&user_docs_dir().join("use-stored-results-from-rust.md"));
+    let howto_blocks = extract_fenced_blocks(&howto_md, "rust");
+    assert_eq!(
+        howto_blocks.len(),
+        2,
+        "expected two Rust snippets in use-stored-results-from-rust.md"
+    );
 
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let demo_repo = tmp.path().join("beholder-demo");
+    let consumer = tmp.path().join("beholder-consumer");
+    fs::create_dir_all(demo_repo.join("src")).unwrap();
+    fs::create_dir_all(consumer.join("src")).unwrap();
+
+    // 1. Build the exact two-commit synthetic repo from getting-started.md
     let git = |args: &[&str]| {
         let status = ProcessCommand::new("git")
             .args(args)
-            .current_dir(root)
+            .current_dir(&demo_repo)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_SYSTEM", "/dev/null")
             .status()
             .expect("run git");
         assert!(status.success(), "git {args:?}");
     };
-
     git(&["init", "-q"]);
     git(&["config", "user.name", "Demo Author"]);
     git(&["config", "user.email", "demo@example.com"]);
-    fs::create_dir_all(root.join("src")).unwrap();
     fs::write(
-        root.join("src/lib.rs"),
+        demo_repo.join("src/lib.rs"),
         "pub fn clamp(value: i32, limit: i32) -> i32 {\n    if value > limit { limit } else { value }\n}\n\npub fn score(value: i32) -> i32 {\n    clamp(value, 100)\n}\n",
     )
     .unwrap();
     git(&["add", "src/lib.rs"]);
     git(&["commit", "-q", "-m", "Initial implementation"]);
-
     fs::write(
-        root.join("src/lib.rs"),
+        demo_repo.join("src/lib.rs"),
         "pub fn clamp(value: i32, limit: i32) -> i32 {\n    if limit <= 0 {\n        return 0;\n    }\n    if value < 0 {\n        if value < -limit {\n            return -limit;\n        }\n        return value;\n    }\n    if value > limit { limit } else { value }\n}\n\npub fn score(value: i32) -> i32 {\n    clamp(value, 100)\n}\n",
     )
     .unwrap();
     git(&["add", "src/lib.rs"]);
     git(&["commit", "-q", "-m", "Handle negative bounds in clamp"]);
 
-    // Exact flow documented in docs/user/rust-library-tutorial.md and use-stored-results-from-rust.md
-    let repo = gix::discover(root).expect("discover repo");
-    let config = beholder::Config::load(repo.workdir().unwrap()).expect("load config");
-    let store = beholder::Store::open(&repo);
-    let comparison =
-        beholder::delta::compare_revisions_detailed(&repo, "HEAD~1", "HEAD", &config, Some(&store))
-            .expect("compare revisions");
-    let report = beholder::risk::rank(
-        "HEAD~1",
-        "HEAD",
-        &comparison.delta,
-        &comparison.before,
-        &comparison.after,
-        beholder::risk::FanInBasis::Damped,
-        0.0,
+    // 2. Build a real consumer binary crate containing the published tutorial & how-to code
+    let beholder_crate_path = repo_root()
+        .join("crates/beholder")
+        .to_string_lossy()
+        .replace('\\', "/");
+    let cargo_toml = format!(
+        "[package]\nname = \"beholder-consumer\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\nbeholder = {{ path = \"{beholder_crate_path}\" }}\ngix = {{ version = \"0.90\", default-features = false, features = [\"basic\", \"revision\", \"worktree-mutation\", \"blocking-http-transport-reqwest-rust-tls\"] }}\nanyhow = \"1\"\nserde_json = \"1\"\n"
     );
-    assert_eq!(report.changes.len(), 1);
-    assert!(report.changes[0].qualified_path.contains("clamp"));
+    fs::write(consumer.join("Cargo.toml"), cargo_toml).unwrap();
+    fs::copy(repo_root().join("Cargo.lock"), consumer.join("Cargo.lock")).unwrap();
+    fs::write(
+        consumer.join("src/main.rs"),
+        format!(
+            "mod howto_store;\nmod howto_render;\n\n{}",
+            tutorial_blocks[0]
+        ),
+    )
+    .unwrap();
+    fs::write(
+        consumer.join("src/howto_store.rs"),
+        format!("#![allow(dead_code)]\n{}", howto_blocks[0]),
+    )
+    .unwrap();
+    fs::write(
+        consumer.join("src/howto_render.rs"),
+        format!("#![allow(dead_code)]\n{}", howto_blocks[1]),
+    )
+    .unwrap();
 
-    let rendered_text = beholder::risk::render(&report);
-    assert!(rendered_text.contains("clamp"), "{rendered_text}");
-
-    let sarif_log = beholder::sarif::render(&report);
-    let sarif_json = serde_json::to_string(&sarif_log).expect("serialize sarif");
-    assert!(sarif_json.contains("clamp"));
-
-    let md = beholder::markdown::render(&report).expect("comment for surfaced change");
-    assert!(md.contains("clamp"));
-    let quiet = beholder::markdown::render_quiet(&report);
-    assert!(quiet.contains(beholder::markdown::STICKY_MARKER));
+    // 3. Compile and execute offline from inside `beholder-demo` (matching the tutorial command!)
+    let target_dir = repo_root().join("target/user-docs-consumer");
+    let output = ProcessCommand::new(env!("CARGO"))
+        .args([
+            "run",
+            "--offline",
+            "--manifest-path",
+            consumer.join("Cargo.toml").to_str().unwrap(),
+        ])
+        .current_dir(&demo_repo)
+        .env("CARGO_TARGET_DIR", &target_dir)
+        .output()
+        .expect("run consumer binary");
+    assert!(
+        output.status.success(),
+        "consumer tutorial failed:\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("Touched symbols: 1"), "{stdout}");
+    assert!(stdout.contains("clamp"), "{stdout}");
+    assert!(stdout.contains("complexity +4"), "{stdout}");
 }
 
 // ---------------------------------------------------------------------------
-// Helpers for Markdown link / anchor / path validation
+// Helpers for Markdown link / anchor / code-block / path validation
 // ---------------------------------------------------------------------------
 
 fn markdown_pages(dir: &Path) -> Vec<PathBuf> {
@@ -1061,6 +1297,25 @@ fn strip_front_matter(body: &str) -> &str {
         }
     }
     body
+}
+
+fn extract_fenced_blocks(body: &str, lang: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
+    let mut current: Option<Vec<String>> = None;
+    let fence_header = format!("```{lang}");
+    for line in strip_front_matter(body).lines() {
+        let trimmed = line.trim();
+        if current.is_none() {
+            if trimmed == fence_header {
+                current = Some(Vec::new());
+            }
+        } else if trimmed == "```" {
+            blocks.push(current.take().unwrap().join("\n"));
+        } else {
+            current.as_mut().unwrap().push(line.to_owned());
+        }
+    }
+    blocks
 }
 
 fn heading_anchors(body: &str) -> BTreeSet<String> {
@@ -1107,9 +1362,14 @@ fn github_slug(heading: &str) -> String {
     out
 }
 
-fn extract_markdown_targets(body: &str) -> Vec<String> {
+/// Extracts all inline links/images, autolinks (`<https://...>`), and reference
+/// link definitions (`[label]: target`), plus any unresolved `[text][label]` refs.
+fn extract_markdown_targets(body: &str) -> (Vec<String>, Vec<String>) {
     let mut targets = Vec::new();
+    let mut ref_defs: BTreeMap<String, String> = BTreeMap::new();
+    let mut ref_uses: Vec<String> = Vec::new();
     let mut in_fence = false;
+
     for line in strip_front_matter(body).lines() {
         let trimmed = line.trim_start();
         if trimmed.starts_with("```") {
@@ -1119,6 +1379,25 @@ fn extract_markdown_targets(body: &str) -> Vec<String> {
         if in_fence {
             continue;
         }
+
+        // Reference link definition: `[label]: target`
+        if let Some(rest) = trimmed.strip_prefix('[') {
+            if let Some((label, after)) = rest.split_once("]:") {
+                if !label.is_empty() && !label.contains(']') {
+                    let target = after
+                        .split_whitespace()
+                        .next()
+                        .unwrap_or("")
+                        .trim_matches(|c| c == '<' || c == '>');
+                    if !target.is_empty() {
+                        ref_defs.insert(label.trim().to_ascii_lowercase(), target.to_owned());
+                        targets.push(target.to_owned());
+                        continue;
+                    }
+                }
+            }
+        }
+
         let bytes = line.as_bytes();
         let mut i = 0;
         let mut in_code = false;
@@ -1128,38 +1407,71 @@ fn extract_markdown_targets(body: &str) -> Vec<String> {
                 i += 1;
                 continue;
             }
-            if !in_code && bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') {
-                let start = i + 2;
-                let mut depth = 1usize;
-                let mut j = start;
-                while j < bytes.len() && depth > 0 {
-                    match bytes[j] {
-                        b'(' => depth += 1,
-                        b')' => depth -= 1,
-                        _ => {}
-                    }
-                    if depth > 0 {
-                        j += 1;
+            if !in_code {
+                // Autolink `<http://...>` or `<https://...>` or `<mailto:...>`
+                if bytes[i] == b'<' {
+                    if let Some(close) = line[i + 1..].find('>') {
+                        let inner = &line[i + 1..i + 1 + close];
+                        if inner.starts_with("http://")
+                            || inner.starts_with("https://")
+                            || inner.starts_with("mailto:")
+                        {
+                            targets.push(inner.to_owned());
+                            i = i + 1 + close + 1;
+                            continue;
+                        }
                     }
                 }
-                if depth == 0 {
-                    let raw = line[start..j].trim();
-                    let target = raw
-                        .split_whitespace()
-                        .next()
-                        .unwrap_or("")
-                        .trim_matches(|c| c == '<' || c == '>');
-                    if !target.is_empty() {
-                        targets.push(target.to_owned());
+                // Inline link `[text](target)`
+                if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') {
+                    let start = i + 2;
+                    let mut depth = 1usize;
+                    let mut j = start;
+                    while j < bytes.len() && depth > 0 {
+                        match bytes[j] {
+                            b'(' => depth += 1,
+                            b')' => depth -= 1,
+                            _ => {}
+                        }
+                        if depth > 0 {
+                            j += 1;
+                        }
                     }
-                    i = j + 1;
-                    continue;
+                    if depth == 0 {
+                        let raw = line[start..j].trim();
+                        let target = raw
+                            .split_whitespace()
+                            .next()
+                            .unwrap_or("")
+                            .trim_matches(|c| c == '<' || c == '>');
+                        if !target.is_empty() {
+                            targets.push(target.to_owned());
+                        }
+                        i = j + 1;
+                        continue;
+                    }
+                }
+                // Reference link `[text][label]`
+                if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'[') {
+                    if let Some(close) = line[i + 2..].find(']') {
+                        let label = line[i + 2..i + 2 + close].trim();
+                        if !label.is_empty() {
+                            ref_uses.push(label.to_ascii_lowercase());
+                        }
+                        i = i + 2 + close + 1;
+                        continue;
+                    }
                 }
             }
             i += 1;
         }
     }
-    targets
+
+    let unresolved = ref_uses
+        .into_iter()
+        .filter(|label| !ref_defs.contains_key(label))
+        .collect();
+    (targets, unresolved)
 }
 
 fn is_design_document_url(target: &str) -> bool {

@@ -21,7 +21,12 @@ beholder store
 beholder store --limit 10
 ```
 
-Pass `--use-store` to `beholder index`, `beholder delta`, or `beholder report` to reuse valid phase 1 results and append newly computed analysis.
+```text
+refs/beholder/index
+  <index-sha>  source <head-sha>  (2 files)
+```
+
+`beholder index --use-store` reuses valid cached phase 1 results without writing to `refs/beholder/index`; add `--store` (`beholder index --store --use-store`) to write the completed analysis to the ref. By contrast, `beholder delta --use-store` and `beholder report --use-store` both reuse cached results and append newly generated revision analyses to `refs/beholder/index`.
 
 ## Fetch and publish the ref
 

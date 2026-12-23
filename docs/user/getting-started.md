@@ -105,9 +105,9 @@ fan-in for rust comes from a heuristic resolver measured at precision 0.79-0.87,
 
 We see `clamp` listed with its complexity increase (`+4`, from `2` to `6`), its fan-in from `score`, and the Rust heuristic resolver accuracy bar. Passing `--threshold 0` shows every touched symbol even in a one-symbol change; the default threshold is the 80th percentile so larger changes surface only the riskiest edits.
 
-![Terminal output of beholder report listing changed symbols by risk percentile.](assets/report.png)
+![Terminal screenshot of beholder report HEAD~1 HEAD --threshold 0 ranking clamp with complexity +4 and fan-in 1.](assets/report.png)
 
-In the report output, each row names the risk percentile, change kind, symbol path, file and line span, complexity delta, and fan-in count so reviewers know where to look first.
+In the report output, the header states the revision range, changed symbol count, percentile cutoff, and fan-in basis, and each row shows the symbol name, file and line span, change kind, complexity delta, and fan-in count so reviewers know where to look first.
 
 ## Render review surfaces from one report
 

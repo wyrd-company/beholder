@@ -300,10 +300,11 @@ tasks:
       - BEHOLDER_BLESS=1 cargo test --locked -p beholder-cli user_docs::the_generated_reference_is_committed
 
   demo:
-    desc: Record the README's animated terminal demo, docs/user/assets/demo.gif, with VHS
+    desc: Record docs/user/assets/demo.gif and capture docs/user/assets/report.png with VHS
     cmds:
       - cargo build --locked -p beholder-cli
       - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/demo.tape
+      - PATH="{{.ROOT_DIR}}/target/debug:$PATH" vhs docs/demo/report.tape
 
   release:check:
     desc: Everything the release does that can be proved without publishing
@@ -340,7 +341,9 @@ tasks:
             esac
           done
           if [ "${#others[@]}" -gt 0 ]; then
-            actionlint "${others[@]}"
+            actionlint "${others[@]}" docs/user/examples/beholder-pr-workflow.yml docs/user/examples/beholder-publish-index.yml
+          else
+            actionlint docs/user/examples/beholder-pr-workflow.yml docs/user/examples/beholder-publish-index.yml
           fi
       - shellcheck scripts/*.sh scripts/tests/*.sh scripts/release/*.sh
 

@@ -58,9 +58,9 @@ task release:check          # Run version consistency and packaging dry runs
 
 Run a single Rust test with `cargo test --locked -p <crate> <test_name>`. List all repository tasks with `task`.
 
-## Recording the README demo
+## Recording the terminal captures
 
-The animated terminal demo in `docs/user/assets/demo.gif` is generated with [VHS](https://github.com/charmbracelet/vhs) from `docs/demo/demo.tape`. Regenerate it whenever CLI report output changes:
+The animated terminal recording (`docs/user/assets/demo.gif`) and ranked report screenshot (`docs/user/assets/report.png`) are generated with [VHS](https://github.com/charmbracelet/vhs) from `docs/demo/demo.tape` and `docs/demo/report.tape`. Regenerate both whenever CLI report output changes:
 
 ```sh
 task demo

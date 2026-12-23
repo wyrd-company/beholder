@@ -37,7 +37,7 @@ products:
         alt: Terminal recording showing beholder index, beholder delta, and beholder report ranking a changed Rust function by complexity delta and fan-in.
       - src: assets/report.png
         caption: A ranked report of the riskiest symbols between two revisions.
-        alt: Terminal output of beholder report listing changed symbols by risk percentile.
+        alt: Terminal output of beholder report HEAD~1 HEAD --threshold 0 ranking clamp with complexity +4 and fan-in 1.
     kinds:
       - kind: cli
         install:

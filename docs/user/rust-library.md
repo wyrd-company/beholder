@@ -42,15 +42,28 @@ Phase 1 is per file and depends only on that file's path and content. Phase 2 is
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct Fingerprint` | Everything that must match before a stored result may be reused. |
+| field | `Fingerprint.schema_version: u32` |  |
+| field | `Fingerprint.tool_version: String` |  |
+| field | `Fingerprint.config: String` |  |
+| field | `Fingerprint.language_table: String` |  |
+| field | `Fingerprint.path_rules: String` | How paths in stored records are spelled. |
 | const | `pub const PATH_RULES: &str = "repo-relative-posix"` | The only path spelling beholder stores or accepts. |
 | method | `Fingerprint::new(config: &crate::Config) -> Self` |  |
 | fn | `pub fn is_repo_relative(path: &str) -> bool` | Does this path obey the stored-path rules? |
 | struct | `pub struct Phase2` | Phase 2 — a function of the complete phase 1 output. |
+| field | `Phase2.complexity_percentile: BTreeMap<String, f32>` | Symbol id to percentile rank of its cognitive complexity within its own language, 0.0 to 100.0. Never compared across languages. |
+| field | `Phase2.graph: crate::graph::Graph` | Resolved references, degrees, cohesion components and the error bar. |
 | struct | `pub struct Analysis` | A complete analysis of one file set. |
+| field | `Analysis.fingerprint: Fingerprint` |  |
+| field | `Analysis.files: Vec<FileAnalysis>` | Phase 1 output, stably sorted by path. |
+| field | `Analysis.phase2: Phase2` |  |
 | method | `Analysis::symbols(&self) -> impl Iterator<Item = &Symbol>` | Every symbol, in the order files were analyzed. |
 | trait | `pub trait Phase1Cache` | Supplies previously computed phase 1 results. |
+| method | `Phase1Cache::get(&self, path: &str, content_hash: &str) -> Option<FileAnalysis>` |  |
 | struct | `pub struct NoCache` | A cache that never hits. Used when no store is available. |
 | struct | `pub struct CacheStats` | How much of phase 1 was reused rather than recomputed. |
+| field | `CacheStats.reused: usize` |  |
+| field | `CacheStats.computed: usize` |  |
 | fn | `pub fn run(files: &[SourceFile], config: &crate::Config) -> Analysis` | Run both phases over a file set. |
 | fn | `pub fn run_with_cache(files: &[SourceFile], config: &crate::Config, cache: &dyn Phase1Cache) -> (Analysis, CacheStats)` | Run both phases, reusing stored phase 1 results where they are valid. |
 
@@ -64,6 +77,10 @@ Configuration is part of the analysis fingerprint: a stored phase result is only
 | --- | --- | --- |
 | const | `pub const CONFIG_FILE: &str = "beholder.toml"` | File name looked up at the repository root. |
 | struct | `pub struct Config` | Configured ignores, layered on top of `.gitignore`. |
+| field | `Config.ignored_extensions: Vec<String>` | File extensions to skip, without the leading dot. |
+| field | `Config.ignored_paths: Vec<String>` | Substrings of repo-relative paths to skip. |
+| field | `Config.only_paths: Vec<String>` | When non-empty, only repo-relative paths containing one of these substrings are analyzed. |
+| field | `Config.selected_paths: Vec<String>` | Additional repository-relative exact files or directory prefixes. |
 | method | `Config::select_paths(&mut self, paths: &[String]) -> Result<()>` | Apply an additional selection without widening configured exclusions. |
 | method | `Config::from_toml(body: &str) -> Result<Self>` | Parse configuration from TOML text. |
 | method | `Config::load(repo_root: &Path) -> Result<Self>` | Load `beholder.toml` from a repository root, or the default when absent. |
@@ -81,20 +98,60 @@ Identity cannot survive a rename or a move between files by construction: the pa
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | enum | `pub enum ChangeKind` | What happened to a symbol between two revisions. |
+| variant | `ChangeKind::Added` |  |
+| variant | `ChangeKind::Removed` |  |
+| variant | `ChangeKind::Modified` | Same identity, different structure or different complexity. |
+| variant | `ChangeKind::Moved` | Same code, different file. |
+| variant | `ChangeKind::Renamed` | Same body, different name. |
 | struct | `pub struct Metrics` | The metrics a report compares. |
+| field | `Metrics.id: String` |  |
+| field | `Metrics.path: String` |  |
+| field | `Metrics.qualified_path: String` |  |
+| field | `Metrics.discriminator: Option<String>` |  |
+| field | `Metrics.start_line: usize` |  |
+| field | `Metrics.end_line: usize` |  |
+| field | `Metrics.cognitive_complexity: u32` |  |
 | struct | `pub struct SymbolChange` | One changed symbol, with before and after metrics. |
+| field | `SymbolChange.change: ChangeKind` |  |
+| field | `SymbolChange.language: String` |  |
+| field | `SymbolChange.kind: String` |  |
+| field | `SymbolChange.before: Option<Metrics>` |  |
+| field | `SymbolChange.after: Option<Metrics>` |  |
+| field | `SymbolChange.complexity_delta: Option<i64>` | After minus before, when both sides exist. |
 | method | `SymbolChange::paths(&self) -> Vec<&str>` | Every repo-relative path this change touches. |
 | struct | `pub struct Delta` | The result of comparing two revisions. |
+| field | `Delta.changes: Vec<SymbolChange>` | Changed symbols only. A symbol that is byte-for-byte the same work in the same place never appears here. |
 | fn | `pub fn compare(before: &Analysis, after: &Analysis) -> Delta` | Compare two analyses by symbol identity. |
 | enum | `pub enum Origin` | Where an analysis came from. |
+| variant | `Origin::Stored` | The whole analysis was read back from the index. |
+| variant | `Origin::Analyzed(analysis::CacheStats)` | Analyzed now, reusing whatever stored phase 1 results were still valid. |
 | fn | `pub fn analyze_revision(repo: &gix::Repository, revision: &str, config: &Config, store: Option<&crate::Store<'_>>) -> Result<Analysis>` | Analyze one revision of a repository, reusing stored results where valid. |
 | fn | `pub fn analyze_revision_with_origin(repo: &gix::Repository, revision: &str, config: &Config, store: Option<&crate::Store<'_>>) -> Result<(Analysis, Origin)>` | Analyze one revision, saying where the result came from. |
 | fn | `pub fn compare_revisions(repo: &gix::Repository, before: &str, after: &str, config: &Config, store: Option<&crate::Store<'_>>) -> Result<Delta>` | Compare two revisions, appending newly generated results to the index. |
 | struct | `pub struct Comparison` | Both sides of a comparison, and the comparison itself. |
+| field | `Comparison.before: Analysis` |  |
+| field | `Comparison.after: Analysis` |  |
+| field | `Comparison.delta: Delta` |  |
+| field | `Comparison.origins: (Origin, Origin)` | Where each side came from, in the same order. |
 | fn | `pub fn compare_revisions_detailed(repo: &gix::Repository, before: &str, after: &str, config: &Config, store: Option<&crate::Store<'_>>) -> Result<Comparison>` | Compare two revisions, keeping both analyses. |
 | struct | `pub struct Phantom` | A change that says more about identity than about the code. |
+| field | `Phantom.before_revision: String` |  |
+| field | `Phantom.after_revision: String` |  |
+| field | `Phantom.reason: PhantomReason` |  |
+| field | `Phantom.change: SymbolChange` |  |
 | enum | `pub enum PhantomReason` |  |
+| variant | `PhantomReason::UnchangedFile` | Every file this change touches is unchanged. |
+| variant | `PhantomReason::StableNameNewIdentity` | Identity moved while the qualified name stayed put. |
 | struct | `pub struct IdentityAudit` | What the audit found across a run of revisions. |
+| field | `IdentityAudit.comparisons: usize` |  |
+| field | `IdentityAudit.symbols_seen: usize` |  |
+| field | `IdentityAudit.changes: usize` |  |
+| field | `IdentityAudit.added: usize` |  |
+| field | `IdentityAudit.removed: usize` |  |
+| field | `IdentityAudit.modified: usize` |  |
+| field | `IdentityAudit.moved: usize` |  |
+| field | `IdentityAudit.renamed: usize` |  |
+| field | `IdentityAudit.phantoms: Vec<Phantom>` |  |
 | method | `IdentityAudit::passed(&self) -> bool` |  |
 | fn | `pub fn audit_identity(repo: &gix::Repository, revisions: &[String], config: &Config) -> Result<IdentityAudit>` | Run delta across consecutive revisions and count phantoms. |
 
@@ -107,7 +164,17 @@ Fan-in and fan-out are kept apart because they mean opposite things. Fan-in is h
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct Degree` | Degree of one symbol in the reference graph. |
+| field | `Degree.fan_in: usize` | Distinct symbols that reference this one. |
+| field | `Degree.fan_out: usize` | Distinct symbols this one references. |
+| field | `Degree.fan_in_high_confidence: usize` | Fan-in counting only edges the source actually states — an explicit import, a path qualifier, or `Self`. |
+| field | `Degree.fan_out_high_confidence: usize` | Fan-out on the same basis. |
 | struct | `pub struct Graph` | The resolved reference graph over a file set. |
+| field | `Graph.edges: Vec<Edge>` | Stably sorted, deduplicated. |
+| field | `Graph.degree: BTreeMap<String, Degree>` | Degree by symbol id. Only symbols with a non-zero degree appear. |
+| field | `Graph.component: BTreeMap<String, usize>` | Cohesion component index by symbol id, per file. See `components`. |
+| field | `Graph.components_per_file: BTreeMap<String, usize>` | Number of connected components in each file, by repo-relative path. |
+| field | `Graph.accuracy: BTreeMap<String, Accuracy>` | What the edges are worth. |
+| field | `Graph.resolution: ResolutionStats` | What resolution could and could not do. |
 | fn | `pub fn build(files: &[FileAnalysis], resolver: &dyn Resolver) -> Graph` | Build the graph for a file set. |
 | fn | `pub fn components(file: &FileAnalysis, edges: &[Edge]) -> BTreeMap<String, usize>` | Partition one file's symbols into connected components. |
 
@@ -131,8 +198,41 @@ JSONL is the primary format. One record per line, stably sorted, with repo-relat
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct SymbolRecord` | One line of `symbols.jsonl`. |
+| field | `SymbolRecord.id: String` |  |
+| field | `SymbolRecord.path: String` |  |
+| field | `SymbolRecord.language: String` |  |
+| field | `SymbolRecord.kind: String` |  |
+| field | `SymbolRecord.name: String` |  |
+| field | `SymbolRecord.qualified_path: String` |  |
+| field | `SymbolRecord.discriminator: Option<String>` | Declared metadata that is part of this symbol's identity, when any is. |
+| field | `SymbolRecord.start_line: usize` |  |
+| field | `SymbolRecord.end_line: usize` |  |
+| field | `SymbolRecord.cognitive_complexity: u32` |  |
+| field | `SymbolRecord.complexity_percentile: f32` | Percentile rank within this symbol's own language. Never comparable across languages. |
+| field | `SymbolRecord.tier: u8` |  |
+| field | `SymbolRecord.content_fingerprint: String` |  |
+| field | `SymbolRecord.fan_in: usize` | Distinct symbols that reference this one. |
+| field | `SymbolRecord.fan_out: usize` | Distinct symbols this one references. |
+| field | `SymbolRecord.fan_in_high_confidence: usize` | Fan-in counting only edges the source states outright. |
+| field | `SymbolRecord.fan_out_high_confidence: usize` | Fan-out on the same basis. |
+| field | `SymbolRecord.component: usize` | Which intra-file cohesion component this symbol falls in. |
 | struct | `pub struct EdgeRecord` | One line of `edges.jsonl`. |
+| field | `EdgeRecord.from: String` |  |
+| field | `EdgeRecord.to: String` |  |
+| field | `EdgeRecord.kind: String` |  |
+| field | `EdgeRecord.confidence: crate::resolve::Confidence` | Whether the source stated where this reference points. |
+| field | `EdgeRecord.resolver: String` |  |
+| field | `EdgeRecord.precision_range: Option<(f32, f32)>` | Observed precision range for this language across the measured corpus. Calibration for the graph as a whole, not a probability for this edge. |
+| field | `EdgeRecord.recall_range: Option<(f32, f32)>` |  |
 | struct | `pub struct FileRecord` | One line of `files.jsonl`. Written for every file the walk visits, including files no grammar claims. |
+| field | `FileRecord.path: String` |  |
+| field | `FileRecord.language: Option<String>` |  |
+| field | `FileRecord.tier: u8` |  |
+| field | `FileRecord.density: f32` |  |
+| field | `FileRecord.lines: usize` |  |
+| field | `FileRecord.symbol_count: usize` |  |
+| field | `FileRecord.content_hash: String` |  |
+| field | `FileRecord.cohesion_components: usize` | Intra-file symbol references partitioned into connected components. |
 | fn | `pub fn symbol_records(analysis: &Analysis) -> Vec<SymbolRecord>` | Symbol records in output order: by path, then by position within the file. |
 | fn | `pub fn edge_records(analysis: &Analysis) -> Vec<EdgeRecord>` | Edge records in output order: by source, then target, then kind. |
 | fn | `pub fn file_records(analysis: &Analysis) -> Vec<FileRecord>` | File records in output order: by path. |
@@ -150,11 +250,39 @@ See `docs/adding-a-language.md` for the exact set of files a new language contri
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct LanguageDef` | One language's metadata. |
+| field | `LanguageDef.id: &'static str` | Stable identifier used in output and in percentile bucketing. |
+| field | `LanguageDef.extensions: &'static [&'static str]` | File extensions, without the leading dot. |
+| field | `LanguageDef.grammar: fn() -> Language` | The tree-sitter grammar. |
+| field | `LanguageDef.symbols_query: &'static str` | Query selecting symbols. See `queries/<id>/symbols.scm`. |
+| field | `LanguageDef.scopes_query: &'static str` | Query selecting qualified-path segments. See `queries/<id>/scopes.scm`. |
+| field | `LanguageDef.complexity_query: &'static str` | Query selecting complexity contributions. See `queries/<id>/complexity.scm`. |
+| field | `LanguageDef.discriminators_query: &'static str` | Query selecting identity discriminators. See `queries/<id>/discriminators.scm`. |
+| field | `LanguageDef.references_query: &'static str` | Query selecting identifier occurrences. See `queries/<id>/references.scm`. |
+| field | `LanguageDef.imports_query: &'static str` | Query selecting import declarations. See `queries/<id>/imports.scm`. |
+| field | `LanguageDef.import_syntax: ImportSyntax` | How an import tree is spelled. |
+| field | `LanguageDef.module_path: ModulePathRules` | How a file path becomes a module path. |
+| field | `LanguageDef.path_separator: &'static str` | Separator between qualified-path segments. |
+| field | `LanguageDef.optional_trailing: &'static [TrailingSeparator]` | Lists whose trailing separator is a formatter's choice. |
+| field | `LanguageDef.import_style: ImportStyle` | How the imports query's captures should be read. |
 | enum | `pub enum ImportStyle` | The shape of a language's import syntax. |
+| variant | `ImportStyle::TreePath` | One nested path tree names everything: `use a::{b, c as d}`. The query captures the whole tree and it is expanded using `ImportSyntax`. |
+| variant | `ImportStyle::NamedFrom` | Names and a source are separate: `import { a, b as c } from "mod"`, `import "fmt"`. The query captures each part directly. |
 | struct | `pub struct ImportSyntax` | How a language spells an import tree. |
+| field | `ImportSyntax.separator: &'static str` | Between path segments. |
+| field | `ImportSyntax.group_open: char` |  |
+| field | `ImportSyntax.group_close: char` |  |
+| field | `ImportSyntax.item_separator: char` | Between items inside a group. |
+| field | `ImportSyntax.alias_keyword: &'static str` | Introduces a local alias, as in `use a::b as c`. |
+| field | `ImportSyntax.glob: &'static str` | Imports everything under a path. |
+| field | `ImportSyntax.self_segment: &'static str` | Refers to the path itself rather than a child, as in `use a::{self, b}`. |
+| field | `ImportSyntax.crate_roots: &'static [&'static str]` | Leading segments that mean "somewhere in this project" rather than a dependency, and are dropped before matching. |
 | struct | `pub struct ModulePathRules` | How a repo-relative file path becomes a module path. |
+| field | `ModulePathRules.strip_prefixes: &'static [&'static str]` | Leading directory segments that name no module. Everything up to and including the last of these is dropped. |
+| field | `ModulePathRules.root_stems: &'static [&'static str]` | File stems that name their containing directory rather than a module of their own. |
 | method | `ModulePathRules::segments(&self, path: &str) -> Vec<String>` | The module path a file contributes, as segments. |
 | struct | `pub struct TrailingSeparator` | A separator a formatter may add or drop at the end of one kind of list without changing meaning. |
+| field | `TrailingSeparator.container: &'static str` | Node kind of the list that holds the separator. |
+| field | `TrailingSeparator.token: &'static str` | The separator token itself. |
 | static | `pub static LANGUAGES: &[LanguageDef]` | Every language beholder can reach tier 1 for. |
 | fn | `pub fn for_path(path: &str) -> Option<&'static LanguageDef>` | The language for a repo-relative path, if any grammar claims its extension. |
 | fn | `pub fn by_id(id: &str) -> Option<&'static LanguageDef>` | The language with this identifier. |
@@ -183,9 +311,32 @@ A pure function of one file's repo-relative path and its content, with no knowle
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct FileAnalysis` | Everything phase 1 knows about one file. |
+| field | `FileAnalysis.path: String` | Repo-relative, forward-slash separated. |
+| field | `FileAnalysis.language: Option<String>` | Language id, or `None` when no grammar claims the file. |
+| field | `FileAnalysis.content_hash: String` | Git blob hash of the analyzed content. The cache key's other half. |
+| field | `FileAnalysis.tier: u8` | Highest tier reached for this file. |
+| field | `FileAnalysis.density: f32` | Tier 0 indentation density. Reported for every file. |
+| field | `FileAnalysis.lines: usize` | Non-blank line count, as tier 0 counts them. |
+| field | `FileAnalysis.symbols: Vec<Symbol>` | Empty when the file did not reach tier 1. |
+| field | `FileAnalysis.occurrences: Vec<Occurrence>` | Identifier occurrences that refer to something, in source order. |
+| field | `FileAnalysis.imports: Vec<Import>` | Bindings this file brought into scope. |
+| field | `FileAnalysis.module_segments: Vec<String>` | Module path this file contributes, as segments. |
 | struct | `pub struct Occurrence` | One identifier occurrence that refers to something. |
+| field | `Occurrence.name: String` | The name as written, without any qualifier. |
+| field | `Occurrence.qualifier: Option<String>` | Whatever narrowed the lookup — the `Type` in `Type::method`. |
+| field | `Occurrence.kind: String` | What syntactic position it appeared in, from the query. |
+| field | `Occurrence.target: Option<String>` | What shape of symbol this position can refer to, from the query. `scoped` means the target must be declared inside something — a method on a type, never a free function. |
+| field | `Occurrence.line: usize` | 1-based. |
+| field | `Occurrence.within: Option<usize>` | Index into this file's symbols of the symbol it appeared inside. |
 | struct | `pub struct Import` | One binding an import brought into scope. |
+| field | `Import.local_name: String` | What the binding is called in this file. |
+| field | `Import.path: Vec<String>` | Path segments it refers to, with any project-root prefix stripped. |
+| field | `Import.kind: ImportKind` | What the import actually does with those names. |
 | enum | `pub enum ImportKind` | What an import does with the names it names. |
+| variant | `ImportKind::Binding` | `local_name` refers to the symbol at `path`. |
+| variant | `ImportKind::Wildcard` | Every name under `path` is in scope unqualified. |
+| variant | `ImportKind::Namespace` | `local_name` is an object; `local_name.x` refers to `path::x`. Nothing is in scope unqualified. |
+| variant | `ImportKind::ReExport` | Names flow out of this file, not into it. Contributes no local binding. |
 | fn | `pub fn analyze(path: &str, contents: &str) -> FileAnalysis` | Analyze one file. |
 
 ## `beholder::resolve`
@@ -199,15 +350,41 @@ Resolution sits behind `Resolver` so an externally produced index can take its p
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct Edge` | One resolved reference between two symbols. |
+| field | `Edge.from: String` | Symbol id the reference was written inside. |
+| field | `Edge.to: String` | Symbol id it resolved to. |
+| field | `Edge.kind: String` | The syntactic position it was written in, from the references query. |
+| field | `Edge.confidence: Confidence` | How much evidence stood behind this particular resolution. |
 | enum | `pub enum Confidence` | How much evidence stood behind one resolution. |
+| variant | `Confidence::High` | The source states where the name comes from. |
+| variant | `Confidence::Low` | The name matched and nothing contradicted it. |
 | struct | `pub struct Accuracy` | How much an edge set can be trusted. |
+| field | `Accuracy.resolver: String` | Which resolver produced the edges. |
+| field | `Accuracy.measured_against: Option<String>` | What the measurement compared against. |
+| field | `Accuracy.precision_range: Option<(f32, f32)>` | Lowest and highest precision observed across the corpus. |
+| field | `Accuracy.recall_range: Option<(f32, f32)>` | Lowest and highest recall observed across the corpus. |
+| field | `Accuracy.measurements: Vec<Measurement>` | Every repository the measurement covered. |
 | struct | `pub struct Measurement` | One repository's measured accuracy. |
+| field | `Measurement.repository: String` |  |
+| field | `Measurement.revision: String` |  |
+| field | `Measurement.precision: f32` |  |
+| field | `Measurement.recall: f32` |  |
+| field | `Measurement.beholder_edges: usize` |  |
+| field | `Measurement.oracle_edges: usize` |  |
 | method | `Accuracy::recorded(language: &str) -> Self` | The recorded accuracy of the heuristic resolver for a language. |
 | const | `pub const HEURISTIC: &str = "heuristic"` | Name of the built-in resolver. |
 | struct | `pub struct ResolveInput<'a>` | What resolution reads. |
+| field | `ResolveInput.files: &'a [FileAnalysis]` |  |
 | enum | `pub enum Unresolved` | Why an occurrence produced no edge. |
+| variant | `Unresolved::NoCandidate` | No symbol anywhere carries that name. |
+| variant | `Unresolved::Ambiguous` | Several symbols do, and nothing chose between them. |
+| variant | `Unresolved::NoReferrer` | The occurrence sits outside any symbol, so there is nothing to attach an edge to. |
 | struct | `pub struct ResolutionStats` | Counts of what resolution could not do. |
+| field | `ResolutionStats.occurrences: usize` |  |
+| field | `ResolutionStats.resolved: usize` |  |
+| field | `ResolutionStats.unresolved: BTreeMap<String, usize>` |  |
 | trait | `pub trait Resolver` | Produces edges between symbols. |
+| method | `Resolver::resolve(&self, input: &ResolveInput<'_>) -> (Vec<Edge>, ResolutionStats)` | Resolve occurrences into edges, stably sorted. |
+| method | `Resolver::accuracy(&self, language: &str) -> Accuracy` | How much the edges this resolver produces can be trusted. |
 | struct | `pub struct Heuristic` | Name-based resolution from imports, module paths and identifier occurrences. |
 
 ## `beholder::risk`
@@ -221,11 +398,37 @@ Two rules govern the arithmetic and neither is negotiable. Raw complexity is nev
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | enum | `pub enum FanInBasis` | Which fan-in a ranking weights by. |
+| variant | `FanInBasis::Raw` | Every resolved edge. The benchmark: it tracks the oracle's ordering best, and carries the collision noise that comes with that. |
+| variant | `FanInBasis::Damped` | Every edge, with the low-confidence contribution damped rather than discarded. Low-confidence fan-in is where the resolver's errors concentrate, but discarding it loses more signal than it removes noise. |
 | method | `FanInBasis::label(self) -> &'static str` |  |
 | method | `FanInBasis::fan_in(self, degree: &Degree) -> f64` | The fan-in this basis attributes to a symbol. |
 | enum | `pub enum WeightCaveat` | Why a symbol's fan-in was not used as an ordinary weight. |
+| variant | `WeightCaveat::TraitMethodFanInUnreliable` | Fan-in on trait methods was measured as anti-correlated with the truth, so it is reported and not multiplied in. A dispatch beholder cannot see is worse than no information, because it points the wrong way. |
 | struct | `pub struct RankedChange` | One changed symbol, ranked. |
+| field | `RankedChange.id: String` |  |
+| field | `RankedChange.path: String` |  |
+| field | `RankedChange.qualified_path: String` |  |
+| field | `RankedChange.language: String` |  |
+| field | `RankedChange.kind: String` |  |
+| field | `RankedChange.change: ChangeKind` |  |
+| field | `RankedChange.start_line: usize` |  |
+| field | `RankedChange.end_line: usize` |  |
+| field | `RankedChange.complexity_before: Option<u32>` |  |
+| field | `RankedChange.complexity_after: Option<u32>` |  |
+| field | `RankedChange.complexity_delta: i64` | After minus before. Signed: a large simplification is worth seeing too. |
+| field | `RankedChange.fan_in: usize` | Every fan-in, so a consumer can audit the weighting rather than trust it. |
+| field | `RankedChange.fan_in_high_confidence: usize` |  |
+| field | `RankedChange.fan_in_weight: f64` | The weight this ranking actually applied. |
+| field | `RankedChange.caveat: Option<WeightCaveat>` |  |
+| field | `RankedChange.score: f64` | Raw score. Never compared across languages. |
+| field | `RankedChange.percentile: f64` | Rank of `score` within this symbol's own language, 0.0 to 100.0. This is the only quantity that is comparable across languages. |
 | struct | `pub struct Report` | What every surface renders. |
+| field | `Report.before: String` |  |
+| field | `Report.after: String` |  |
+| field | `Report.basis: FanInBasis` | Which fan-in the ranking weighted by. |
+| field | `Report.changes: Vec<RankedChange>` | Ranked most risky first. Includes everything; a surface applies the threshold rather than the ranking hiding things from it. |
+| field | `Report.threshold_percentile: f64` | Percentile at or above which a surface should say something. |
+| field | `Report.accuracy: BTreeMap<String, Accuracy>` | The resolver's error bar, per language. |
 | method | `Report::surfaced(&self) -> impl Iterator<Item = &RankedChange>` | Changes a surface should actually show. |
 | method | `Report::is_quiet(&self) -> bool` | Is there anything worth saying? Silence is a valid report. |
 | const | `pub const DEFAULT_THRESHOLD: f64 = 80.0` | Default percentile at or above which a change is worth surfacing. |
@@ -243,17 +446,46 @@ Only changes above the report's threshold become results. SARIF drives inline an
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct Log` | A SARIF log. |
+| field | `Log.schema: String` |  |
+| field | `Log.version: String` |  |
+| field | `Log.runs: Vec<Run>` |  |
 | struct | `pub struct Run` |  |
+| field | `Run.tool: Tool` |  |
+| field | `Run.results: Vec<SarifResult>` |  |
+| field | `Run.column_kind: String` |  |
 | struct | `pub struct Tool` |  |
+| field | `Tool.driver: Driver` |  |
 | struct | `pub struct Driver` |  |
+| field | `Driver.name: String` |  |
+| field | `Driver.version: String` |  |
+| field | `Driver.information_uri: String` |  |
+| field | `Driver.rules: Vec<Rule>` |  |
 | struct | `pub struct Rule` |  |
+| field | `Rule.id: String` |  |
+| field | `Rule.name: String` |  |
+| field | `Rule.short_description: Message` |  |
+| field | `Rule.full_description: Message` |  |
+| field | `Rule.default_configuration: Configuration` |  |
 | struct | `pub struct Configuration` |  |
+| field | `Configuration.level: String` |  |
 | struct | `pub struct Message` |  |
+| field | `Message.text: String` |  |
 | struct | `pub struct SarifResult` |  |
+| field | `SarifResult.rule_id: String` |  |
+| field | `SarifResult.level: String` |  |
+| field | `SarifResult.message: Message` |  |
+| field | `SarifResult.locations: Vec<Location>` |  |
+| field | `SarifResult.partial_fingerprints: std::collections::BTreeMap<String, String>` |  |
 | struct | `pub struct Location` |  |
+| field | `Location.physical_location: PhysicalLocation` |  |
 | struct | `pub struct PhysicalLocation` |  |
+| field | `PhysicalLocation.artifact_location: ArtifactLocation` |  |
+| field | `PhysicalLocation.region: Region` |  |
 | struct | `pub struct ArtifactLocation` |  |
+| field | `ArtifactLocation.uri: String` |  |
 | struct | `pub struct Region` |  |
+| field | `Region.start_line: usize` |  |
+| field | `Region.end_line: usize` |  |
 | fn | `pub fn render(report: &Report) -> Log` | Render a report as SARIF. |
 
 ## `beholder::store`
@@ -265,12 +497,29 @@ Generated results, stored in a custom git ref.
 | const | `pub const DEFAULT_REF: &str = "refs/beholder/index"` | The ref beholder writes by default. |
 | const | `pub const REFSPEC: &str = "+refs/beholder/*:refs/beholder/*"` | Refspec that moves beholder's results through ordinary fetch and push. |
 | struct | `pub struct Meta` | The header of an index commit. |
+| field | `Meta.fingerprint: Fingerprint` |  |
+| field | `Meta.source_commit: String` | Hex id of the analyzed source commit. Always equal to parent 0. |
 | enum | `pub enum Invalid` | Why a stored result could not be reused. |
+| variant | `Invalid::SourceCommit {expected: String, found: String,}` |  |
+| variant | `Invalid::SchemaVersion {expected: u32, found: u32,}` |  |
+| variant | `Invalid::ToolVersion {expected: String, found: String,}` |  |
+| variant | `Invalid::Config` |  |
+| variant | `Invalid::LanguageTable` |  |
+| variant | `Invalid::PathRules {found: String,}` |  |
+| variant | `Invalid::Path {path: String,}` |  |
+| variant | `Invalid::FileSet {missing: Vec<String>, extra: Vec<String>,}` | The stored analysis covers a different set of files than the source. |
+| variant | `Invalid::ContentHash {path: String,}` | A stored file's content hash does not match the source blob. |
 | method | `Meta::validate(&self, source_commit: Oid, expected: &Fingerprint) -> Result<(), Invalid>` | Check every rule that must hold before a stored result may be reused. |
 | method | `Meta::validate_fingerprint(&self, expected: &Fingerprint) -> Result<(), Invalid>` | The subset of validation that does not depend on which source commit is being asked about. Used when reusing individual phase 1 results. |
 | fn | `pub fn validate_payload(analysis: &Analysis, manifest: &BTreeMap<String, String>) -> std::result::Result<(), Invalid>` | Check a stored analysis against the source it claims to describe. |
 | struct | `pub struct Reconciled` | Where a fetch or a rebuild left the local ref. |
+| field | `Reconciled.remote: Option<Oid>` | The remote's tip, or `None` when the remote has no index yet. |
+| field | `Reconciled.tip: Option<Oid>` | The local tip afterwards. |
+| field | `Reconciled.rebuilt: usize` | Local index commits rebuilt on top of `remote`. |
 | struct | `pub struct IndexCommit` | One entry in the index history. |
+| field | `IndexCommit.id: Oid` |  |
+| field | `IndexCommit.source_commit: Oid` |  |
+| field | `IndexCommit.meta: Meta` |  |
 | struct | `pub struct Store<'r>` | Reads and writes beholder's custom ref. |
 | method | `Store<'r>::open(repo: &'r Repository) -> Self` | Open the default ref. |
 | method | `Store<'r>::with_ref(repo: &'r Repository, refname: &str) -> Self` |  |
@@ -298,7 +547,26 @@ Identity is the load-bearing property of the whole index. It must survive a refo
 | --- | --- | --- |
 | type | `pub type SymbolKind = String` | What a symbol is. Kinds come from the language table, not from crate code. |
 | struct | `pub struct Symbol` | One function or type. |
+| field | `Symbol.id: String` | Stable identity. See `symbol_id`. |
+| field | `Symbol.path: String` | Repo-relative, forward-slash separated. |
+| field | `Symbol.language: String` |  |
+| field | `Symbol.kind: SymbolKind` |  |
+| field | `Symbol.name: String` | Declared name, without scope. |
+| field | `Symbol.qualified_path: String` | Scope segments plus name, joined by the language's separator. |
+| field | `Symbol.discriminator: Option<String>` | Declared metadata that tells this symbol apart from another with the same qualified path — a `#[cfg]` guard, for instance. Part of identity whenever it is present. See `symbol_id`. |
+| field | `Symbol.start_line: usize` | 1-based, inclusive. |
+| field | `Symbol.start_column: usize` | 0-based byte offset within `Symbol::start_line`. |
+| field | `Symbol.end_line: usize` | 1-based, inclusive. |
+| field | `Symbol.end_column: usize` | 0-based byte offset within `Symbol::end_line`, exclusive. |
+| field | `Symbol.declaration: Option<Span>` | Where the symbol's own name token is written. |
+| field | `Symbol.cognitive_complexity: u32` |  |
+| field | `Symbol.tier: u8` | The tier that produced this record. |
+| field | `Symbol.content_fingerprint: String` | Hash of the symbol's token stream. Used to tell a moved or renamed symbol from a genuinely new one, and to tell a structural edit from a reformat. Never part of identity. See `content_fingerprint`. |
+| field | `Symbol.body_fingerprint: String` | As `Symbol::content_fingerprint`, but with the symbol's own name left out. Two revisions of one symbol share this across a rename, which is what lets a rename be reported as a rename rather than as a delete and an unrelated add. |
 | struct | `pub struct Span` | A single-line span of source, as an external index spells one. |
+| field | `Span.line: usize` | 1-based. |
+| field | `Span.start_column: usize` | 0-based byte offset within the line. |
+| field | `Span.end_column: usize` | 0-based byte offset within the line, exclusive. |
 | fn | `pub fn symbol_id(language: &str, path: &str, kind: &str, qualified_path: &str, discriminator: Option<&str>, ordinal: Option<usize>) -> String` | Build a symbol's stable identity. |
 | fn | `pub fn content_fingerprint<'a>(tokens: impl IntoIterator<Item = (&'a str, &'a str)>) -> String` | Hash of a symbol's token stream. |
 
@@ -327,6 +595,8 @@ Both apply the same `PathRules`. That matters more than it looks: `index` reads 
 | Kind | Signature | Summary |
 | --- | --- | --- |
 | struct | `pub struct SourceFile` | One file offered to analysis. |
+| field | `SourceFile.path: String` | Repo-relative, forward-slash separated. Never absolute. |
+| field | `SourceFile.contents: String` |  |
 | struct | `pub struct PathRules<'c>` | Which files analysis is allowed to see. |
 | method | `PathRules<'c>::for_worktree(config: &'c Config) -> Self` | Rules for a working tree. The walker applies `.gitignore` itself, so no ignore matcher is built here. |
 | method | `PathRules<'c>::for_revision(config: &'c Config, ignores: Vec<(String, Gitignore)>) -> Self` | Rules for a committed tree, using the `.gitignore` files in that tree. |

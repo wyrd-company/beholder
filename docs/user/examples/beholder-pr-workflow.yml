@@ -16,7 +16,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: beholder
-        uses: wyrd-company/beholder@0.1.1
+        uses: wyrd-company/beholder@0.2.0
         with:
           publish-index: false
       - uses: github/codeql-action/upload-sarif@v4

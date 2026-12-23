@@ -10,12 +10,12 @@ Before we start, make sure you have Rust 1.90 or later installed and a local Git
 
 ## Create a binary crate
 
-First we create a new Cargo project and add `beholder`, `gix`, and `anyhow`:
+First we create a new Cargo project beside the two-commit `beholder-demo` repository from [Getting started](getting-started.md) and add `beholder` 0.2, `gix` 0.90, and `anyhow`:
 
 ```sh
 cargo new beholder-consumer
 cd beholder-consumer
-cargo add beholder gix anyhow
+cargo add beholder@0.2 gix@0.90 anyhow
 ```
 
 ## Compare two revisions and rank risk
@@ -54,10 +54,11 @@ fn main() -> Result<()> {
 
 ## Run against a Git repository
 
-Now we run our program from inside a Git repository whose latest commit modifies at least one Rust, Go, or TypeScript function:
+Because `cargo new` initializes a repository with no commits, we run our binary from the sibling two-commit `beholder-demo` repository using `--manifest-path`:
 
 ```sh
-cargo run
+cd ../beholder-demo
+cargo run --manifest-path ../beholder-consumer/Cargo.toml
 ```
 
 We see the count of touched symbols followed by the same ranked report text that `beholder report HEAD~1 HEAD` prints:

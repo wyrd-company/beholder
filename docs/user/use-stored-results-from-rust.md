@@ -39,7 +39,7 @@ To analyze a working tree with cached phase 1 results without writing to the sto
 
 ## Render SARIF and Markdown from one report
 
-Compute `risk::Report` once, then pass it to each renderer you need:
+Add `serde_json` (`cargo add serde_json`) if your crate does not already depend on it, then compute `risk::Report` once and pass it to each renderer you need:
 
 ```rust
 use anyhow::Result;
