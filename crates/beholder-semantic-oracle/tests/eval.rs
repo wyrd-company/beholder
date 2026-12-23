@@ -4352,6 +4352,13 @@ fn evaluator_round3_regressions_scoped_npm_receiver_quotes_caps_and_stale_extens
             false,
         ),
         ("fn caller(a: &A, cb: fn()) { (*a).f(); }\n", 15, 35, true),
+        (
+            "fn caller<F: Fn() -> bool>(a: &A, cb: F) { if cb() { (*a).f(); } }\n",
+            32,
+            59,
+            true,
+        ),
+        ("fn caller(a: &A) -> [u8; 1] { (*a).f() }\n", 15, 36, true),
     ] {
         let mut ds_rs_scope = ds_rust_direct.clone();
         ds_rs_scope["references"] = json!([

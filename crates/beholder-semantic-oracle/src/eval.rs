@@ -5889,18 +5889,20 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
             tokens.push((text[start..i].to_owned(), start));
             continue;
         }
-        // Multi-char punctuation `::` and `&&`.
-        if b == b':' && bytes.get(i + 1) == Some(&b':') {
-            tokens.push(("::".to_owned(), i));
-            i += 2;
-            continue;
-        }
-        if b == b'&' && bytes.get(i + 1) == Some(&b'&') {
-            // Split `&&` into two `&` tokens so `&&A` and `&&T` count as depth 2.
-            tokens.push(("&".to_owned(), i));
-            tokens.push(("&".to_owned(), i + 1));
-            i += 2;
-            continue;
+        // Multi-char punctuation `::`, `->`, `=>`, `<=`, `>=`, and `&&`.
+        if let Some(two) = bytes.get(i..i + 2) {
+            if matches!(two, b"::" | b"->" | b"=>" | b"<=" | b">=") {
+                tokens.push((text[i..i + 2].to_owned(), i));
+                i += 2;
+                continue;
+            }
+            if two == b"&&" {
+                // Split `&&` into two `&` tokens so `&&A` and `&&T` count as depth 2.
+                tokens.push(("&".to_owned(), i));
+                tokens.push(("&".to_owned(), i + 1));
+                i += 2;
+                continue;
+            }
         }
         let ch = text[i..].chars().next().unwrap();
         tokens.push((ch.to_string(), i));
@@ -5949,23 +5951,42 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
     // initializer terminates at `;` at depth 0, and are discarded on block exit.
     let mut scopes: Vec<Option<usize>> = vec![None];
     let mut pending_fn_param: Option<Option<usize>> = None;
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
     let mut k = 0;
     while k < tokens.len() {
         match tokens[k].0.as_str() {
-            "fn" if tokens.get(k + 1).is_some_and(|(t, _)| is_ident_tok(t)) => {
+            "fn" if paren_depth == 0
+                && bracket_depth == 0
+                && tokens.get(k + 1).is_some_and(|(t, _)| is_ident_tok(t)) =>
+            {
                 // Skip function name and optional generic parameter list `<...>`.
+                // `->`, `=>`, `<=`, `>=` are single tokens, and nested `()`/`[]`/`{}`
+                // inside generic bounds/const expressions are balanced so `<`/`>`
+                // inside them cannot close the generic parameter list early.
                 let mut m = k + 2;
                 if m < tokens.len() && tokens[m].0 == "<" {
                     let mut gdepth = 0usize;
+                    let mut gp = 0usize;
+                    let mut gb = 0usize;
+                    let mut gc = 0usize;
                     while m < tokens.len() {
-                        if tokens[m].0 == "<" {
-                            gdepth += 1;
-                        } else if tokens[m].0 == ">" {
-                            gdepth -= 1;
-                            if gdepth == 0 {
-                                m += 1;
-                                break;
+                        match tokens[m].0.as_str() {
+                            "(" => gp += 1,
+                            ")" => gp = gp.saturating_sub(1),
+                            "[" => gb += 1,
+                            "]" => gb = gb.saturating_sub(1),
+                            "{" => gc += 1,
+                            "}" => gc = gc.saturating_sub(1),
+                            "<" if gp == 0 && gb == 0 && gc == 0 => gdepth += 1,
+                            ">" if gp == 0 && gb == 0 && gc == 0 => {
+                                gdepth -= 1;
+                                if gdepth == 0 {
+                                    m += 1;
+                                    break;
+                                }
                             }
+                            _ => {}
                         }
                         m += 1;
                     }
@@ -6028,18 +6049,33 @@ fn rust_binding_ref_depth(prefix: &[(usize, usize, char)], ident: &str) -> usize
                     continue;
                 }
             }
+            "(" => paren_depth += 1,
+            ")" => paren_depth = paren_depth.saturating_sub(1),
+            "[" => bracket_depth += 1,
+            "]" => bracket_depth = bracket_depth.saturating_sub(1),
             "{" => {
-                scopes.push(pending_fn_param.take().flatten());
+                let binding = if paren_depth == 0 && bracket_depth == 0 {
+                    pending_fn_param.take().flatten()
+                } else {
+                    None
+                };
+                scopes.push(binding);
             }
             "}" => {
-                pending_fn_param = None;
+                if paren_depth == 0 && bracket_depth == 0 {
+                    pending_fn_param = None;
+                }
                 if scopes.len() > 1 {
                     scopes.pop();
                 }
             }
             ";" => {
-                // Bodyless `fn foo(...);` declaration ends without opening a block.
-                pending_fn_param = None;
+                // Only a top-level declaration-ending `;` (outside `[]` / `()`, so
+                // fixed-size array return types like `-> [u8; 1]` keep pending params)
+                // ends a bodyless `fn foo(...);` declaration.
+                if paren_depth == 0 && bracket_depth == 0 {
+                    pending_fn_param = None;
+                }
             }
             "let" => {
                 let mut m = k + 1;
