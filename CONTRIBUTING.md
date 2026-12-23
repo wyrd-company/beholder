@@ -1,0 +1,64 @@
+# Contributing to Beholder
+
+## Reporting an issue
+
+Open an issue at [wyrd-company/beholder](https://github.com/wyrd-company/beholder/issues). Describe what you ran, what you expected, and what happened, and include the output of `beholder --version`.
+
+## Setting up
+
+Install Rust 1.90 or later, Node.js (for the `npm/` launcher tests), Python 3 (for script tests), [Task](https://taskfile.dev), [Lefthook](https://lefthook.dev), [rumdl](https://rumdl.dev), [ryl](https://github.com/owenlamont/ryl), and `cargo-deny`.
+
+Install the Git hooks from the repository root:
+
+```sh
+lefthook install
+```
+
+Check out the optional fixture corpus submodule when working on semantic-oracle datasets or evaluation:
+
+```sh
+task fixtures:init
+```
+
+## Making a change
+
+Branch from `main`, unless the work belongs to an epic that has its own branch. Write commits as [Conventional Commits](https://www.conventionalcommits.org), which the `commit-msg` hook checks. Keep each commit focused on one logical change in a passing state.
+
+For any user-facing change to the `beholder` CLI, Rust library, npm launcher, GitHub Action, or published documentation under `docs/user/`, add an [Intentional](https://github.com/wyrd-company/intentional) change intent and commit it with the change:
+
+```sh
+intentional add --release-unit beholder:minor --message "Describe the user-visible change."
+```
+
+Use `--release-unit beholder-docs:patch` when the change affects only `docs/user/`. Unpublished internal crates (`beholder-semantic-oracle`, `beholder-semantic-oracle-cli`, `beholder-oracle`) take no intent. Never edit `CHANGELOG.md`, tags, or manifest versions by hand.
+
+Open a pull request targeting the branch you started from. Describe why the change is needed, how you verified it, and link the issue it addresses. An independent reviewer approves every pull request before merge.
+
+## Checking a change
+
+Run everything CI checks before pushing:
+
+```sh
+task check
+```
+
+Useful focused tasks:
+
+```sh
+task format                 # Format Rust, Markdown, and YAML files
+task lint                   # Run formatting checks, clippy, cargo-deny, rumdl, ryl, and workflow/script lints
+task test                   # Run the full Cargo workspace test suite
+task test:oracle-schema     # Validate semantic-oracle schemas, examples, and CLI tests
+task test:action            # Exercise the GitHub Action shell helpers
+task release:check          # Run version consistency and packaging dry runs
+```
+
+Run a single Rust test with `cargo test --locked -p <crate> <test_name>`. List all repository tasks with `task`.
+
+## Recording the README demo
+
+The animated terminal demo in `docs/user/assets/demo.gif` is generated with [VHS](https://github.com/charmbracelet/vhs) from `docs/demo/demo.tape`. Regenerate it whenever CLI report output changes:
+
+```sh
+task demo
+```
