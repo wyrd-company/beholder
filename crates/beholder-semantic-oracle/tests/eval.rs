@@ -1618,7 +1618,7 @@ fn all_capabilities_helper_covers_all_common_forms() {
 
 fn load_spec_example(name: &str) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../docs/specifications")
+        .join("tests/fixtures/schema-examples")
         .join(name);
     let raw = std::fs::read_to_string(&path).expect("read spec example");
     parse_yaml(&raw).expect("parse spec example")
