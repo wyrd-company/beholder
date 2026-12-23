@@ -1854,6 +1854,8 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
         // enclosing non-image `[` openers (links cannot contain links), while
         // keeping enclosing image `![` openers active.
         let mut bracket_stack: Vec<(usize, bool, bool)> = Vec::new();
+        let mut line_rendered_links: Vec<(usize, usize, String)> = Vec::new();
+        let mut line_rendered_images: Vec<(usize, usize, String)> = Vec::new();
         let deactivate_link_openers = |stack: &mut [(usize, bool, bool)]| {
             for (_, is_img, active) in stack.iter_mut() {
                 if !*is_img {
@@ -1861,6 +1863,16 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                 }
             }
         };
+        let discard_inside_alt =
+            |open: usize,
+             close_bracket: usize,
+             links: &mut Vec<(usize, usize, String)>,
+             images: &mut Vec<(usize, usize, String)>| {
+                // CommonMark §6.4 flattens image descriptions into plain `alt` text;
+                // links/images inside `[...]` do not render as anchors or `<img>` tags.
+                links.retain(|(s, e, _)| !(*s > open && *e <= close_bracket));
+                images.retain(|(s, e, _)| !(*s > open && *e <= close_bracket));
+            };
 
         while i < bytes.len() {
             if bytes[i] == b'`' {
@@ -1894,9 +1906,10 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                             || auto.starts_with("mailto:"))
                             && !auto.bytes().any(|b| b.is_ascii_whitespace())
                         {
+                            let end = i + 1 + close + 1;
                             all_targets.push(auto.to_owned());
-                            rendered_links.push(auto.to_owned());
-                            i = i + 1 + close + 1;
+                            line_rendered_links.push((i, end, auto.to_owned()));
+                            i = end;
                             continue;
                         }
                     }
@@ -1906,15 +1919,20 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                                 let inner = &line[i + 1..close_idx];
                                 match extract_html_tag_destinations(inner) {
                                     Ok(html_dests) if !html_dests.is_empty() => {
+                                        let end = close_idx + 1;
                                         for (dest, kind) in html_dests {
                                             all_targets.push(dest.clone());
                                             match kind {
-                                                HtmlTargetKind::Link => rendered_links.push(dest),
-                                                HtmlTargetKind::Image => rendered_images.push(dest),
+                                                HtmlTargetKind::Link => {
+                                                    line_rendered_links.push((i, end, dest));
+                                                }
+                                                HtmlTargetKind::Image => {
+                                                    line_rendered_images.push((i, end, dest));
+                                                }
                                                 HtmlTargetKind::Other => other_targets.push(dest),
                                             }
                                         }
-                                        i = close_idx + 1;
+                                        i = end;
                                         continue;
                                     }
                                     Ok(_) => {}
@@ -1963,7 +1981,7 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         line[i..end].trim_end_matches(['.', ',', ';', ':', '!', '?', ')', ']']);
                     if !url.is_empty() {
                         all_targets.push(url.to_owned());
-                        rendered_links.push(url.to_owned());
+                        line_rendered_links.push((i, end, url.to_owned()));
                     }
                     i = end;
                     continue;
@@ -1971,7 +1989,7 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                 // Inline link/image `[text](target)` or `![alt](target)` — requires an active
                 // opening bracket and a syntactically complete CommonMark destination + optional title.
                 if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'(') {
-                    if let Some((_, is_image, is_active)) = bracket_stack.pop() {
+                    if let Some((open, is_image, is_active)) = bracket_stack.pop() {
                         let start = i + 2;
                         if !is_active {
                             // Outer `[...](...)` deactivated by an inner link; renders as plain text.
@@ -1982,14 +2000,21 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                         if let Some((target, consumed)) =
                             parse_link_destination_and_title(&line[start..], true)
                         {
+                            let end = start + consumed;
                             all_targets.push(target.clone());
                             if is_image {
-                                rendered_images.push(target);
+                                discard_inside_alt(
+                                    open,
+                                    i,
+                                    &mut line_rendered_links,
+                                    &mut line_rendered_images,
+                                );
+                                line_rendered_images.push((open, end, target));
                             } else {
-                                rendered_links.push(target);
+                                line_rendered_links.push((open, end, target));
                                 deactivate_link_openers(&mut bracket_stack);
                             }
-                            i = start + consumed;
+                            i = end;
                             continue;
                         }
                         malformed_links.push(line[i..].to_owned());
@@ -2004,12 +2029,14 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                 // Reference link/image `[text][label]` or collapsed `[label][]`.
                 if bytes[i] == b']' && bytes.get(i + 1) == Some(&b'[') {
                     if let Some((open, is_image, is_active)) = bracket_stack.pop() {
+                        if !is_active {
+                            // Inactive `[` cannot form a reference link; consume only `]` so
+                            // the following `[label]` can still parse as a standalone shortcut.
+                            i += 1;
+                            continue;
+                        }
                         if let Some(close) = line[i + 2..].find(']') {
-                            if !is_active {
-                                malformed_links.push(line[i..].to_owned());
-                                i = i + 2 + close + 1;
-                                continue;
-                            }
+                            let end = i + 2 + close + 1;
                             let label = line[i + 2..i + 2 + close].trim();
                             let key = if !label.is_empty() {
                                 label.to_ascii_lowercase()
@@ -2020,16 +2047,22 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                             if !key.is_empty() {
                                 if let Some(dest) = ref_defs.get(&key) {
                                     if is_image {
-                                        rendered_images.push(dest.clone());
+                                        discard_inside_alt(
+                                            open,
+                                            i,
+                                            &mut line_rendered_links,
+                                            &mut line_rendered_images,
+                                        );
+                                        line_rendered_images.push((open, end, dest.clone()));
                                     } else {
-                                        rendered_links.push(dest.clone());
+                                        line_rendered_links.push((open, end, dest.clone()));
                                         deactivate_link_openers(&mut bracket_stack);
                                     }
                                 } else {
                                     unresolved_refs.push(key);
                                 }
                             }
-                            i = i + 2 + close + 1;
+                            i = end;
                             continue;
                         }
                     } else {
@@ -2046,10 +2079,17 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
                             let text_start = if is_image { open + 2 } else { open + 1 };
                             let candidate = line[text_start..i].trim().to_ascii_lowercase();
                             if let Some(dest) = ref_defs.get(&candidate) {
+                                let end = i + 1;
                                 if is_image {
-                                    rendered_images.push(dest.clone());
+                                    discard_inside_alt(
+                                        open,
+                                        i,
+                                        &mut line_rendered_links,
+                                        &mut line_rendered_images,
+                                    );
+                                    line_rendered_images.push((open, end, dest.clone()));
                                 } else {
-                                    rendered_links.push(dest.clone());
+                                    line_rendered_links.push((open, end, dest.clone()));
                                     deactivate_link_openers(&mut bracket_stack);
                                 }
                             }
@@ -2059,6 +2099,9 @@ fn extract_markdown_links(body: &str) -> MarkdownLinks {
             }
             i += 1;
         }
+
+        rendered_links.extend(line_rendered_links.into_iter().map(|(_, _, d)| d));
+        rendered_images.extend(line_rendered_images.into_iter().map(|(_, _, d)| d));
     }
 
     MarkdownLinks {
@@ -2475,6 +2518,38 @@ fn link_and_rust_reference_guards_catch_edge_cases() {
         "undefined inner brackets must leave outer inline link active"
     );
     assert!(nested_shortcut_undefined.malformed_links.is_empty());
+    let shortcut_in_image_alt = extract_markdown_links(
+        "![Sample configuration [TOML]](assets/report.png)\n\n[TOML]: examples/beholder-config.toml\n",
+    );
+    assert!(
+        shortcut_in_image_alt.rendered_links.is_empty(),
+        "shortcut inside image alt text must not earn download link credit: {:?}",
+        shortcut_in_image_alt.rendered_links
+    );
+    assert_eq!(
+        shortcut_in_image_alt.rendered_images,
+        vec!["assets/report.png"]
+    );
+    let shortcut_after_image = extract_markdown_links(
+        "![Sample configuration](assets/report.png) [TOML]\n\n[TOML]: examples/beholder-config.toml\n",
+    );
+    assert_eq!(
+        shortcut_after_image.rendered_images,
+        vec!["assets/report.png"]
+    );
+    assert_eq!(
+        shortcut_after_image.rendered_links,
+        vec!["examples/beholder-config.toml"]
+    );
+    let shortcut_after_nested_ref = extract_markdown_links(
+        "[Sample configuration [TOML]][download]\n\n[TOML]: install.md\n[download]: examples/beholder-config.toml\n",
+    );
+    assert_eq!(
+        shortcut_after_nested_ref.rendered_links,
+        vec!["install.md", "examples/beholder-config.toml"],
+        "inactive outer `[` must let following `[download]` parse as a standalone shortcut"
+    );
+    assert!(shortcut_after_nested_ref.malformed_links.is_empty());
     assert!(!is_image_asset("examples/beholder-config.toml"));
     assert!(is_image_asset("assets/report.png"));
 
