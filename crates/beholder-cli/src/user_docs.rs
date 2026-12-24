@@ -1617,7 +1617,9 @@ fn markdown_pages(dir: &Path) -> Vec<PathBuf> {
         .expect("read docs/user")
         .filter_map(|e| {
             let p = e.ok()?.path();
-            (p.extension().and_then(|x| x.to_str()) == Some("md")).then_some(p)
+            (p.extension().and_then(|x| x.to_str()) == Some("md")
+                && p.file_name().and_then(|x| x.to_str()) != Some("CHANGELOG.md"))
+            .then_some(p)
         })
         .collect();
     pages.sort();
