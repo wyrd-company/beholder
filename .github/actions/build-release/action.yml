@@ -68,6 +68,7 @@ runs:
       with:
         toolchain: 1.100.1
         targets: ${{ inputs.target }}
+        components: ${{ inputs.target == 'x86_64-pc-windows-msvc' && 'llvm-tools-preview' || '' }}
 
     - name: Cache Cargo inputs and build output
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
@@ -89,6 +90,20 @@ runs:
           cross build -p beholder-cli --release --locked --target "$TARGET"
         else
           cargo build -p beholder-cli --release --locked --target "$TARGET"
+        fi
+
+    - name: Check Windows executable imports
+      if: inputs.target == 'x86_64-pc-windows-msvc'
+      shell: bash
+      env:
+        BINARY: ${{ steps.archive.outputs.binary }}
+      run: |
+        set -euo pipefail
+        rust_libdir=$(rustc --print target-libdir)
+        imports=$("${rust_libdir//\\//}/../bin/llvm-readobj" --coff-imports "$BINARY")
+        if grep -Ei '^[[:space:]]*Name:[[:space:]]+vcruntime140[^[:space:]]*\.dll[[:space:]]*$' <<< "$imports"; then
+          echo "::error::$BINARY requires the Microsoft Visual C++ Redistributable."
+          exit 1
         fi
 
     - name: Assemble deterministic release archive
