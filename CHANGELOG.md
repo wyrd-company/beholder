@@ -4,6 +4,12 @@ Every released version has a section here, and the release workflow reads the
 section matching the tag as that release's notes. A tag with no section does not
 release.
 
+## 0.2.1
+
+### Fixes
+
+- Fix Windows x86_64 downloads so Beholder runs without installing the Microsoft Visual C++ Redistributable.
+
 ## 0.2.0
 
 ### Breaking
