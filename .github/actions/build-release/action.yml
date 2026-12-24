@@ -84,6 +84,7 @@ runs:
       env:
         TARGET: ${{ inputs.target }}
         CROSS: ${{ steps.archive.outputs.cross }}
+        CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
       run: |
         set -euo pipefail
         if [[ "$CROSS" == true ]]; then
