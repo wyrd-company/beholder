@@ -106,14 +106,28 @@ fn is_independent(context: &Context<'_>, bound: &str, others: &[String]) -> bool
         });
     }
     // A trait of the crate that a consumer can see, and that no implementation gives
-    // every type.
+    // every type. A trait in an argument of the bound is not the one it requires.
+    let Some(head) = head_path(bound) else {
+        return false;
+    };
     context
         .sides
         .after
         .by_key
         .values()
-        .filter(|member| bound.contains(&format!(":{}}}", member.entity.path)))
+        .filter(|member| member.entity.path == head)
         .any(|member| is_trait(member) && !has_broad_implementation(member))
+}
+
+/// The path of the entity that a written type or bound starts with, and not of one in
+/// its arguments.
+fn head_path(written: &str) -> Option<&str> {
+    let written = match written.strip_prefix("for<") {
+        Some(rest) => rest.split_once("> ")?.1,
+        None => written,
+    };
+    let (name, _) = written.strip_prefix("@{")?.split_once('}')?;
+    Some(name.split_once(':')?.1)
 }
 
 /// Whether a trait has an implementation for a type parameter, or for a type built
@@ -135,10 +149,13 @@ fn has_parameter(term: &super::Term) -> bool {
     }
 }
 
-/// The items of the standard traits that a type often derives.
+/// The items of the standard traits that a type often derives, and of the others in the
+/// prelude.
 const ITEMS: &[(&str, &[&str])] = &[
     // `Clone` gives a type `ToOwned`.
     ("core::clone::Clone", &["clone", "clone_from", "to_owned"]),
+    ("core::convert::AsMut", &["as_mut"]),
+    ("core::convert::AsRef", &["as_ref"]),
     ("core::cmp::Eq", &[]),
     ("core::cmp::Ord", &["cmp", "max", "min", "clamp"]),
     ("core::cmp::PartialEq", &["eq", "ne"]),
@@ -150,6 +167,9 @@ const ITEMS: &[(&str, &[&str])] = &[
     // `Display` gives a type `ToString`.
     ("core::fmt::Debug", &["fmt"]),
     ("core::fmt::Display", &["fmt", "to_string"]),
+    // `Future` gives a type `IntoFuture`.
+    ("core::future::future::Future", &["poll", "into_future"]),
+    ("core::future::into_future::IntoFuture", &["into_future"]),
     ("core::hash::Hash", &["hash", "hash_slice"]),
     ("core::marker::Copy", &[]),
 ];
@@ -428,6 +448,8 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 compatible("A consumer can name every field now.")
             } else if has(changed.before, "modifiers[non_exhaustive]") {
                 compatible("A consumer could not construct the type by its fields.")
+            } else if text_of(changed.before, "language-kind").as_deref() == Some("union") {
+                unknown("A consumer constructs a union by one of its fields.")
             } else {
                 breaking("A consumer that constructs the type by its fields cannot name them all.")
             }
@@ -543,7 +565,69 @@ fn is_lifetime_only(old: &str, new: &str) -> bool {
     plain(old) == plain(new)
 }
 
+/// Whether one side is an `async` function and the other can return a future of its
+/// own, so that a consumer can await both.
+fn can_both_be_awaited(context: &Context<'_>, changed: &Changed<'_>) -> bool {
+    let is_async = |member: &ApiMember| has(member, "modifiers[async]");
+    let (plain, side) = match (is_async(changed.before), is_async(changed.after)) {
+        (true, false) => (changed.after, Side::After),
+        (false, true) => (changed.before, Side::Before),
+        _ => return false,
+    };
+    let returns = slots(plain).find(|slot| slot.path.to_string() == "returns");
+    let settled = match returns.map(|slot| &slot.value) {
+        // The function returns `()`.
+        None => return false,
+        Some(Some(Value::Type(text))) => context.settled(text, side),
+        Some(_) => None,
+    };
+    let Some(written) = settled.map(|term| super::Written::new(&term)) else {
+        return true;
+    };
+    if written.exact == "&str" || written.exact.starts_with(['(', '[']) {
+        return false;
+    }
+    let Some(head) = head_path(&written.exact) else {
+        let is_primitive = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+        return !written.exact.chars().all(is_primitive);
+    };
+    const NO_FUTURE: &[&str] = &[
+        "alloc::string::String",
+        "alloc::vec::Vec",
+        "core::option::Option",
+        "core::result::Result",
+    ];
+    if NO_FUTURE.contains(&head) {
+        return false;
+    }
+    // A type of the crate says what it implements.
+    let ty = context
+        .side(side)
+        .by_key
+        .values()
+        .find(|member| member.kind == EntityKind::Type && member.entity.path == head);
+    ty.is_none_or(|ty| {
+        context.can_hide_implementations()
+            || slots(ty)
+                .filter(|slot| slot.path.root() == "bases" && slot.path.leaf() == "type")
+                .any(|slot| {
+                    slot.evidence == super::Evidence::Unknown
+                        || slot.names().next().is_none_or(|name| match name {
+                            super::NameRef::Entity { key, .. } => {
+                                key.path.ends_with("::Future") || key.path.ends_with("::IntoFuture")
+                            }
+                            super::NameRef::Unresolved(_) => true,
+                        })
+                })
+    })
+}
+
+const AWAITED: Judged = unknown("A consumer can await what both sides return.");
+
 fn returned(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    if can_both_be_awaited(context, changed) {
+        return AWAITED;
+    }
     if changed.added() || changed.removed() {
         // An alias can name `()`.
         let side = if changed.added() {
@@ -692,6 +776,7 @@ fn modifier(context: &Context<'_>, changed: &Changed<'_>, owner: Option<&ApiMemb
         .unwrap_or_default();
     let is_type = changed.before.kind == EntityKind::Type;
     match (name.as_str(), changed.added()) {
+        ("async", _) if can_both_be_awaited(context, changed) => AWAITED,
         ("async", _) => breaking("The call returns a future on one side only."),
         ("const", true) => compatible("A constant function is still a function."),
         ("const", false) => breaking("A constant expression cannot call the function."),
@@ -733,6 +818,9 @@ fn type_parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) 
     let is_function = changed.before.kind == EntityKind::Callable;
     if !old {
         return if part(changed.after, "default").is_some() && !is_function {
+            if default_can_fail(changed.after, &entry) {
+                return unknown("A type that a consumer uses can fail to satisfy the default.");
+            }
             compatible("The type parameter has a default.")
         } else if is_function || part(changed.after, "kind").as_deref() == Some("lifetime") {
             unknown("The compiler can infer the new parameter.")
@@ -755,6 +843,45 @@ fn type_parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) 
         "default" if changed.added() => compatible("The argument can be left out."),
         "default" if changed.removed() => breaking("A consumer that uses the default lacks it."),
         _ => unknown("The type parameter has another form."),
+    }
+}
+
+/// Whether the default of a type parameter can be a type that the parameter does not
+/// accept, for some arguments. One that names no other parameter is what the compiler
+/// checked.
+fn default_can_fail(member: &ApiMember, entry: &super::SlotPath) -> bool {
+    let term = |path: String| {
+        let slot = slots(member).find(|slot| slot.path.to_string() == path);
+        match slot.map(|slot| &slot.value) {
+            Some(Some(Value::Type(text))) => Some(&text.0),
+            _ => None,
+        }
+    };
+    let default = term(format!("{entry}.default"));
+    let bounds = term(format!("{entry}.bounds"));
+    // `Self` can have no size, and a trait object cannot leave such a default out.
+    if default.is_some_and(names_self) {
+        return true;
+    }
+    let depends = [default, bounds].into_iter().flatten().any(has_parameter);
+    let can_be_unsized = slots(member).any(|slot| {
+        slot.path.root() == "type-parameters"
+            && slot.path.leaf() == "bounds"
+            && slot
+                .value
+                .as_ref()
+                .is_some_and(|v| v.to_string().contains('?'))
+    });
+    depends && (bounds.is_some() || can_be_unsized)
+}
+
+fn names_self(term: &super::Term) -> bool {
+    match term {
+        super::Term::Text(text) => text == "Self",
+        super::Term::Sequence(items) => items.iter().any(names_self),
+        super::Term::Set { items, .. } => items.iter().any(|item| names_self(&item.term)),
+        super::Term::Parameter { name, .. } => name == "Self",
+        super::Term::Name(_) => false,
     }
 }
 
@@ -980,10 +1107,17 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         return compatible("A new implementation takes nothing away.");
     }
     match changed.slot.leaf() {
-        "bounds" if !has_same_parameters(changed, 2) => {
-            unknown("The parameters have another order or another number.")
+        "bounds" => {
+            // The implementation's parameters, or those of an associated type in it.
+            let prefix = changed
+                .entry("type-parameters")
+                .map_or(2, |(entry, ..)| entry.0.len() - 2);
+            if has_same_parameters(changed, prefix) {
+                bounds(context, changed, false)
+            } else {
+                unknown("The parameters have another order or another number.")
+            }
         }
-        "bounds" => bounds(context, changed, false),
         "where" if changed.removed() => compatible("The implementation needs less."),
         "where" => unknown("A type can satisfy the new predicates without a change."),
         "value" => unknown("A consumer that depends on the value sees another one."),

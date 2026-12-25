@@ -481,6 +481,8 @@ impl<'s> Pairing<'s> {
                 } else if self.exact(&before, false) != self.exact(&after, true)
                     || has_unresolved(&before)
                     || has_unresolved(&after)
+                    || self.has_open_constant(&before, false)
+                    || self.has_open_constant(&after, true)
                 {
                     Comparison::Unknown
                 } else {
@@ -490,6 +492,20 @@ impl<'s> Pairing<'s> {
             (before, after) if before == after => Comparison::Same,
             _ => Comparison::Changed,
         }
+    }
+
+    /// Whether a type depends on a constant that is no member and whose value the library
+    /// cannot state, so that nothing else reports a change to it.
+    fn has_open_constant(&self, text: &TypeText, is_after: bool) -> bool {
+        text.0.names().into_iter().any(|name| match name {
+            NameRef::Entity {
+                key, value: None, ..
+            } => {
+                key.kind == EntityKind::Constant
+                    && !self.members.contains(self.unify(key, is_after))
+            }
+            _ => false,
+        })
     }
 
     /// A type text with every name as its entity in the snapshot before.

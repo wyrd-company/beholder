@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use beholder::api::{
-    go_target_tags, snapshot, ApiSnapshot, ContextSpec, DistributionKey, DistributionSpec,
+    assess, go_target_tags, snapshot, ApiSnapshot, ContextSpec, DistributionKey, DistributionSpec,
     GapReason, GoModule, Layout, SlotClass,
 };
 use beholder::walk::SourceFile;
@@ -281,4 +281,34 @@ fn a_constant_that_many_ways_lead_to_is_followed_once() {
     ));
     assert_eq!(slot(&snapshot, "m.Few", "value"), "1048576");
     assert_eq!(slot(&snapshot, "m.Long", "value"), "?");
+}
+
+/// An analysis read back from a store holds results and no source.
+#[test]
+fn an_analysis_without_source_has_a_gap_and_no_members() {
+    let without = snap(&[], GoModule::new("example.com/m", ""));
+    assert!(without.distributions[0].members.is_empty());
+    assert_eq!(
+        without.distributions[0].gaps[0].reason,
+        GapReason::MissingSource
+    );
+    let with = module("package m\nfunc F() {}\n");
+    assert!(with.distributions[0].gaps.is_empty());
+    assert!(!assess(&with, &without).is_known_break());
+}
+
+/// The library does not put arguments into a generic alias.
+#[test]
+fn a_method_with_a_generic_alias_leaves_the_interface_open() {
+    let snapshot = module(
+        "package m\ntype L[T any] = []T\ntype I interface{ M() []int }\n\
+         type S struct{}\nfunc (S) M() L[int] { return nil }\n\
+         type O struct{}\nfunc (O) M() string { return \"\" }\n",
+    );
+    let base = "bases[@{example.com/m.I}].type";
+    assert_eq!(
+        slots(&snapshot, "m.S").get(base).map(String::as_str),
+        Some("?")
+    );
+    assert_eq!(slots(&snapshot, "m.O").get(base), None);
 }

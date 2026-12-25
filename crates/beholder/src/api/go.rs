@@ -253,6 +253,17 @@ impl<'a> World<'a> {
                 }
             }
         }
+        // An analysis read back from a store has no source.
+        for (index, module) in world.modules.iter().enumerate() {
+            if !found.iter().any(|(of, ..)| *of == index) {
+                world.gap(
+                    index,
+                    &module.layout.path,
+                    GapReason::MissingSource,
+                    "no Go file of the module",
+                );
+            }
+        }
         // A method can be in a file before its type's, so types come first.
         let mut files = Vec::new();
         for (module, path, source) in found {
@@ -1162,12 +1173,19 @@ impl<'a> World<'a> {
                 if !needed.methods.is_empty() {
                     out.unknown(path(&term), SlotClass::DeclaredType);
                 }
-            } else if needed
-                .methods
-                .iter()
-                .all(|(name, signature)| has(name) == Some(signature))
-            {
-                out.typed(path(&term), SlotClass::DeclaredType, term.clone());
+            } else {
+                let mut unequal = needed
+                    .methods
+                    .iter()
+                    .filter_map(|(name, needed)| has(name).map(|own| (own, needed)))
+                    .filter(|(own, needed)| own != needed)
+                    .peekable();
+                if unequal.peek().is_none() {
+                    out.typed(path(&term), SlotClass::DeclaredType, term.clone());
+                } else if unequal.all(|(own, needed)| self.has_alias(own) || self.has_alias(needed))
+                {
+                    out.unknown(path(&term), SlotClass::DeclaredType);
+                }
             }
         }
     }
@@ -1241,13 +1259,58 @@ impl<'a> World<'a> {
         Some(out)
     }
 
+    /// A type with each alias replaced by what it names. A generic alias stays.
+    fn without_aliases(&self, term: Term, depth: usize) -> Term {
+        match term {
+            Term::Name(NameRef::Entity { ref key, .. })
+                if key.kind == EntityKind::TypeAlias && depth < 16 =>
+            {
+                let target = self.ids.get(key).and_then(|&id| {
+                    let entity = &self.entities[id];
+                    let is_generic = entity.node.child_by_field_name("type_parameters").is_some();
+                    let ty = entity.node.child_by_field_name("type")?;
+                    (!is_generic).then(|| Scope::new(self, entity.file).ty(ty))
+                });
+                match target {
+                    Some(target) => self.without_aliases(target, depth + 1),
+                    None => term,
+                }
+            }
+            Term::Sequence(items) => Term::Sequence(
+                items
+                    .into_iter()
+                    .map(|item| self.without_aliases(item, depth))
+                    .collect(),
+            ),
+            Term::Set {
+                separator,
+                mut items,
+            } => {
+                for item in &mut items {
+                    let inner = std::mem::replace(&mut item.term, Term::text(""));
+                    item.term = self.without_aliases(inner, depth);
+                }
+                Term::Set { separator, items }
+            }
+            term => term,
+        }
+    }
+
+    /// Whether a type names an alias that [`Self::without_aliases`] leaves.
+    fn has_alias(&self, term: &Term) -> bool {
+        term.names().into_iter().any(
+            |name| matches!(name, NameRef::Entity { key, .. } if key.kind == EntityKind::TypeAlias),
+        )
+    }
+
+    /// A method's type as an interface compares it.
     fn method_type(&self, id: EntityId) -> Term {
         let entity = &self.entities[id];
         let mut scope = Scope::new(self, entity.file);
         if let Some(receiver) = receiver_type(entity.node) {
             scope.bind_receiver(receiver);
         }
-        scope.function_type(entity.node)
+        self.without_aliases(scope.function_type(entity.node), 0)
     }
 }
 

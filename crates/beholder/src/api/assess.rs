@@ -546,25 +546,28 @@ impl<'c> Context<'c> {
         }
         // Whatever still has the longest part of the path is what would hold the
         // member. A gap there can hide it.
-        let holder = ancestors(path).find_map(|ancestor| {
-            let container = self.sides.after.at(ancestor).first().copied()?;
-            Some((
-                container,
-                path[ancestor.len()..].trim_start_matches([':', '.', '#']),
-            ))
-        });
-        let container = holder.map(|(container, _)| container);
-        let is_indirect = container.is_some_and(|container| {
+        // Several declarations can have it, such as an interface and a namespace.
+        let (containers, name) = ancestors(path)
+            .find_map(|ancestor| {
+                let containers = self.sides.after.at(ancestor);
+                let name = path[ancestor.len()..].trim_start_matches([':', '.', '#']);
+                (!containers.is_empty()).then_some((containers, name))
+            })
+            .unwrap_or((&[], ""));
+        let is_indirect = containers.iter().any(|container| {
             matches!(container.kind, EntityKind::TypeAlias | EntityKind::External)
         });
         if is_indirect {
             return unknown("What holds the member is another name for a type that can have it.");
         }
         // The type can have the item from somewhere else now.
-        let is_inherited = holder.is_some_and(|(container, name)| {
+        let is_inherited = containers.iter().any(|container| {
             container.kind == EntityKind::Type
                 && match self.delta.language.as_str() {
-                    "rust" => rust::gains_item(self, container, name),
+                    // No trait gives a type a field.
+                    "rust" => {
+                        member.kind != EntityKind::Field && rust::gains_item(self, container, name)
+                    }
                     "go" => {
                         text_of(container, "underlying").is_some_and(|text| go::embeds(&text, name))
                     }
@@ -574,20 +577,22 @@ impl<'c> Context<'c> {
         if is_inherited {
             return unknown("The type can have the item from a trait, an interface or a base.");
         }
-        let hidden = match container {
-            Some(container) => {
-                self.delta
-                    .gaps_after
-                    .iter()
-                    .filter(|gap| gap.reason != GapReason::GlobalDeclaration)
-                    .any(|gap| gap.container == container.entity.path)
-                    || (container.kind == EntityKind::Type && self.can_hide_implementations())
-                    || slots(container).any(|slot| {
-                        // A macro that derives an implementation can write methods.
-                        slot.path.root() == "bases" && slot.evidence == Evidence::Unknown
-                    })
-            }
-            None => !self.delta.gaps_after.is_empty(),
+        let can_hide = |container: &&ApiMember| {
+            self.delta
+                .gaps_after
+                .iter()
+                .filter(|gap| gap.reason != GapReason::GlobalDeclaration)
+                .any(|gap| gap.container == container.entity.path)
+                || (container.kind == EntityKind::Type && self.can_hide_implementations())
+                || slots(container).any(|slot| {
+                    // A macro that derives an implementation can write methods.
+                    slot.path.root() == "bases" && slot.evidence == Evidence::Unknown
+                })
+        };
+        let hidden = if containers.is_empty() {
+            !self.delta.gaps_after.is_empty()
+        } else {
+            containers.iter().any(can_hide)
         };
         if hidden {
             return unknown(

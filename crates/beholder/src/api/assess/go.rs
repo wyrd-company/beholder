@@ -15,17 +15,23 @@ pub(super) const CONVENTIONS: &[&str] = &[
 
 /// Whether an interface has a method that other packages cannot write.
 fn is_sealed(underlying: &str) -> bool {
+    elements(underlying).into_iter().any(|element| {
+        // `m(int)`, and not `func(int)` or `map[string]func(int)`.
+        element.split_once('(').is_some_and(|(name, _)| {
+            name != "func"
+                && name.starts_with(|c: char| c.is_lowercase() || c == '_')
+                && name.chars().all(|c| c.is_alphanumeric() || c == '_')
+        })
+    })
+}
+
+/// The methods of an interface, and what it embeds.
+fn elements(underlying: &str) -> Vec<&str> {
     underlying
         .strip_prefix("interface { ")
-        .into_iter()
-        .flat_map(|body| body.split("; "))
-        .any(|method| {
-            method.contains('(')
-                && method
-                    .chars()
-                    .next()
-                    .is_some_and(|c| c.is_lowercase() || c == '_')
-        })
+        .and_then(|body| body.strip_suffix(" }"))
+        .map(|body| split(body, "; "))
+        .unwrap_or_default()
 }
 
 /// The last name in a path.
@@ -100,13 +106,9 @@ fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
 
 /// Whether an interface embeds another that can give it a method of a name.
 pub(super) fn embeds(underlying: &str, name: &str) -> bool {
-    underlying
-        .strip_prefix("interface { ")
-        .and_then(|body| body.strip_suffix(" }"))
-        .is_some_and(|body| {
-            let mut elements = split(body, "; ").into_iter();
-            elements.any(|e| e.starts_with("@{") || (e == "error" && name == "Error"))
-        })
+    elements(underlying)
+        .into_iter()
+        .any(|e| e.starts_with("@{") || (e == "error" && name == "Error"))
 }
 
 /// The types that a function returns.
@@ -128,7 +130,8 @@ enum Shape {
     Open,
 }
 
-fn shape(context: &Context<'_>, text: &str) -> Shape {
+/// What a type is on one side. The text names each entity as the snapshot before does.
+fn shape(context: &Context<'_>, text: &str, side: Side) -> Shape {
     if text == "any" || text == "error" || text.starts_with("interface") {
         return Shape::Interface;
     }
@@ -143,9 +146,20 @@ fn shape(context: &Context<'_>, text: &str) -> Shape {
     let Some((distribution, path)) = key.and_then(|key| key.split_once(':')) else {
         return Shape::Open;
     };
-    let member = [&context.sides.before, &context.sides.after]
-        .into_iter()
-        .find_map(|side| side.by_entity.get(&(distribution, path))?.first());
+    let find = |side: Side| -> Option<&ApiMember> {
+        let members = context.side(side).by_entity.get(&(distribution, path))?;
+        members.first().copied()
+    };
+    let member = match side {
+        Side::Before => find(Side::Before),
+        Side::After => match find(Side::Before) {
+            Some(before) => {
+                let after = context.sides.pairing.after_of(&before.entity);
+                after.and_then(|key| context.sides.after.get(key))
+            }
+            None => find(Side::After),
+        },
+    };
     match member.and_then(|member| text_of(member, "underlying")) {
         None => Shape::Open,
         Some(text) if text == "any" || text.starts_with("interface") => Shape::Interface,
@@ -154,14 +168,16 @@ fn shape(context: &Context<'_>, text: &str) -> Shape {
 }
 
 /// Whether a value of one settled type is proven not to assign to a variable of
-/// another, different one.
-fn never_assigns(context: &Context<'_>, from: &str, to: &str) -> bool {
+/// another, different one. Each type is with the side that it is from.
+fn never_assigns(context: &Context<'_>, from: (&str, Side), to: (&str, Side)) -> bool {
+    let shapes = (shape(context, from.0, from.1), shape(context, to.0, to.1));
+    let (from, to) = (from.0, to.0);
     let form = |text: &str| {
         ["[]", "[", "map[", "func(", "struct", "*", "chan", "<-chan"]
             .into_iter()
             .find(|prefix| text.starts_with(prefix))
     };
-    match (shape(context, from), shape(context, to)) {
+    match shapes {
         (Shape::Open, _) | (_, Shape::Open | Shape::Interface) => false,
         // An interface value needs a type assertion.
         (Shape::Interface, _) => true,
@@ -236,11 +252,10 @@ fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                             breaking("The function returns another number of values.")
                         } else if old.has_parameters || new.has_parameters {
                             unknown("The type depends on a type parameter.")
-                        } else if from
-                            .iter()
-                            .zip(&to)
-                            .any(|(from, to)| from != to && never_assigns(context, from, to))
-                        {
+                        } else if from.iter().zip(&to).any(|(from, to)| {
+                            let (from, to) = ((*from, Side::After), (*to, Side::Before));
+                            from.0 != to.0 && never_assigns(context, from, to)
+                        }) {
                             breaking("The function returns another type.")
                         } else {
                             unknown("A value of the new type can be assigned to the old one.")
@@ -300,9 +315,9 @@ fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 Distinct::Open => OPEN_TYPE,
                 Distinct::Different(old, new) => {
                     // A consumer reads the value, and writes it.
-                    if never_assigns(context, &new.exact, &old.exact)
-                        || never_assigns(context, &old.exact, &new.exact)
-                    {
+                    let old = (old.exact.as_str(), Side::Before);
+                    let new = (new.exact.as_str(), Side::After);
+                    if never_assigns(context, new, old) || never_assigns(context, old, new) {
                         breaking("The type is another one.")
                     } else {
                         unknown("A value of the new type can be assigned to the old one.")
@@ -345,7 +360,11 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 compatible("A variadic parameter accepts the one value.")
             } else if new.exact.starts_with("...")
                 || old.exact.starts_with("...")
-                || !never_assigns(context, &old.exact, &new.exact)
+                || !never_assigns(
+                    context,
+                    (&old.exact, Side::Before),
+                    (&new.exact, Side::After),
+                )
             {
                 unknown("What a caller passes can satisfy the new type.")
             } else {
@@ -396,23 +415,25 @@ fn type_parameter(changed: &Changed<'_>) -> Judged {
     let (Some(old), Some(new)) = (terms(Side::Before), terms(Side::After)) else {
         return unknown("The constraint can accept the same types.");
     };
-    if old == ["any"] {
-        return breaking("A type that a consumer uses does not satisfy the constraint.");
+    match accepts(&old, &new) {
+        Some(true) => compatible("The constraint accepts more types."),
+        Some(false) => breaking("A type that a consumer uses does not satisfy the constraint."),
+        None => unknown("The constraint can accept the same types."),
     }
-    if old.iter().all(|t| new.contains(t)) {
-        return compatible("The constraint accepts more types.");
-    }
+}
+
+/// Whether a union of terms accepts every type that another one does. `None` when the
+/// library cannot say.
+fn accepts(old: &[String], new: &[String]) -> Option<bool> {
     // `~int` accepts `int`.
-    if old
-        .iter()
-        .all(|t| new.contains(t) || new.contains(&format!("~{t}")))
-    {
-        return compatible("The constraint accepts more types.");
+    let is_covered = |t: &String| new.contains(t) || new.contains(&format!("~{t}"));
+    if old.iter().all(is_covered) {
+        Some(true)
+    } else if old != ["any"] && new.iter().any(|t| t == "comparable") {
+        None
+    } else {
+        Some(false)
     }
-    if new.iter().chain(&old).any(|t| t == "comparable") {
-        return unknown("The constraint can accept the same types.");
-    }
-    breaking("A type that a consumer uses does not satisfy the constraint.")
 }
 
 /// The type beneath a defined type.
@@ -450,18 +471,19 @@ fn underlying(changed: &Changed<'_>) -> Judged {
             if has_methods(&old) || has_methods(&new) || old.contains('@') || new.contains('@') {
                 return unknown("The change to a method is judged on its own.");
             }
-            let terms = |text: &str| -> Vec<String> {
-                text.trim_start_matches("interface { ")
-                    .trim_end_matches(" }")
-                    .split(" | ")
-                    .map(str::to_owned)
-                    .collect()
+            let (old, new) = (elements(&old), elements(&new));
+            let ([old], [new]) = (old.as_slice(), new.as_slice()) else {
+                return unknown("A type has to meet every element of the constraint.");
             };
-            let new = terms(&new);
-            if terms(&old).iter().all(|t| new.contains(t)) {
-                compatible("The constraint accepts more types.")
-            } else {
-                breaking("A type that a consumer uses does not satisfy the constraint.")
+            let terms = |text: &str| -> Vec<String> {
+                split(text, " | ").into_iter().map(str::to_owned).collect()
+            };
+            match accepts(&terms(old), &terms(new)) {
+                Some(false) => {
+                    breaking("A type that a consumer uses does not satisfy the constraint.")
+                }
+                // Its body can use what only the types before have.
+                _ => unknown("A generic function of a consumer can use the constraint."),
             }
         }
         (old_form, new_form)

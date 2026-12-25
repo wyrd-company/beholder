@@ -32,6 +32,9 @@ struct Pair {
     /// says.
     #[serde(default)]
     convention: bool,
+    /// Whether the library is known to miss the break without saying so.
+    #[serde(default)]
+    known_wrong: bool,
     /// Whether the library proves a break.
     verdict: Option<Outcome>,
     /// Whether the signature contract states a different fact, with a source for
@@ -186,8 +189,10 @@ fn a_verdict_agrees_with_the_consumer() {
             .limits
             .iter()
             .any(|limit| matches!(limit, Limit::Gap { .. }));
-        let false_clear =
-            !is_known_break && !undecided && !has_gap && pair.breaks && !pair.convention;
+        let is_clear = !is_known_break && !undecided && !has_gap;
+        let is_missed = is_clear && pair.breaks && !pair.convention;
+        // A miss that is fixed has to lose its mark.
+        let false_clear = is_missed != pair.known_wrong;
         if false_break || false_clear || pair.verdict != Some(distribution.outcome) {
             let judgements: Vec<String> = distribution
                 .judgements

@@ -54,7 +54,7 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
     match kind.as_str() {
         "interface" if is_optional => compatible("The new member is optional."),
         "interface" => breaking("An object that a consumer writes lacks the new member."),
-        "class" if is_abstract && !is_optional => {
+        "class" if is_abstract && !is_optional && !is_closed(parent) => {
             breaking("A subclass that a consumer writes lacks the new member.")
         }
         "enum" | "const-enum" => {
@@ -65,6 +65,26 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
         }
         _ => compatible("A new name takes nothing away."),
     }
+}
+
+/// Whether no consumer can derive a class or construct it.
+fn is_closed(class: &ApiMember) -> bool {
+    text_of(class, "constructors[0].access").as_deref() == Some("private")
+}
+
+/// Whether a member is a variable of a namespace, which a consumer can assign to. The
+/// variable of a module is read-only to a consumer.
+fn is_writable(context: &Context<'_>, member: &ApiMember) -> bool {
+    let is_variable = matches!(
+        text_of(member, "language-kind").as_deref(),
+        Some("let" | "var")
+    );
+    let entity = &member.entity;
+    let holder = entity.path.rsplit_once('.').and_then(|(path, _)| {
+        let before = &context.sides.before.by_entity;
+        before.get(&(entity.distribution.as_str(), path))
+    });
+    is_variable && holder.is_some()
 }
 
 /// Whether a type can have a member of a name from what it extends.
@@ -152,7 +172,7 @@ fn use_of(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             // No consumer calls a private constructor.
             if root == "constructors"
                 && changed.slot.leaf() != "access"
-                && text_of(changed.before, "constructors[0].access").as_deref() == Some("private")
+                && is_closed(changed.before)
             {
                 return compatible("A consumer could not call the constructor.");
             }
@@ -163,7 +183,7 @@ fn use_of(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             }
             signature(context, changed)
         }
-        "type-parameters" => type_parameter(changed),
+        "type-parameters" => type_parameter(context, changed),
         "bases" => unknown("The type has another structure only where a member changes."),
         "modifiers" => modifier(context, changed),
         "get" | "set" => {
@@ -183,7 +203,9 @@ fn use_of(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         }
         "type" => match changed.before.kind {
             EntityKind::Field => field(context, changed),
-            EntityKind::Variable => produced(context, changed),
+            EntityKind::Variable if !is_writable(context, changed.before) => {
+                produced(context, changed)
+            }
             _ => both(context, changed),
         },
         "value" => unknown("A consumer that depends on the value sees another one."),
@@ -259,7 +281,7 @@ fn signature(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     }
 }
 
-fn type_parameter(changed: &Changed<'_>) -> Judged {
+fn type_parameter(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     let Some((entry, old, new)) = changed.entry("type-parameters") else {
         return unknown("The type parameter has no position.");
     };
@@ -279,8 +301,20 @@ fn type_parameter(changed: &Changed<'_>) -> Judged {
     }
     match changed.slot.leaf() {
         "bounds" if changed.added() => {
-            let bound = changed.new.map(ToString::to_string).unwrap_or_default();
-            if matches!(bound.as_str(), "any" | "unknown" | "{}") {
+            let bound = changed
+                .text(Side::After)
+                .and_then(|text| context.settled(text, Side::After));
+            let Some(bound) = bound else {
+                return OPEN_TYPE;
+            };
+            let accepts_most = items(&bound, " | ")
+                .into_iter()
+                .flat_map(|item| items(item, " | "))
+                .any(|item| {
+                    let text = super::Written::new(item).exact;
+                    matches!(text.as_str(), "any" | "unknown" | "{}")
+                });
+            if accepts_most {
                 unknown("Almost every type satisfies the constraint.")
             } else {
                 breaking("A type that a consumer uses does not satisfy the constraint.")
@@ -309,6 +343,14 @@ fn modifier(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         ("optional", false) => unknown("A subclass can lack the member."),
         ("readonly", true) => breaking("A consumer cannot write the member."),
         ("readonly", false) => compatible("A consumer can write the member."),
+        ("abstract", true)
+            if is_closed(changed.before)
+                || context
+                    .owner(changed.before, Side::Before)
+                    .is_some_and(is_closed) =>
+        {
+            unknown("A consumer could not derive the class or construct it.")
+        }
         ("abstract", true) => breaking("A consumer must write a subclass that has the member."),
         ("abstract", false) => compatible("A consumer can use the class as it is."),
         _ => unknown("The modifier has no rule."),
@@ -409,13 +451,15 @@ fn relation(context: &Context<'_>, changed: &Changed<'_>) -> Option<(Fits, Fits)
     let (mut old, mut new) = (union(Side::Before)?, union(Side::After)?);
     // An optional member can be `undefined`, whether or not its type says so.
     for (member, set) in [(changed.before, &mut old), (changed.after, &mut new)] {
-        let is_optional = text_of(member, "modifiers[optional]").is_some()
-            || changed
-                .entry("parameters")
-                .and_then(|(entry, ..)| text_of(member, &format!("{entry}.mode")))
-                .as_deref()
-                == Some("optional");
-        if is_optional && changed.slot.root() != "returns" {
+        let is_optional = match changed.entry("parameters") {
+            Some((entry, ..)) => {
+                text_of(member, &format!("{entry}.mode")).as_deref() == Some("optional")
+            }
+            None => {
+                changed.slot.root() == "type" && text_of(member, "modifiers[optional]").is_some()
+            }
+        };
+        if is_optional {
             set.insert("undefined".to_owned());
         }
     }

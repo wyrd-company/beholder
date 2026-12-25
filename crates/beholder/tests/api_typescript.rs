@@ -404,3 +404,15 @@ fn a_destructured_export_and_a_global_block_are_stated() {
         GapReason::GlobalDeclaration
     );
 }
+
+/// The signature contract sorts them by key type.
+#[test]
+fn index_signatures_have_one_order() {
+    let one = module("export interface I { [k: string]: unknown; [i: number]: string }\n");
+    let other = module("export interface I { [i: number]: string; [k: string]: unknown }\n");
+    assert_eq!(slots(&one, "p#I"), slots(&other, "p#I"));
+    assert_eq!(
+        slots(&one, "p#I")["index-signatures[0].parameters[0].type"],
+        "number"
+    );
+}

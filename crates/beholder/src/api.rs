@@ -12,7 +12,8 @@
 //! such as the expansion of a macro.
 //!
 //! Reading a declaration's type needs the language's own type grammar, so each
-//! language has an extractor here. Everything after extraction is one code path.
+//! language has an extractor here, and [`assess`] has its rules for what breaks a
+//! consumer. The comparison between the two is one code path.
 //!
 //! # Example
 //!
@@ -633,6 +634,13 @@ impl Exposed {
                 // `Limit::Convention` names it for a hidden type.
                 out.is_unknown |=
                     slot.evidence == Evidence::Unknown && slot.class != SlotClass::AutoTrait;
+                // The digest would state the constant and not its value.
+                out.is_unknown |= slot.names().any(|name| {
+                    matches!(
+                        name,
+                        NameRef::Entity { key, value: None, .. } if key.kind == EntityKind::Constant
+                    )
+                });
             }
             out.names.extend(hidden_in(signature));
         }

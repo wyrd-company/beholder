@@ -1546,6 +1546,11 @@ impl<'a> World<'a> {
                 hidden.to_string(),
             );
         }
+        // They have no order of their own.
+        indexes.sort_by_cached_key(|node: &Node<'_>| {
+            let key = node.child_by_field_name("index_type");
+            key.map(|key| TypeText(reader.ty(key)).to_string())
+        });
         for (slot, nodes) in [
             ("call-signatures", calls),
             ("construct-signatures", constructs),

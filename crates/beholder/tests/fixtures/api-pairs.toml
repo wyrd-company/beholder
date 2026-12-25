@@ -2,7 +2,8 @@
 #
 # `breaks` says whether the change breaks the consumer, and `scripts/check-api-pairs.py`
 # checks it with the compilers. `convention` marks a break that the ecosystem does not
-# count, which a `Limit::Convention` names. `verdict` is what `beholder::api::assess`
+# count, which a `Limit::Convention` names. `known_wrong` marks a break that the library
+# misses and does not say so. `verdict` is what `beholder::api::assess`
 # proves.
 #
 # The pairs with `compare` are those of the signature design, from
@@ -9312,7 +9313,7 @@ language = "rust"
 what = "ambiguous value only"
 breaks = true
 verdict = "no-known-break"
-convention = true
+known_wrong = true
 before = '''
 mod a{pub struct S(pub u8);} pub mod b{pub fn t(){}} pub use a::*;pub use b::*;
 '''
@@ -12760,4 +12761,1506 @@ consumer = '''
 package main
 import ("m/lib";"errors")
 func main(){lib.F(errors.New(""))}
+'''
+
+[[pair]]
+id = "async-to-future"
+language = "rust"
+what = "async function becomes one that returns a future"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub async fn f()->u32{1}
+'''
+after = '''
+pub fn f()->impl core::future::Future<Output=u32>{async{1}}
+'''
+consumer = '''
+async fn run()->u32{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "future-to-async"
+language = "rust"
+what = "function that returns a future becomes async"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f()->impl core::future::Future<Output=u32>{async{1}}
+'''
+after = '''
+pub async fn f()->u32{1}
+'''
+consumer = '''
+async fn run()->u32{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "async-unit-to-future"
+language = "rust"
+what = "async function with no result becomes one that returns a future"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub async fn f(){}
+'''
+after = '''
+pub fn f()->impl core::future::Future<Output=()>{async{}}
+'''
+consumer = '''
+async fn run(){lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "future-to-async-unit"
+language = "rust"
+what = "function that returns a future becomes async with no result"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f()->impl core::future::Future<Output=()>{async{}}
+'''
+after = '''
+pub async fn f(){}
+'''
+consumer = '''
+async fn run(){lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "async-to-boxed-future"
+language = "rust"
+what = "async function becomes one that returns a boxed future"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub async fn f()->u32{1}
+'''
+after = '''
+use core::{future::Future,pin::Pin};pub fn f()->Pin<Box<dyn Future<Output=u32>>>{Box::pin(async{1})}
+'''
+consumer = '''
+async fn run()->u32{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "async-to-own-future"
+language = "rust"
+what = "async function becomes one that returns the crate's own future"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct F;impl core::future::Future for F{type Output=u32;fn poll(self:core::pin::Pin<&mut Self>,_:&mut core::task::Context<'_>)->core::task::Poll<u32>{core::task::Poll::Ready(1)}} pub async fn f()->u32{1}
+'''
+after = '''
+pub struct F;impl core::future::Future for F{type Output=u32;fn poll(self:core::pin::Pin<&mut Self>,_:&mut core::task::Context<'_>)->core::task::Poll<u32>{core::task::Poll::Ready(1)}} pub fn f()->F{F}
+'''
+consumer = '''
+async fn run()->u32{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "async-to-own-into-future"
+language = "rust"
+what = "async function becomes one that returns a type that converts to a future"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct F;impl core::future::IntoFuture for F{type Output=u32;type IntoFuture=core::future::Ready<u32>;fn into_future(self)->Self::IntoFuture{core::future::ready(1)}} pub async fn f()->u32{1}
+'''
+after = '''
+pub struct F;impl core::future::IntoFuture for F{type Output=u32;type IntoFuture=core::future::Ready<u32>;fn into_future(self)->Self::IntoFuture{core::future::ready(1)}} pub fn f()->F{F}
+'''
+consumer = '''
+async fn run()->u32{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "async-to-plain"
+language = "rust"
+what = "async function becomes a plain one"
+breaks = true
+verdict = "known-break"
+before = '''
+pub async fn f()->u32{1}
+'''
+after = '''
+pub fn f()->u32{1}
+'''
+consumer = '''
+async fn run()->u32{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "plain-to-async"
+language = "rust"
+what = "plain function becomes async"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f()->u32{1}
+'''
+after = '''
+pub async fn f()->u32{1}
+'''
+consumer = '''
+fn main(){let _:u32=lib::f();}
+'''
+
+[[pair]]
+id = "plain-unit-to-async"
+language = "rust"
+what = "plain function with no result becomes async"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f(){}
+'''
+after = '''
+pub async fn f(){}
+'''
+consumer = '''
+fn main(){let _:()=lib::f();}
+'''
+
+[[pair]]
+id = "async-to-plain-string"
+language = "rust"
+what = "async function becomes one that returns a string"
+breaks = true
+verdict = "known-break"
+before = '''
+pub async fn f()->String{String::new()}
+'''
+after = '''
+pub fn f()->String{String::new()}
+'''
+consumer = '''
+async fn run()->String{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "async-to-plain-struct"
+language = "rust"
+what = "async function becomes one that returns a struct"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct S;pub async fn f()->S{S}
+'''
+after = '''
+pub struct S;pub fn f()->S{S}
+'''
+consumer = '''
+async fn run()->lib::S{lib::f().await} fn main(){let _=run();}
+'''
+
+[[pair]]
+id = "trait-async-to-future"
+language = "rust"
+what = "async trait method becomes one that returns a future"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait T{#[allow(async_fn_in_trait)] async fn f(&self)->u32;}
+'''
+after = '''
+pub trait T{fn f(&self)->impl core::future::Future<Output=u32>;}
+'''
+consumer = '''
+struct A;impl lib::T for A{async fn f(&self)->u32{1}} fn main(){let _=lib::T::f(&A);}
+'''
+
+[[pair]]
+id = "open-constant-return"
+language = "rust"
+what = "private constant that a function computes, in a return"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub fn f()->[u8;N]{[0;N]}
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();pub fn f()->[u8;N]{[0;N]}
+'''
+consumer = '''
+fn main(){let _:[u8;1]=lib::f();}
+'''
+
+[[pair]]
+id = "open-constant-parameter"
+language = "rust"
+what = "private constant that a function computes, in a parameter"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub fn f(_:[u8;N]){}
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();pub fn f(_:[u8;N]){}
+'''
+consumer = '''
+fn main(){lib::f([0]);}
+'''
+
+[[pair]]
+id = "open-constant-field"
+language = "rust"
+what = "private constant that a function computes, in a field"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub struct S{pub a:[u8;N]}
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();pub struct S{pub a:[u8;N]}
+'''
+consumer = '''
+fn main(){let _=lib::S{a:[0]};}
+'''
+
+[[pair]]
+id = "open-constant-argument"
+language = "rust"
+what = "private constant that a function computes, in a argument"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub struct W<const M:usize>;pub fn f()->W<N>{W}
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();pub struct W<const M:usize>;pub fn f()->W<N>{W}
+'''
+consumer = '''
+fn main(){let _:lib::W<1>=lib::f();}
+'''
+
+[[pair]]
+id = "open-constant-hidden"
+language = "rust"
+what = "private constant that a function computes, in a hidden"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();mod p{pub struct H{pub a:[u8;super::N]}} pub fn f()->p::H{p::H{a:[0;N]}}
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();mod p{pub struct H{pub a:[u8;super::N]}} pub fn f()->p::H{p::H{a:[0;N]}}
+'''
+consumer = '''
+fn main(){let _:[u8;1]=lib::f().a;}
+'''
+
+[[pair]]
+id = "open-constant-implementation"
+language = "rust"
+what = "private constant that a function computes, in a implementation"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub trait T{} pub struct S;impl T for [u8;N]{}
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();pub trait T{} pub struct S;impl T for [u8;N]{}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){g([0u8;1]);}
+'''
+
+[[pair]]
+id = "open-constant-alias"
+language = "rust"
+what = "private constant that a function computes, in a alias"
+breaks = true
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub type A=[u8;N];
+'''
+after = '''
+const fn n()->usize{2} const N:usize=n();pub type A=[u8;N];
+'''
+consumer = '''
+fn main(){let _:lib::A=[0];}
+'''
+
+[[pair]]
+id = "open-constant-same"
+language = "rust"
+what = "private constant that a function computes, and that stays"
+breaks = false
+verdict = "no-known-break"
+before = '''
+const fn n()->usize{1} const N:usize=n();pub fn f()->[u8;N]{[0;N]}
+'''
+after = '''
+const fn n()->usize{1} const N:usize=n();pub fn f()->[u8;N]{[0;N]} pub fn g(){}
+'''
+consumer = '''
+fn main(){let _:[u8;1]=lib::f();}
+'''
+
+[[pair]]
+id = "bounded-default-trait"
+language = "rust"
+what = "trait gains a bounded type parameter with a default"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait Tr<T>{fn get(&self)->T;}
+'''
+after = '''
+pub trait Tr<T,U:Clone=T>{fn get(&self)->T;}
+'''
+consumer = '''
+struct A;impl lib::Tr<A> for (){fn get(&self)->A{A}} fn main(){}
+'''
+
+[[pair]]
+id = "bounded-default-alias"
+language = "rust"
+what = "type gains a bounded type parameter with a default"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub trait Q{}} pub struct S<T:?Sized>{x:core::marker::PhantomData<T>}
+'''
+after = '''
+pub struct S<T:?Sized,U:Clone=Box<T>>{x:core::marker::PhantomData<T>,y:core::marker::PhantomData<U>}
+'''
+consumer = '''
+struct A;fn f(_:lib::S<A>){} fn main(){let _=f as fn(_);}
+'''
+
+[[pair]]
+id = "unsized-default"
+language = "rust"
+what = "type gains a type parameter whose default can have no size"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub struct S<T:?Sized>{x:core::marker::PhantomData<T>}
+'''
+after = '''
+pub struct S<T:?Sized,U=T>{x:core::marker::PhantomData<T>,y:core::marker::PhantomData<U>}
+'''
+consumer = '''
+fn f(_:lib::S<str>){} fn main(){let _=f as fn(_);}
+'''
+
+[[pair]]
+id = "self-default"
+language = "rust"
+what = "trait gains a type parameter that defaults to the type itself"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait Tr{fn g(&self){}}
+'''
+after = '''
+pub trait Tr<R=Self>{fn g(&self){}}
+'''
+consumer = '''
+fn f(_:&dyn lib::Tr){} fn main(){let _=f as fn(_);}
+'''
+
+[[pair]]
+id = "bound-on-other-default"
+language = "rust"
+what = "type gains a type parameter whose bound names another"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub struct S<T>{x:core::marker::PhantomData<T>}
+'''
+after = '''
+pub struct S<T,U:Into<T>=u8>{x:core::marker::PhantomData<T>,y:core::marker::PhantomData<U>}
+'''
+consumer = '''
+struct A;fn f(_:lib::S<A>){} fn main(){let _=f as fn(_);}
+'''
+
+[[pair]]
+id = "concrete-default"
+language = "rust"
+what = "type gains a bounded type parameter with a concrete default"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct S<T>{x:core::marker::PhantomData<T>}
+'''
+after = '''
+pub struct S<T,U:Clone=u8>{x:core::marker::PhantomData<T>,y:core::marker::PhantomData<U>}
+'''
+consumer = '''
+struct A;fn f(_:lib::S<A>){} fn main(){let _=f as fn(_);}
+'''
+
+[[pair]]
+id = "union-private-field"
+language = "rust"
+what = "union gains a private field"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub union U{pub a:u32}
+'''
+after = '''
+pub union U{pub a:u32,b:u32}
+'''
+consumer = '''
+fn main(){let u=lib::U{a:1};let _=unsafe{let lib::U{a}=u;(u.a,a)};}
+'''
+
+[[pair]]
+id = "struct-private-field"
+language = "rust"
+what = "struct gains a private field"
+breaks = true
+verdict = "known-break"
+before = '''
+#[derive(Default)] pub struct U{pub a:u32}
+'''
+after = '''
+#[derive(Default)] pub struct U{pub a:u32,b:u32}
+'''
+consumer = '''
+fn main(){let _=lib::U{a:1};}
+'''
+
+[[pair]]
+id = "bound-names-trait-in-argument"
+language = "rust"
+what = "bound on a trait that every type has, with another trait in its argument"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait M{} pub trait Always<T:?Sized>{} impl<U,T:?Sized> Always<T> for U{} pub fn f<X>(){}
+'''
+after = '''
+pub trait M{} pub trait Always<T:?Sized>{} impl<U,T:?Sized> Always<T> for U{} pub fn f<X:Always<dyn M>>(){}
+'''
+consumer = '''
+struct L;fn main(){lib::f::<L>();}
+'''
+
+[[pair]]
+id = "bound-with-argument"
+language = "rust"
+what = "bound on a trait of the crate with an argument"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait M<T>{} pub fn f<X>(){}
+'''
+after = '''
+pub trait M<T>{} pub fn f<X:M<u8>>(){}
+'''
+consumer = '''
+struct L;fn main(){lib::f::<L>();}
+'''
+
+[[pair]]
+id = "bound-for-lifetime"
+language = "rust"
+what = "bound for every lifetime"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait M<'a>{} pub fn f<X>(){}
+'''
+after = '''
+pub trait M<'a>{} pub fn f<X:for<'a> M<'a>>(){}
+'''
+consumer = '''
+struct L;fn main(){lib::f::<L>();}
+'''
+
+[[pair]]
+id = "field-named-from-removed"
+language = "rust"
+what = "field with the name of a prelude method is gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct S{pub from:i32,pub b:u8}
+'''
+after = '''
+pub struct S{pub b:u8}
+'''
+consumer = '''
+fn f(s:lib::S)->i32{s.from} fn main(){let _=f as fn(_)->_;}
+'''
+
+[[pair]]
+id = "field-named-clone-removed"
+language = "rust"
+what = "field with the name of a derived method is gone"
+breaks = true
+verdict = "known-break"
+before = '''
+#[derive(Clone)] pub struct S{pub clone:i32,pub b:u8}
+'''
+after = '''
+#[derive(Clone)] pub struct S{pub b:u8}
+'''
+consumer = '''
+fn f(s:lib::S)->i32{s.clone} fn main(){let _=f as fn(_)->_;}
+'''
+
+[[pair]]
+id = "own-into-future-removed"
+language = "rust"
+what = "method that a prelude trait has too is gone"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct S;impl core::future::IntoFuture for S{type Output=u32;type IntoFuture=core::future::Ready<u32>;fn into_future(self)->Self::IntoFuture{core::future::ready(1)}} impl S{pub fn into_future(self)->core::future::Ready<u32>{core::future::ready(1)}}
+'''
+after = '''
+pub struct S;impl core::future::IntoFuture for S{type Output=u32;type IntoFuture=core::future::Ready<u32>;fn into_future(self)->Self::IntoFuture{core::future::ready(1)}}
+'''
+consumer = '''
+fn main(){let _=lib::S.into_future();}
+'''
+
+[[pair]]
+id = "future-into-future-removed"
+language = "rust"
+what = "method that every future has is gone"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct S;impl core::future::Future for S{type Output=u32;fn poll(self:core::pin::Pin<&mut Self>,_:&mut core::task::Context<'_>)->core::task::Poll<u32>{core::task::Poll::Ready(1)}} impl S{pub fn into_future(self)->Self{self}}
+'''
+after = '''
+pub struct S;impl core::future::Future for S{type Output=u32;fn poll(self:core::pin::Pin<&mut Self>,_:&mut core::task::Context<'_>)->core::task::Poll<u32>{core::task::Poll::Ready(1)}}
+'''
+consumer = '''
+fn main(){let _:lib::S=lib::S.into_future();}
+'''
+
+[[pair]]
+id = "own-as-ref-removed"
+language = "rust"
+what = "method that `AsRef` has too is gone"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct S;impl AsRef<str> for S{fn as_ref(&self)->&str{""}} impl S{pub fn as_ref(&self)->&str{""}}
+'''
+after = '''
+pub struct S;impl AsRef<str> for S{fn as_ref(&self)->&str{""}}
+'''
+consumer = '''
+fn main(){let _:&str=lib::S.as_ref();}
+'''
+
+[[pair]]
+id = "own-as-mut-removed"
+language = "rust"
+what = "method that `AsMut` has too is gone"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct S(u8);pub fn s()->S{S(1)} impl AsMut<u8> for S{fn as_mut(&mut self)->&mut u8{&mut self.0}} impl S{pub fn as_mut(&mut self)->&mut u8{&mut self.0}}
+'''
+after = '''
+pub struct S(u8);pub fn s()->S{S(1)} impl AsMut<u8> for S{fn as_mut(&mut self)->&mut u8{&mut self.0}}
+'''
+consumer = '''
+fn main(){let _:&mut u8=lib::s().as_mut();}
+'''
+
+[[pair]]
+id = "gat-bound"
+language = "rust"
+what = "bound of a parameter of an associated type in an implementation"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait T{type I<X:Clone>;} pub struct S;impl T for S{type I<X:Clone>=u8;}
+'''
+after = '''
+pub trait T{type I<X:Clone>;} pub struct S;impl T for S{type I<Y:Clone>=u8;}
+'''
+consumer = '''
+fn main(){let _:<lib::S as lib::T>::I<u8>=1;}
+'''
+
+[[pair]]
+id = "method-alias-result"
+language = "go"
+what = "method of an interface returns the type through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type I interface{M() int}
+type S struct{}
+func(S)M() int{panic(0)}
+'''
+after = '''
+package lib
+type MyInt=int
+type I interface{M() int}
+type S struct{}
+func(S)M() MyInt{panic(0)}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "method-alias-struct"
+language = "go"
+what = "method of an interface returns a struct through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type T struct{}
+type I interface{M() *T}
+type S struct{}
+func(S)M() *T{panic(0)}
+'''
+after = '''
+package lib
+type T struct{}
+type A=T
+type I interface{M() *T}
+type S struct{}
+func(S)M() *A{panic(0)}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "method-alias-chain"
+language = "go"
+what = "method of an interface returns the type through two aliases"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type I interface{M() []int}
+type S struct{}
+func(S)M() []int{panic(0)}
+'''
+after = '''
+package lib
+type A=int
+type B=A
+type I interface{M() []int}
+type S struct{}
+func(S)M() []B{panic(0)}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "method-defined-type"
+language = "go"
+what = "method of an interface returns a new type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type I interface{M() int}
+type S struct{}
+func(S)M() int{panic(0)}
+'''
+after = '''
+package lib
+type MyInt int
+type I interface{M() int}
+type S struct{}
+func(S)M() MyInt{panic(0)}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "method-byte"
+language = "go"
+what = "method of an interface returns the type by its other name"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type I interface{M() []byte}
+type S struct{}
+func(S)M() []byte{panic(0)}
+'''
+after = '''
+package lib
+type I interface{M() []byte}
+type S struct{}
+func(S)M() []uint8{panic(0)}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "method-any"
+language = "go"
+what = "method of an interface returns the empty interface by its other name"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type I interface{M() any}
+type S struct{}
+func(S)M() any{panic(0)}
+'''
+after = '''
+package lib
+type I interface{M() any}
+type S struct{}
+func(S)M() interface{}{panic(0)}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "interface-alias-result"
+language = "go"
+what = "interface method takes the type through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type I interface{M(int)}
+type S struct{}
+func(S)M(int){}
+'''
+after = '''
+package lib
+type A=int
+type I interface{M(A)}
+type S struct{}
+func(S)M(int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.I=lib.S{}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-tilde"
+language = "go"
+what = "constraint accepts what is beneath its type"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{int}
+'''
+after = '''
+package lib
+type C interface{~int}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T)T{return x+1}
+var _=Use[int](1)
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-tilde-union"
+language = "go"
+what = "constraint accepts what is beneath each of its types"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{int|int8}
+'''
+after = '''
+package lib
+type C interface{~int|~int8|~int16}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T)T{return x+1}
+var _=Use[int](1)
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-comparable"
+language = "go"
+what = "constraint accepts every type that compares"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{int}
+'''
+after = '''
+package lib
+type C interface{comparable}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T)bool{return x==x}
+var _=Use[int](1)
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-from-comparable"
+language = "go"
+what = "constraint accepts fewer types than those that compare"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type C interface{comparable}
+'''
+after = '''
+package lib
+type C interface{int}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[string]("")}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-loses-tilde"
+language = "go"
+what = "constraint accepts the type and not what is beneath it"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type C interface{~int}
+'''
+after = '''
+package lib
+type C interface{int}
+'''
+consumer = '''
+package main
+import "m/lib"
+type L int
+func Use[T lib.C](x T){}
+func init(){Use[L](1)}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-loses-term"
+language = "go"
+what = "constraint loses a type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type C interface{int|string}
+'''
+after = '''
+package lib
+type C interface{int}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[string]("")}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-intersection"
+language = "go"
+what = "constraint gains a second element that its types meet"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{int|string}
+'''
+after = '''
+package lib
+type C interface{int|string;~int|~string}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[string]("")}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-intersection-narrow"
+language = "go"
+what = "constraint gains a second element that a type does not meet"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{int|string}
+'''
+after = '''
+package lib
+type C interface{int|string;~int}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[string]("")}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-byte"
+language = "go"
+what = "constraint names its type by the other name"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{byte}
+'''
+after = '''
+package lib
+type C interface{uint8}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[byte](1)}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-function-method"
+language = "go"
+what = "constraint of a function type gains a method"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type C interface{func(int)}
+'''
+after = '''
+package lib
+type C interface{func(int);M()}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[func(int)](nil)}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-map-method"
+language = "go"
+what = "constraint of a map type gains a method"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type C interface{map[string]func(int)}
+'''
+after = '''
+package lib
+type C interface{map[string]func(int);M()}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Use[T lib.C](x T){}
+func init(){Use[map[string]func(int)](nil)}
+func main(){}
+'''
+
+[[pair]]
+id = "shape-of-each-side"
+language = "go"
+what = "result becomes a type that was an interface"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type S any
+func F()[]int{return nil}
+'''
+after = '''
+package lib
+type S []int
+func F()S{return nil}
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ []int=lib.F()
+func main(){}
+'''
+
+[[pair]]
+id = "namespace-let-narrow"
+language = "typescript"
+what = "variable of a namespace that a consumer writes gets a narrower type"
+breaks = true
+verdict = "known-break"
+before = '''
+export namespace NS{export let x:string|number='a';}
+'''
+after = '''
+export namespace NS{export let x:string='a';}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.NS.x=123;
+'''
+
+[[pair]]
+id = "namespace-var-narrow"
+language = "typescript"
+what = "`var` of a namespace gets a narrower type"
+breaks = true
+verdict = "known-break"
+before = '''
+export namespace NS{export var x:string|number='a';}
+'''
+after = '''
+export namespace NS{export var x:string='a';}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.NS.x=123;
+'''
+
+[[pair]]
+id = "namespace-const-narrow"
+language = "typescript"
+what = "constant of a namespace gets a narrower type"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export namespace NS{export const x:string|number='a';}
+'''
+after = '''
+export namespace NS{export const x:string='a';}
+'''
+consumer = '''
+import * as lib from './lib.js';
+const y:string|number=lib.NS.x;y;
+'''
+
+[[pair]]
+id = "module-let-narrow"
+language = "typescript"
+what = "variable of a module gets a narrower type"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export let x:string|number='a';
+'''
+after = '''
+export let x:string='a';
+'''
+consumer = '''
+import * as lib from './lib.js';
+const y:string|number=lib.x;y;
+'''
+
+[[pair]]
+id = "nested-namespace-let-narrow"
+language = "typescript"
+what = "variable of a nested namespace gets a narrower type"
+breaks = true
+verdict = "known-break"
+before = '''
+export namespace A{export namespace B{export let x:string|number='a';}}
+'''
+after = '''
+export namespace A{export namespace B{export let x:string='a';}}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.A.B.x=1;
+'''
+
+[[pair]]
+id = "ambient-namespace-let-narrow"
+language = "typescript"
+what = "variable of an ambient namespace gets a narrower type"
+breaks = true
+verdict = "known-break"
+before = '''
+export declare namespace NS{let x:string|number;}
+'''
+after = '''
+export declare namespace NS{let x:string;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.NS.x=1;
+'''
+
+[[pair]]
+id = "class-namespace-let-narrow"
+language = "typescript"
+what = "variable of a namespace that merges with a class gets a narrower type"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{} export namespace C{export let x:string|number='a';}
+'''
+after = '''
+export class C{} export namespace C{export let x:string='a';}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.C.x=1;
+'''
+
+[[pair]]
+id = "merged-interface-inherits"
+language = "typescript"
+what = "member of an interface that merges with a namespace moves to its base"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface Base{x:number} export interface Foo extends Base{x:number} export namespace Foo{export const y=1;}
+'''
+after = '''
+export interface Base{x:number} export interface Foo extends Base{} export namespace Foo{export const y=1;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(a:lib.Foo):number{return a.x;}
+'''
+
+[[pair]]
+id = "merged-interface-loses"
+language = "typescript"
+what = "interface that merges with a namespace loses a member"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface Foo{x:number;z:number} export namespace Foo{export const y:number=1;}
+'''
+after = '''
+export interface Foo{z:number} export namespace Foo{export const y:number=1;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(a:lib.Foo):number{return a.x;}
+'''
+
+[[pair]]
+id = "merged-namespace-loses"
+language = "typescript"
+what = "namespace that merges with an interface loses a value"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface Foo{z:number} export namespace Foo{export const y:number=1;export const w:number=1;}
+'''
+after = '''
+export interface Foo{z:number} export namespace Foo{export const w:number=1;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.Foo.y;
+'''
+
+[[pair]]
+id = "bound-unknown-alias"
+language = "typescript"
+what = "type parameter gains a constraint through an alias of `unknown`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export type Any=unknown;export interface Box<T>{x:T}
+'''
+after = '''
+export type Any=unknown;export interface Box<T extends Any>{x:T}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const b:lib.Box<number|null|undefined>={x:undefined};
+'''
+
+[[pair]]
+id = "bound-everything"
+language = "typescript"
+what = "type parameter gains a constraint through an alias of `{}|null|undefined`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export type Any={}|null|undefined;export interface Box<T>{x:T}
+'''
+after = '''
+export type Any={}|null|undefined;export interface Box<T extends Any>{x:T}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const b:lib.Box<number|null|undefined>={x:undefined};
+'''
+
+[[pair]]
+id = "bound-string-alias"
+language = "typescript"
+what = "type parameter gains a constraint through an alias of `string`"
+breaks = true
+verdict = "known-break"
+before = '''
+export type Any=string;export interface Box<T>{x:T}
+'''
+after = '''
+export type Any=string;export interface Box<T extends Any>{x:T}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const b:lib.Box<number|null|undefined>={x:undefined};
+'''
+
+[[pair]]
+id = "bound-empty-object-alias"
+language = "typescript"
+what = "type parameter gains a constraint through an alias of `{}`"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export type Any={};export interface Box<T>{x:T}
+'''
+after = '''
+export type Any={};export interface Box<T extends Any>{x:T}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const b:lib.Box<number|null|undefined>={x:undefined};
+'''
+
+[[pair]]
+id = "bound-generic-alias"
+language = "typescript"
+what = "type parameter gains a constraint through a generic alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export type Id<T>=T;export interface Box<T>{x:T}
+'''
+after = '''
+export type Id<T>=T;export interface Box<T extends Id<unknown>>{x:T}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const b:lib.Box<number|null|undefined>={x:undefined};
+'''
+
+[[pair]]
+id = "private-abstract-gains"
+language = "typescript"
+what = "abstract class with a private constructor gains an abstract method"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export abstract class C{private constructor(){} }
+'''
+after = '''
+export abstract class C{private constructor(){} abstract x():void;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(c:lib.C){return c;}
+'''
+
+[[pair]]
+id = "private-class-becomes-abstract"
+language = "typescript"
+what = "class with a private constructor becomes abstract"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export class C{private constructor(){}}
+'''
+after = '''
+export abstract class C{private constructor(){}}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(c:lib.C){return c;}
+'''
+
+[[pair]]
+id = "private-abstract-gains-object"
+language = "typescript"
+what = "abstract class with a private constructor gains a method that an object lacks"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export abstract class C{private constructor(){} }
+'''
+after = '''
+export abstract class C{private constructor(){} abstract x():void;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const c:lib.C={};
+'''
+
+[[pair]]
+id = "private-method-becomes-abstract"
+language = "typescript"
+what = "method of a class with a private constructor becomes abstract"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export abstract class C{private constructor(){} x():void{}}
+'''
+after = '''
+export abstract class C{private constructor(){} abstract x():void;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(c:lib.C){c.x();}
+'''
+
+[[pair]]
+id = "abstract-gains"
+language = "typescript"
+what = "abstract class gains an abstract method"
+breaks = true
+verdict = "known-break"
+before = '''
+export abstract class C{}
+'''
+after = '''
+export abstract class C{abstract x():void;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export class D extends lib.C{}
+'''
+
+[[pair]]
+id = "optional-method-parameter-narrow"
+language = "typescript"
+what = "parameter of an optional method excludes `undefined`"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{f?(x:number|undefined):void}
+'''
+after = '''
+export interface I{f?(x:number):void}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function g(i:lib.I){i.f?.(undefined);}
+'''
+
+[[pair]]
+id = "optional-method-parameter-widen"
+language = "typescript"
+what = "parameter of an optional method accepts `undefined`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface I{f?(x:number):void}
+'''
+after = '''
+export interface I{f?(x:number|undefined):void}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function g(i:lib.I){i.f?.(1);}
+'''
+
+[[pair]]
+id = "optional-parameter-undefined"
+language = "typescript"
+what = "optional parameter says `undefined` no more"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function f(x?:number|undefined):void{}
+'''
+after = '''
+export function f(x?:number):void{}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.f(undefined);
+'''
+
+[[pair]]
+id = "index-order"
+language = "typescript"
+what = "index signatures have another order"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface I{[k:string]:unknown;[i:number]:string}
+'''
+after = '''
+export interface I{[i:number]:string;[k:string]:unknown}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function g(i:lib.I):string{return i[0]!;}
+'''
+
+[[pair]]
+id = "constraint-widened-in-use"
+language = "go"
+what = "constraint accepts a type that a consumer's generic function does not"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type C interface{int|float64}
+'''
+after = '''
+package lib
+type C interface{int|float64|string}
+'''
+consumer = '''
+package main
+import "m/lib"
+func Double[T lib.C](x T)T{return x*2}
+func main(){_=Double(1)}
 '''
