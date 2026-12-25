@@ -80,6 +80,8 @@ pub(super) struct Implementation<'a> {
     pub module: ModuleId,
     pub source: &'a Source<'a>,
     pub node: Node<'a>,
+    /// The type it is for, when the context declares it.
+    pub implemented: Option<EntityId>,
 }
 
 pub(super) struct Crate<'a> {
@@ -371,6 +373,7 @@ impl<'a> World<'a> {
                 module,
                 source,
                 node,
+                implemented: None,
             }),
             "macro_definition" => {
                 if !attributes.has("macro_export") {
@@ -690,6 +693,7 @@ impl<'a> World<'a> {
                     module,
                     source,
                     node,
+                    implemented: None,
                 });
             }
         }
@@ -698,15 +702,18 @@ impl<'a> World<'a> {
     /// Gives each inherent implementation's items to its type.
     fn attach_implementations(&mut self) {
         for index in 0..self.implementations.len() {
+            let implemented = self.implemented_type(index);
+            self.implementations[index].implemented = implemented;
             let Implementation {
                 module,
                 source,
                 node,
+                ..
             } = self.implementations[index];
             if node.child_by_field_name("trait").is_some() {
                 continue;
             }
-            let Some(owner) = self.implemented_type(index) else {
+            let Some(owner) = implemented else {
                 continue;
             };
             if let Some(body) = node.child_by_field_name("body") {

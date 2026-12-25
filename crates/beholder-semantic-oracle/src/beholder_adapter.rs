@@ -20,8 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context as _, Result};
 use beholder::api::{
     self, go_target_tags, rust_target_cfg, ApiObservation, ContextId, ContextSpec, DistributionKey,
-    DistributionSpec, Edition, EntityKey, EntityKind, GoModule, Layout, NameRef, RustCrate,
-    TypeText,
+    DistributionSpec, Edition, EntityKey, EntityKind, GoModule, Layout, ModuleMode, NameRef,
+    RustCrate, TypeScriptEntry, TypeScriptPackage, TypeText,
 };
 use beholder::walk::SourceFile;
 use serde_json::Value;
@@ -67,6 +67,7 @@ pub fn observe(dataset: &Value, context: &str, files: &dyn ProjectFiles) -> Resu
     let distributions = match language {
         "rust" => rust_distributions(dataset, context, files)?,
         "go" => go_distributions(dataset, context, files)?,
+        "typescript" => typescript_distributions(dataset, context),
         _ => return Ok(out),
     };
 
@@ -371,6 +372,93 @@ fn rust_distributions(
         ));
     }
     Ok(out)
+}
+
+/// Each package of a context with its dataset id, for TypeScript.
+///
+/// The entry modules come from the dataset's `typescript:entry` facts, because the
+/// library takes them from its caller: `package.json` and the compiler's module
+/// resolution select them.
+fn typescript_distributions(dataset: &Value, context: &str) -> Vec<(String, DistributionSpec)> {
+    let entities: BTreeMap<&str, &Value> = array(dataset, "entities")
+        .filter_map(|e| Some((e.get("id")?.as_str()?, e)))
+        .collect();
+    let facts = dataset
+        .pointer("/extensions/typescript:entry")
+        .and_then(Value::as_array);
+    // Specifier and path of each `paths` option.
+    let paths: Vec<(String, String)> = array(dataset, "contexts")
+        .find(|c| c.get("id").and_then(Value::as_str) == Some(context))
+        .and_then(|c| c.pointer("/parameters/options/paths")?.as_object())
+        .into_iter()
+        .flatten()
+        .filter_map(|(specifier, targets)| {
+            let target = targets.as_array()?.first()?.as_str()?;
+            Some((specifier.clone(), join("", target)))
+        })
+        .collect();
+
+    let mut out = Vec::new();
+    for distribution in array(dataset, "distributions").filter(|d| in_context(d, context)) {
+        let text = |key: &str| distribution.get(key).and_then(Value::as_str);
+        let (Some(id), Some(name)) = (text("id"), text("name")) else {
+            continue;
+        };
+        let mut entries = Vec::new();
+        for fact in facts
+            .into_iter()
+            .flatten()
+            .filter(|f| in_context(f, context))
+        {
+            let text = |key: &str| fact.get(key).and_then(Value::as_str);
+            if text("distribution") != Some(id) {
+                continue;
+            }
+            let Some(module) = text("module").and_then(|m| entities.get(m)) else {
+                continue;
+            };
+            let path = module.get("path").and_then(Value::as_str).unwrap_or("");
+            let ambient = path.starts_with("ambient:");
+            let file = if ambient {
+                module
+                    .pointer("/definitions/0/at/path")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+            } else {
+                path.trim_matches('"')
+            };
+            let specifier = text("specifier").map_or_else(
+                || {
+                    format!(
+                        "{name}{}",
+                        text("subpath").unwrap_or("").trim_start_matches('.')
+                    )
+                },
+                str::to_owned,
+            );
+            entries.push(TypeScriptEntry {
+                mode: if text("mode") == Some("require") {
+                    ModuleMode::Require
+                } else {
+                    ModuleMode::Import
+                },
+                specifier,
+                file: file.to_owned(),
+                ambient,
+            });
+        }
+        out.push((
+            id.to_owned(),
+            DistributionSpec {
+                key: DistributionKey::new(name, text("version")),
+                layout: Layout::TypeScript(TypeScriptPackage {
+                    entries,
+                    paths: paths.clone(),
+                }),
+            },
+        ));
+    }
+    out
 }
 
 /// Each module of a context with its dataset id, for Go.

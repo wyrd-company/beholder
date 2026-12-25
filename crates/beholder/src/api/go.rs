@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tree_sitter::Node;
 
-use super::source::{child_of, children, directory, Source, Sources};
+use super::source::{child_of, children, directory, is_flawed, Source, Sources};
 use super::text::{NameRef, Term, TypeText};
 use super::{
     Access, ApiMember, DistributionApi, DistributionKey, EntityKey, EntityKind, Gap, GapReason,
@@ -378,6 +378,7 @@ impl<'a> World<'a> {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn declare(
         &mut self,
         package: PackageId,
@@ -877,18 +878,18 @@ impl<'a> World<'a> {
                 }
                 scope.bind(node, "item");
                 scope.type_parameters(node, &root, &mut out);
-                let mut index = 0;
-                for (name, ty) in node
+                for (index, (name, ty)) in node
                     .child_by_field_name("parameters")
                     .map(|p| scope.parameters(p))
                     .unwrap_or_default()
+                    .into_iter()
+                    .enumerate()
                 {
                     let path = SlotPath::part("parameters").index(index);
                     if let Some(name) = name {
                         out.shape(path.then("name"), name);
                     }
                     out.typed(path.then("type"), SlotClass::DeclaredType, ty);
-                    index += 1;
                 }
                 if let Some(result) = node.child_by_field_name("result") {
                     out.typed(
@@ -976,6 +977,9 @@ impl<'a> World<'a> {
                 }
             },
             _ => {}
+        }
+        if is_flawed(node) {
+            out.forget();
         }
         out
     }

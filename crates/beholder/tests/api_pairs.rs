@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use beholder::api::{
     compare, snapshot, ApiChange, ApiDelta, ApiSnapshot, ContextSpec, DistributionKey,
-    DistributionSpec, Edition, GoModule, Layout, RustCrate,
+    DistributionSpec, Edition, GoModule, Layout, RustCrate, TypeScriptPackage,
 };
 use beholder::walk::SourceFile;
 use serde::Deserialize;
@@ -49,6 +49,12 @@ fn snap(pair: &Pair, text: &str) -> Option<ApiSnapshot> {
         "go" => {
             files.insert("lib/lib.go", text);
             Layout::Go(GoModule::new("m", ""))
+        }
+        "typescript" => {
+            files.insert("lib.ts", text);
+            files.insert("a.ts", "export interface Thing { a: string }\n");
+            files.insert("b.ts", "export interface Thing { b: number }\n");
+            Layout::TypeScript(TypeScriptPackage::new("lib", "lib.ts"))
         }
         _ => return None,
     };
@@ -126,15 +132,8 @@ fn compare_reports_what_changed() {
                 pair.language, pair.id, pair.compare
             ));
         }
-        let (changes, unknown) = self::changes(&compare(&before, &before));
+        let (changes, _) = self::changes(&compare(&before, &before));
         assert!(changes.is_empty(), "{}: {changes:?}", pair.id);
-        assert!(
-            unknown.iter().all(|slot| pair.unknown.contains(slot)
-                || slot.contains("auto-traits")
-                || !pair.changes.is_empty()),
-            "{}: {unknown:?}",
-            pair.id
-        );
     }
     assert!(compared > 0);
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));

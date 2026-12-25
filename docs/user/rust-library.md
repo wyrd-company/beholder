@@ -93,6 +93,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | enum | `pub enum Layout` | What a language needs to find a distribution's public API. |
 | variant | `Layout::Rust(RustCrate)` |  |
 | variant | `Layout::Go(GoModule)` |  |
+| variant | `Layout::TypeScript(TypeScriptPackage)` |  |
 | variant | `Layout::Unsupported {language: String,}` | A distribution in a language whose public API the library cannot state. Its snapshot has a gap and no members. |
 | struct | `pub struct DistributionKey` | A distribution: a crate, a Go module or an npm package. |
 | field | `DistributionKey.name: String` |  |
@@ -164,6 +165,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | variant | `GapReason::UnsupportedLanguage` | The library has no extractor for the language. |
 | variant | `GapReason::ParseError` | The file does not parse. |
 | variant | `GapReason::ExternalNames` | A wildcard re-export or an embedded type adds names of a dependency whose source is not in the analysis. |
+| variant | `GapReason::Augmentation` | A declaration in another file adds to the module. |
 | variant | `GapReason::UnresolvedExport` | A re-export names something that the library did not find. |
 | struct | `pub struct Gap` | A place in a distribution where members can exist that the snapshot does not list. A member that a comparison finds removed under a gap may still exist. |
 | field | `Gap.container: String` | The canonical path of the container. |
@@ -251,6 +253,18 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | method | `Term::names(&self) -> Vec<&NameRef>` | Every name in the text. |
 | method | `TypeText::is_resolved(&self) -> bool` | Whether every name resolved to its own canonical entity. |
 | method | `TypeText::with_names(&self, name: &dyn Fn(&NameRef) -> String) -> String` | The text with each name written by `name`, for a consumer that spells entities by its own ids. |
+| enum | `pub enum ModuleMode` | How a consumer loads a module. |
+| variant | `ModuleMode::Import` |  |
+| variant | `ModuleMode::Require` |  |
+| struct | `pub struct TypeScriptEntry` | A module that a package exports, as its `package.json` and the compiler's module resolution select it. |
+| field | `TypeScriptEntry.mode: ModuleMode` |  |
+| field | `TypeScriptEntry.specifier: String` | What a consumer imports, such as `@scope/package/utils`. |
+| field | `TypeScriptEntry.file: String` | The repository-relative path of the TypeScript source or declaration file. |
+| field | `TypeScriptEntry.ambient: bool` | Whether the entry is the `declare module "<specifier>"` in the file, and not the file itself. |
+| struct | `pub struct TypeScriptPackage` | An npm package. |
+| field | `TypeScriptPackage.entries: Vec<TypeScriptEntry>` |  |
+| field | `TypeScriptPackage.paths: Vec<(String, String)>` | The `paths` of the compiler options: a specifier, with at most one `*`, and the repository-relative path it maps to. |
+| method | `TypeScriptPackage::new(name: impl Into<String>, file: impl Into<String>) -> Self` | A package whose one entry, by its own name, is a module for `import`. |
 
 ## `beholder::config`
 

@@ -78,6 +78,18 @@ pub(super) fn child_of<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
     found
 }
 
+/// Whether the parser failed in a declaration's own text, or right after it, so that
+/// what it read of the declaration can be less than what the source says. A failure
+/// in the declaration's body is not in what a consumer sees.
+pub(super) fn is_flawed(node: Node<'_>) -> bool {
+    let body = node.child_by_field_name("body").map(|b| b.id());
+    let mut cursor = node.walk();
+    let own = node
+        .children(&mut cursor)
+        .any(|child| child.is_missing() || (child.has_error() && Some(child.id()) != body));
+    own || node.is_error() || node.next_sibling().is_some_and(|next| next.is_error())
+}
+
 /// Joins a directory and a relative path, resolving `.` and `..`. `None` when the
 /// path leaves the repository.
 pub(super) fn join(directory: &str, relative: &str) -> Option<String> {

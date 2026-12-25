@@ -420,14 +420,10 @@ impl<'s> Pairing<'s> {
         text.0.render(
             &|name| match name {
                 NameRef::Entity { key, canonical, .. } => {
-                    let unified = self.unify(key, is_after);
-                    if *canonical && self.members.contains(unified)
-                        || *canonical && key.kind == EntityKind::External
-                    {
+                    if *canonical {
                         self.exact(&TypeText(super::Term::Name(name.clone())), is_after)
                     } else {
-                        // A path in a dependency can be a re-export, and an entity
-                        // that is no member can move with no effect on a consumer.
+                        // A path in a dependency can be a re-export.
                         let last = key.path.rsplit([':', '.', '#']).next().unwrap_or("");
                         format!("~{}:{last}", key.distribution)
                     }

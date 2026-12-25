@@ -9,7 +9,7 @@ use super::resolve::{Namespace, Target};
 use super::types::{function_modifiers, parameter_names, Scope};
 use super::values::{self, Constant};
 use super::{model, standard};
-use crate::api::source::{child_of, children};
+use crate::api::source::{child_of, children, is_flawed};
 use crate::api::text::{NameRef, Term, TypeText};
 use crate::api::{EntityKind, Signature, SlotClass, SlotPath, SlotSegment};
 
@@ -131,6 +131,9 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
             }
         }
         _ => {}
+    }
+    if is_flawed(node) {
+        out.forget();
     }
     out
 }
@@ -636,7 +639,7 @@ fn bases(world: &World<'_>, id: EntityId, out: &mut Signature) {
             .node
             .child_by_field_name("trait")
             .is_some()
-            && world.implemented_type(index) == Some(id)
+            && world.implementations[index].implemented == Some(id)
         {
             trait_implementation(world, index, "bases", out);
         }
@@ -651,7 +654,7 @@ fn foreign_implementations(world: &World<'_>, id: EntityId, out: &mut Signature)
         let Some(implemented) = block.node.child_by_field_name("trait") else {
             continue;
         };
-        if world.implemented_type(index).is_some() {
+        if block.implemented.is_some() {
             continue;
         }
         let head = match implemented.kind() {

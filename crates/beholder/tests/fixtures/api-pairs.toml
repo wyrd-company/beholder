@@ -289,6 +289,9 @@ language = "typescript"
 what = "the return type follows the body; no annotation"
 breaks = true
 compare = "changed"
+unknown = [
+    "\"lib.ts\"#f returns",
+]
 before = '''
 export function f(){return 1}
 '''
@@ -324,6 +327,9 @@ language = "typescript"
 what = "one spelling, the import selects another type"
 breaks = true
 compare = "changed"
+changes = [
+    "\"lib.ts\"#f returns: @{\"a.ts\"#Thing} -> @{\"b.ts\"#Thing}",
+]
 before = '''
 import type {Thing} from "./a.js";
 export function f():Thing{return {a:""}}
@@ -342,6 +348,9 @@ language = "typescript"
 what = "a transparent alias is replaced by its target"
 breaks = false
 compare = "changed"
+changes = [
+    "\"lib.ts\"#f parameters[0].type: @{\"lib.ts\"#Id} -> string",
+]
 before = '''
 export type Id=string;
 export function f(a:Id):void{}
@@ -679,6 +688,9 @@ language = "typescript"
 what = "a class constructor changes a parameter type"
 breaks = true
 compare = "changed"
+changes = [
+    "\"lib.ts\"#I constructors[0].parameters[0].type: string -> number",
+]
 before = '''
 export class I{constructor(v:string){}}
 '''
@@ -695,6 +707,9 @@ language = "typescript"
 what = "an interface call signature changes"
 breaks = true
 compare = "changed"
+changes = [
+    "\"lib.ts\"#H call-signatures[0].parameters[0].type: string -> number",
+]
 before = '''
 export interface H{(v:string):string}
 '''
@@ -711,6 +726,9 @@ language = "typescript"
 what = "a setter narrows; the getter does not change"
 breaks = true
 compare = "changed"
+changes = [
+    "\"lib.ts\"#B.v set.type: number | string -> string",
+]
 before = '''
 export class B{get v():string{return ""} set v(x:string|number){}}
 '''
@@ -727,6 +745,9 @@ language = "typescript"
 what = "an optional member becomes required"
 breaks = true
 compare = "changed"
+changes = [
+    "\"lib.ts\"#S.v modifiers[optional]: optional -> none",
+]
 before = '''
 export interface S{v?:string}
 '''
@@ -743,6 +764,9 @@ language = "typescript"
 what = "call signatures of a type literal swap"
 breaks = true
 compare = "changed"
+changes = [
+    "\"lib.ts\"#H type: { (v: string): string; (v: number): number } -> { (v: number): number; (v: string): string }",
+]
 before = '''
 export type H={(v:string):string;(v:number):number}
 '''
