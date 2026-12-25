@@ -298,10 +298,17 @@ impl<'s> Index<'s> {
 
     /// The member that holds another one, by its canonical path.
     fn holder(&self, member: &ApiMember, language: &str) -> Option<&'s ApiMember> {
-        let separator = if language == "rust" { "::" } else { "." };
-        let (path, _) = member.entity.path.rsplit_once(separator)?;
-        let key = (member.entity.distribution.as_str(), path);
-        self.by_entity.get(&key)?.iter().copied().find(|m| {
+        let distribution = member.entity.distribution.as_str();
+        let holders = if language == "rust" {
+            let (path, _) = member.entity.path.rsplit_once("::")?;
+            self.by_entity.get(&(distribution, path))?
+        } else {
+            // The name of a TypeScript member can have a dot in it.
+            let path = member.entity.path.as_str();
+            path.rmatch_indices('.')
+                .find_map(|(at, _)| self.by_entity.get(&(distribution, &path[..at])))?
+        };
+        holders.iter().copied().find(|m| {
             matches!(
                 m.kind,
                 EntityKind::Type | EntityKind::EnumMember | EntityKind::Module
@@ -539,8 +546,14 @@ impl<'c> Context<'c> {
         }
         // Whatever still has the longest part of the path is what would hold the
         // member. A gap there can hide it.
-        let container =
-            ancestors(path).find_map(|ancestor| self.sides.after.at(ancestor).first().copied());
+        let holder = ancestors(path).find_map(|ancestor| {
+            let container = self.sides.after.at(ancestor).first().copied()?;
+            Some((
+                container,
+                path[ancestor.len()..].trim_start_matches([':', '.', '#']),
+            ))
+        });
+        let container = holder.map(|(container, _)| container);
         let is_indirect = container.is_some_and(|container| {
             matches!(container.kind, EntityKind::TypeAlias | EntityKind::External)
         });
@@ -548,12 +561,14 @@ impl<'c> Context<'c> {
             return unknown("What holds the member is another name for a type that can have it.");
         }
         // The type can have the item from somewhere else now.
-        let is_inherited = container.is_some_and(|container| {
+        let is_inherited = holder.is_some_and(|(container, name)| {
             container.kind == EntityKind::Type
                 && match self.delta.language.as_str() {
-                    "rust" => rust::gains_item(self, container, last_segment(path)),
-                    "go" => text_of(container, "underlying").is_some_and(|text| go::embeds(&text)),
-                    _ => typescript::can_inherit(self, container, last_segment(path), 0),
+                    "rust" => rust::gains_item(self, container, name),
+                    "go" => {
+                        text_of(container, "underlying").is_some_and(|text| go::embeds(&text, name))
+                    }
+                    _ => typescript::can_inherit(self, container, name, 0),
                 }
         });
         if is_inherited {
@@ -783,14 +798,6 @@ impl Written {
             has_parameters: parameters.get(),
         }
     }
-}
-
-/// The last name of a path.
-fn last_segment(path: &str) -> &str {
-    path.rsplit(['.', '#'])
-        .next()
-        .and_then(|rest| rest.rsplit("::").next())
-        .unwrap_or(path)
 }
 
 /// The paths above a consumer path, the nearest first.

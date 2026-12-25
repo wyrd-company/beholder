@@ -28,6 +28,19 @@ fn is_sealed(underlying: &str) -> bool {
         })
 }
 
+/// The last name in a path.
+fn last_name(path: &str) -> &str {
+    path.rsplit('.').next().unwrap_or(path)
+}
+
+/// Whether a type text names a type that its package does not export.
+fn names_unexported(text: &str) -> bool {
+    text.split("@{").skip(1).any(|rest| {
+        let key = rest.split('}').next().unwrap_or(rest);
+        last_name(key).starts_with(|c: char| c.is_lowercase() || c == '_')
+    })
+}
+
 pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
     let underlying = text_of(parent, "underlying").unwrap_or_default();
     let is_interface = underlying.starts_with("interface") || underlying == "any";
@@ -35,7 +48,9 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
         EntityKind::Callable if is_interface => {
             if is_sealed(&underlying) {
                 compatible("Another package cannot implement the interface.")
-            } else if embeds(&underlying) {
+            } else if names_unexported(&underlying) {
+                unknown("Another package may not be able to write every method of the interface.")
+            } else if embeds(&underlying, last_name(&member.entity.path)) {
                 unknown("An interface that this one embeds can have the method already.")
             } else {
                 breaking("A type that implements the interface lacks the new method.")
@@ -83,12 +98,15 @@ fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
     out
 }
 
-/// Whether an interface embeds another, which can give it a method.
-pub(super) fn embeds(underlying: &str) -> bool {
+/// Whether an interface embeds another that can give it a method of a name.
+pub(super) fn embeds(underlying: &str, name: &str) -> bool {
     underlying
         .strip_prefix("interface { ")
         .and_then(|body| body.strip_suffix(" }"))
-        .is_some_and(|body| split(body, "; ").iter().any(|e| e.starts_with("@{")))
+        .is_some_and(|body| {
+            let mut elements = split(body, "; ").into_iter();
+            elements.any(|e| e.starts_with("@{") || (e == "error" && name == "Error"))
+        })
 }
 
 /// The types that a function returns.
@@ -143,18 +161,12 @@ fn never_assigns(context: &Context<'_>, from: &str, to: &str) -> bool {
             .into_iter()
             .find(|prefix| text.starts_with(prefix))
     };
-    let element = |text: &str| {
-        ["<-chan ", "chan<- ", "chan "]
-            .into_iter()
-            .find_map(|prefix| text.strip_prefix(prefix))
-            .map(str::to_owned)
-    };
     match (shape(context, from), shape(context, to)) {
         (Shape::Open, _) | (_, Shape::Open | Shape::Interface) => false,
         // An interface value needs a type assertion.
         (Shape::Interface, _) => true,
         (Shape::Named(_), Shape::Named(_)) => from != to,
-        (Shape::Unnamed, Shape::Unnamed) => match (element(from), element(to)) {
+        (Shape::Unnamed, Shape::Unnamed) => match (channel_of(from), channel_of(to)) {
             // `chan int` assigns to `<-chan int`.
             (Some(from), Some(to)) => from != to,
             _ => from != to,
@@ -165,8 +177,18 @@ fn never_assigns(context: &Context<'_>, from: &str, to: &str) -> bool {
     }
 }
 
+/// What a channel carries, in any direction.
+fn channel_of(text: &str) -> Option<&str> {
+    ["<-chan ", "chan<- ", "chan "]
+        .into_iter()
+        .find_map(|prefix| text.strip_prefix(prefix))
+}
+
 /// Whether the type beneath a named one is another than an unnamed one.
 fn differs(beneath: &str, unnamed: &str, form: impl Fn(&str) -> Option<&'static str>) -> bool {
+    if let (Some(from), Some(to)) = (channel_of(beneath), channel_of(unnamed)) {
+        return from != to && !from.contains('@') && !to.contains('@');
+    }
     form(beneath) != form(unnamed)
         || (beneath != unnamed && !beneath.contains('@') && !unnamed.contains('@'))
 }

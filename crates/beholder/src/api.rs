@@ -595,18 +595,21 @@ struct Exposed {
 }
 
 impl Exposed {
-    fn new(mut parts: Parts, hidden_in: &dyn Fn(&Signature) -> Vec<EntityKey>) -> Self {
-        // The order of items means nothing, and neither does the name of a parameter.
-        parts.sort_by(|a, b| a.0.cmp(&b.0));
+    fn new(parts: Parts, hidden_in: &dyn Fn(&Signature) -> Vec<EntityKey>) -> Self {
         let write = |text: &TypeText| {
             text.0.render(
                 &|name| match name {
+                    // Only the value of a constant counts in a type.
+                    NameRef::Entity {
+                        value: Some(value), ..
+                    } => value.clone(),
                     NameRef::Entity { key, .. } => format!("@{{{key}}}"),
                     NameRef::Unresolved(written) => format!("@?{{{written}}}"),
                 },
                 &|_, position| format!("#{position}"),
             )
         };
+        let mut lines = Vec::new();
         let mut out = Self {
             text: String::new(),
             names: Vec::new(),
@@ -625,7 +628,7 @@ impl Exposed {
                     None => "?".to_owned(),
                 };
                 let path = slot.path.render(&write);
-                out.text.push_str(&format!("{name}\0{path}\0{value}\n"));
+                lines.push(format!("{name}\0{path}\0{value}\n"));
                 // Every Rust type has an unknown auto trait slot, and
                 // `Limit::Convention` names it for a hidden type.
                 out.is_unknown |=
@@ -633,6 +636,9 @@ impl Exposed {
             }
             out.names.extend(hidden_in(signature));
         }
+        // The order of items and of implementations means nothing.
+        lines.sort();
+        out.text = lines.concat();
         out.names.sort();
         out.names.dedup();
         out

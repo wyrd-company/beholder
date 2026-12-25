@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use super::super::{ApiMember, EntityKind, Value};
 use super::{
-    breaking, compatible, has, items, last_segment, slots, text_of, unknown, Changed, Context,
-    Distinct, Judged, Side, OPEN_TYPE,
+    breaking, compatible, has, items, slots, text_of, unknown, Changed, Context, Distinct, Judged,
+    Side, OPEN_TYPE,
 };
 
 pub(super) const CONVENTIONS: &[&str] = &[
@@ -137,7 +137,8 @@ fn has_parameter(term: &super::Term) -> bool {
 
 /// The items of the standard traits that a type often derives.
 const ITEMS: &[(&str, &[&str])] = &[
-    ("core::clone::Clone", &["clone", "clone_from"]),
+    // `Clone` gives a type `ToOwned`.
+    ("core::clone::Clone", &["clone", "clone_from", "to_owned"]),
     ("core::cmp::Eq", &[]),
     ("core::cmp::Ord", &["cmp", "max", "min", "clamp"]),
     ("core::cmp::PartialEq", &["eq", "ne"]),
@@ -153,8 +154,12 @@ const ITEMS: &[(&str, &[&str])] = &[
     ("core::marker::Copy", &[]),
 ];
 
-/// Whether a type has an implementation that it did not have, of a trait that can have
-/// an item of a name.
+/// The items that every type has from the prelude, through `impl From<T> for T` and
+/// what follows from it.
+const EVERY: &[&str] = &["from", "into", "try_from", "try_into"];
+
+/// Whether a type can have an item of a name from a trait: one of the standard prelude,
+/// which a consumer has in scope, or one that the type did not implement before.
 pub(super) fn gains_item(context: &Context<'_>, after: &ApiMember, name: &str) -> bool {
     let bases = |member: &'_ ApiMember| -> BTreeMap<String, Option<super::NameRef>> {
         slots(member)
@@ -169,25 +174,27 @@ pub(super) fn gains_item(context: &Context<'_>, after: &ApiMember, name: &str) -
         .and_then(|key| context.sides.before.get(key))
         .map(bases)
         .unwrap_or_default();
-    bases(after)
-        .into_iter()
-        .filter(|(path, _)| !before.contains_key(path))
-        .any(|(_, base)| {
+    EVERY.contains(&name)
+        || bases(after).into_iter().any(|(path, base)| {
+            let is_new = !before.contains_key(&path);
             let Some(super::NameRef::Entity { key, .. }) = base else {
-                return true;
+                return is_new;
             };
             if key.kind == EntityKind::External {
-                return ITEMS
-                    .iter()
-                    .find(|(path, _)| *path == key.path)
-                    .is_none_or(|(_, items)| items.contains(&name));
+                return match ITEMS.iter().find(|(path, _)| *path == key.path) {
+                    Some((_, items)) => items.contains(&name),
+                    None => is_new || key.path.starts_with("core::iter::"),
+                };
+            }
+            if !is_new {
+                return false;
             }
             match context.sides.after.get(&key) {
                 Some(base) => context
                     .sides
                     .after
                     .items(base)
-                    .any(|item| last_segment(&item.entity.path) == name),
+                    .any(|item| item.entity.path.ends_with(&format!("::{name}"))),
                 None => true,
             }
         })
@@ -197,10 +204,67 @@ fn is_trait(member: &ApiMember) -> bool {
     text_of(member, "language-kind").as_deref() == Some("trait")
 }
 
+/// The supertraits of a trait. `None` when one can be an alias.
+fn supertraits(context: &Context<'_>, member: &ApiMember, side: Side) -> Option<Vec<String>> {
+    slots(member)
+        .filter(|s| s.path.root() == "bases" && s.path.leaf() == "type")
+        .map(|slot| match &slot.value {
+            Some(Value::Type(text)) => {
+                Some(super::Written::new(&context.settled(text, side)?).exact)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Each bound in a list. `None` when one can be an alias.
+fn each_bound(context: &Context<'_>, text: &super::TypeText, side: Side) -> Option<Vec<String>> {
+    items(&text.0, " + ")
+        .into_iter()
+        .map(|bound| {
+            let term = context.expand(bound, side, 0)?;
+            Some(super::Written::new(&term).exact)
+        })
+        .collect()
+}
+
+/// Whether the trait's own implementation can be for every type that meets its
+/// supertraits, so that no other one can exist.
+fn can_cover_every_type(context: &Context<'_>, owner: &ApiMember) -> bool {
+    let blankets = slots(owner).filter(|slot| {
+        slot.path.root() == "implementations"
+            && slot.path.leaf() == "self-type"
+            && matches!(&slot.value, Some(Value::Type(text)) if matches!(text.0, super::Term::Parameter { .. }))
+    });
+    blankets.into_iter().any(|blanket| {
+        let entry = &blanket.path.0[..2];
+        let bounds: Option<Vec<String>> = slots(owner)
+            .filter(|slot| slot.path.0.starts_with(entry) && slot.path.leaf() == "bounds")
+            .map(|slot| match &slot.value {
+                Some(Value::Type(text)) => each_bound(context, text, Side::Before),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(|all| all.concat());
+        let (Some(bounds), Some(required)) = (bounds, supertraits(context, owner, Side::Before))
+        else {
+            return true;
+        };
+        // A bound that a type can lack leaves that type to other crates.
+        !bounds
+            .iter()
+            .filter(|bound| !required.contains(bound))
+            .any(|bound| is_independent(context, bound, &required))
+    })
+}
+
 /// Whether other crates can be unable to implement a trait, because it requires a trait
-/// that they cannot name or an item with a type that they cannot. An implementation of
-/// that trait for every type still lets them.
+/// that they cannot name or an item with a type that they cannot, or because the trait's
+/// own implementation leaves no type for them.
 fn can_be_sealed(context: &Context<'_>, owner: &ApiMember) -> bool {
+    if can_cover_every_type(context, owner) {
+        return true;
+    }
     let mut seen = std::collections::BTreeSet::new();
     let mut open = vec![owner];
     while let Some(owner) = open.pop() {
@@ -386,6 +450,9 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         }
         "parameters" => parameter(context, changed, owner),
         "returns" => returned(context, changed),
+        "abi" if !in_trait => {
+            unknown("A call stays the same, and a function pointer to it has another type.")
+        }
         "abi" => for_implementations(context, owner, "An implementation has another ABI."),
         "modifiers" => modifier(context, changed, owner),
         "type" => match changed.before.kind {
@@ -577,6 +644,8 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>, owner: Option<&ApiMem
                     unknown("The function can accept what a caller passes.")
                 } else if old.exact.starts_with('&') && new.exact.starts_with('&') {
                     unknown("A reference can coerce to the new type.")
+                } else if old.exact.contains('&') && new.exact.contains('&') {
+                    unknown("A reference can coerce where the caller builds the value.")
                 } else if new.exact.contains("dyn ") {
                     unknown("A value can coerce to a trait object.")
                 } else if new.exact.starts_with('*') {
@@ -696,25 +765,14 @@ fn supertrait(
     base: &super::TypeText,
     is_new: bool,
 ) -> Judged {
-    let list = |member: &ApiMember, side: Side| -> Option<Vec<String>> {
-        slots(member)
-            .filter(|s| s.path.root() == "bases" && s.path.leaf() == "type")
-            .map(|slot| match &slot.value {
-                Some(Value::Type(text)) => {
-                    Some(super::Written::new(&context.settled(text, side)?).exact)
-                }
-                _ => None,
-            })
-            .collect()
-    };
     let side = if is_new { Side::After } else { Side::Before };
     let bound = context
         .settled(base, side)
         .map(|term| super::Written::new(&term).exact);
     let (Some(bound), Some(old), Some(new)) = (
         bound,
-        list(changed.before, Side::Before),
-        list(changed.after, Side::After),
+        supertraits(context, changed.before, Side::Before),
+        supertraits(context, changed.after, Side::After),
     ) else {
         return unknown("The library cannot see what the supertraits require.");
     };
@@ -758,13 +816,7 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
         let Some(text) = changed.text(side) else {
             return Some(Vec::new());
         };
-        items(&text.0, " + ")
-            .into_iter()
-            .map(|bound| {
-                let term = context.expand(bound, side, 0)?;
-                Some(super::Written::new(&term).exact)
-            })
-            .collect()
+        each_bound(context, text, side)
     };
     let (Some(old), Some(new)) = (list(Side::Before), list(Side::After)) else {
         return OPEN_TYPE;
@@ -824,9 +876,24 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         }
         _ => of == other,
     };
+    // The standard library implements most traits of `T` for `&T` too, so on a type both
+    // lists count.
+    let is_list = |name: &str| {
+        name == list || (!is_trait(changed.before) && matches!(name, "bases" | "implementations"))
+    };
+    let states = |member: &ApiMember, path: &str| {
+        slots(member).any(|slot| {
+            is_list(slot.path.root())
+                && matches!(
+                    slot.path.0.get(1),
+                    Some(super::SlotSegment::Base { base, .. })
+                        if matches!(head(base), Some(super::NameRef::Entity { key, .. }) if key.path == path)
+                )
+        })
+    };
     let others = |member: &ApiMember| {
         slots(member).any(|slot| {
-            slot.path.root() == list
+            is_list(slot.path.root())
                 && !slot.path.0.starts_with(&entry.0)
                 && matches!(
                     slot.path.0.get(1),
@@ -836,6 +903,12 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     };
     if is_trait(changed.before) && list == "bases" {
         return supertrait(context, changed, base, new && !old);
+    }
+    if [changed.before, changed.after]
+        .into_iter()
+        .any(|member| has(member, &format!("{entry}.expanded")))
+    {
+        return unknown("An attribute macro can write the implementation in another way.");
     }
     if !new {
         if others(changed.after) {
@@ -855,7 +928,18 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         // A trait that a consumer can name, and that nothing else gives the type.
         let is_provable = of.as_ref().is_some_and(|name| match name {
             super::NameRef::Entity { key, .. } if key.kind == EntityKind::External => {
-                is_nominal(&key.path) && !BLANKET.contains(&key.path.as_str())
+                match key.path.as_str() {
+                    // An `Into` gives the same conversion, a `Box<dyn Error>` takes every
+                    // error, and an iterator is one of itself.
+                    "core::convert::From" => {
+                        !states(changed.after, "core::convert::Into")
+                            && !entry.to_string().contains("dyn ")
+                    }
+                    "core::iter::traits::collect::IntoIterator" => {
+                        !states(changed.after, "core::iter::traits::iterator::Iterator")
+                    }
+                    path => is_nominal(path) && !BLANKET.contains(&path),
+                }
             }
             super::NameRef::Entity { key, .. } => context
                 .sides

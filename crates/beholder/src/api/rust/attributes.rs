@@ -65,7 +65,23 @@ impl Meta {
             name if KNOWN.contains(&name) || name.starts_with("target_") || self.holds(cfg) => {
                 Vec::new()
             }
-            name => vec![name.to_owned()],
+            name => vec![match &self.value {
+                Some(value) => format!("{name}=\"{value}\""),
+                None => name.to_owned(),
+            }],
+        }
+    }
+
+    /// The options without which a predicate does not hold, and that a build script
+    /// could set.
+    fn missing_options(&self, cfg: &BTreeSet<String>) -> Vec<String> {
+        let unset = self.unset_options(cfg);
+        let mut all = cfg.clone();
+        all.extend(unset.iter().cloned());
+        if !self.holds(cfg) && self.holds(&all) {
+            unset
+        } else {
+            Vec::new()
         }
     }
 
@@ -159,17 +175,22 @@ fn meta(tokens: &mut Tokens) -> Option<Meta> {
 pub(super) struct Attributes(pub Vec<Meta>);
 
 impl Attributes {
-    /// Adds an attribute. `cfg_attr` adds the attributes it holds, when it does.
+    /// Adds an attribute. `cfg_attr` adds the attributes it holds, when it does. One that
+    /// a build script could turn on stays as it is, when it can change an API.
     pub fn add(&mut self, attribute: Meta, cfg: &BTreeSet<String>) {
         if attribute.path != "cfg_attr" {
             self.0.push(attribute);
             return;
         }
-        let mut arguments = attribute.arguments.into_iter();
-        if arguments.next().is_some_and(|p| p.holds(cfg)) {
-            for attribute in arguments {
-                self.add(attribute, cfg);
+        let Some((predicate, held)) = attribute.arguments.split_first() else {
+            return;
+        };
+        if predicate.holds(cfg) {
+            for attribute in held {
+                self.add(attribute.clone(), cfg);
             }
+        } else if !predicate.missing_options(cfg).is_empty() && held.iter().any(changes_an_api) {
+            self.0.push(attribute);
         }
     }
 
@@ -178,8 +199,16 @@ impl Attributes {
             .all(|a| a.arguments.iter().all(|p| p.holds(cfg)))
     }
 
-    /// The options that a build script could set to enable a disabled item.
+    /// The options that a build script could set to enable a disabled item, or to change
+    /// an enabled one.
     pub fn unset_options(&self, cfg: &BTreeSet<String>) -> Vec<String> {
+        if self.enabled(cfg) {
+            return self
+                .named("cfg_attr")
+                .flat_map(|a| a.arguments.first())
+                .flat_map(|predicate| predicate.missing_options(cfg))
+                .collect();
+        }
         let unset: Vec<String> = self
             .named("cfg")
             .flat_map(|a| &a.arguments)
@@ -192,6 +221,12 @@ impl Attributes {
         } else {
             Vec::new()
         }
+    }
+
+    /// Whether the source does not have the last word on the item: a procedural macro
+    /// has it, or a build script.
+    pub fn can_rewrite(&self) -> bool {
+        self.has("cfg_attr") || self.macros().next().is_some()
     }
 
     pub fn named<'s>(&'s self, name: &'s str) -> impl Iterator<Item = &'s Meta> {
@@ -221,12 +256,21 @@ impl Attributes {
     }
 }
 
+/// Whether an attribute says something that a consumer can notice.
+fn changes_an_api(attribute: &Meta) -> bool {
+    matches!(
+        attribute.path.as_str(),
+        "derive" | "non_exhaustive" | "repr" | "cfg" | "cfg_attr" | "macro_export"
+    ) || !is_builtin(&attribute.path)
+}
+
 fn is_builtin(path: &str) -> bool {
     const TOOLS: &[&str] = &["clippy", "diagnostic", "miri", "rust_analyzer", "rustfmt"];
     const BUILTIN: &[&str] = &[
         "allow",
         "automatically_derived",
         "cfg",
+        "cfg_attr",
         "cold",
         "coverage",
         "crate_name",

@@ -732,6 +732,15 @@ fn a_disabled_part_of_a_type_or_an_implementation_is_a_gap() {
             "pub trait T { fn a(&self); }",
             "pub trait T { #[cfg(has_it)] fn a(&self); }",
         ),
+        ("pub fn a() {}", "#[cfg(my_backend = \"x\")] pub fn a() {}"),
+        (
+            "#[derive(Clone)] pub struct W;",
+            "#[cfg_attr(has_it, derive(Clone))] pub struct W;",
+        ),
+        (
+            "pub enum E { A }",
+            "#[cfg_attr(has_it, non_exhaustive)] pub enum E { A, B }",
+        ),
     ] {
         assert_eq!(
             assessed(before, after),
@@ -752,9 +761,29 @@ fn a_macro_on_what_holds_a_declaration_proves_no_break() {
             "#[x::it] pub mod m { pub fn a() {} }",
             "#[x::it] pub mod m {}",
         ),
+        (
+            "pub struct S; #[x::it] impl S { pub fn a(x: u8) {} }",
+            "pub struct S; #[x::it] impl S { pub fn a(x: u16) {} }",
+        ),
+        (
+            "#[x::it] mod p { pub fn a(x: u8) {} } pub use p::a;",
+            "#[x::it] mod p { pub fn a(x: u16) {} } pub use p::a;",
+        ),
+        (
+            "pub struct S; pub trait T { type A; } #[x::it] impl T for S { type A = u8; }",
+            "pub struct S; pub trait T { type A; } #[x::it] impl T for S { type A = u16; }",
+        ),
     ] {
         assert!(!assessed(before, after).0, "{after}");
     }
+    // A macro on another item says nothing about this one.
+    assert!(
+        assessed(
+            "#[x::it] pub fn z() {} pub fn a(x: u8) {}",
+            "#[x::it] pub fn z() {} pub fn a(x: u16) {}",
+        )
+        .0
+    );
 }
 
 #[test]

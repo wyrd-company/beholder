@@ -82,6 +82,7 @@ pub(super) struct Implementation<'a> {
     pub module: ModuleId,
     pub source: &'a Source<'a>,
     pub node: Node<'a>,
+    pub attributes: Attributes,
     /// The type it is for, when the context declares it.
     pub implemented: Option<EntityId>,
 }
@@ -250,8 +251,8 @@ impl<'a> World<'a> {
         let cfg = &self.crates[crate_index].layout.cfg;
         let owner = self.entities[self.modules[module].entity].path.clone();
         for (node, attributes) in attributed(source, children(container), cfg) {
+            self.note_unset(crate_index, &owner, node, &attributes);
             if !attributes.enabled(cfg) {
-                self.note_disabled(crate_index, &owner, node, &attributes);
                 continue;
             }
             self.read_item(sources, module, source, node, attributes, place, &owner);
@@ -424,6 +425,7 @@ impl<'a> World<'a> {
                 module,
                 source,
                 node,
+                attributes: attributes.clone(),
                 implemented: None,
             }),
             "macro_definition" => {
@@ -750,6 +752,7 @@ impl<'a> World<'a> {
                     module,
                     source,
                     node,
+                    attributes: Attributes::default(),
                     implemented: None,
                 });
             }
@@ -773,8 +776,44 @@ impl<'a> World<'a> {
                 .and_then(|path| self.resolve(block.module, &path, Namespace::Type));
             if let Some(Target::Entity(id)) = target {
                 self.foreign.entry(id).or_default().push(index);
+            } else if let Some(id) = self.type_in_header(block) {
+                self.foreign.entry(id).or_default().push(index);
             }
         }
+    }
+
+    /// The first type of the context that an implementation's header names, as in
+    /// `impl IntoIterator for &W` and `impl From<W> for u64`.
+    fn type_in_header(&self, block: &Implementation<'_>) -> Option<EntityId> {
+        let parameters = super::types::parameter_names(block.source, block.node);
+        let field = |name| block.node.child_by_field_name(name);
+        let arguments = field("trait").and_then(|t| t.child_by_field_name("type_arguments"));
+        let mut open: Vec<Node<'_>> = arguments.into_iter().chain(field("type")).collect();
+        while let Some(node) = open.pop() {
+            if matches!(node.kind(), "type_identifier" | "scoped_type_identifier") {
+                let path = path_segments(block.source, node)?;
+                if matches!(path.as_slice(), [only] if parameters.contains(only)) {
+                    continue;
+                }
+                let Some(Target::Entity(id)) = self.resolve(block.module, &path, Namespace::Type)
+                else {
+                    continue;
+                };
+                let id = match self.entities[id].kind {
+                    EntityKind::TypeAlias => self.aliased(id),
+                    _ => Some(id),
+                };
+                if id.is_some_and(|id| {
+                    self.entities[id].kind == EntityKind::Type
+                        && self.entities[id].language_kind != "trait"
+                }) {
+                    return id;
+                }
+                continue;
+            }
+            open.extend(children(node).into_iter().rev());
+        }
+        None
     }
 
     /// Each node with the attributes before it. Drops the nodes that the context's
@@ -789,17 +828,15 @@ impl<'a> World<'a> {
         let cfg = &self.crates[crate_index].layout.cfg;
         let mut out = attributed(source, nodes, cfg);
         out.retain(|(node, attributes)| {
-            let is_enabled = attributes.enabled(cfg);
-            if !is_enabled {
-                self.note_disabled(crate_index, container, *node, attributes);
-            }
-            is_enabled
+            self.note_unset(crate_index, container, *node, attributes);
+            attributes.enabled(cfg)
         });
         out
     }
 
-    /// States a gap for each option that could enable a disabled declaration.
-    fn note_disabled(
+    /// States a gap for each option that could enable a disabled declaration, or change
+    /// an enabled one.
+    fn note_unset(
         &self,
         crate_index: usize,
         container: &str,
@@ -825,7 +862,8 @@ impl<'a> World<'a> {
                 source,
                 node,
                 ..
-            } = self.implementations[index];
+            } = &self.implementations[index];
+            let (module, source, node) = (*module, *source, *node);
             if node.child_by_field_name("trait").is_some() {
                 continue;
             }

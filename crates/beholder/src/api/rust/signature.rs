@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tree_sitter::Node;
 
+use super::attributes::Attributes;
 use super::model::{identifier, EntityId, World};
 use super::resolve::{Namespace, Target};
 use super::types::{function_modifiers, parameter_names, Scope};
@@ -34,7 +35,13 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
     if is_hidden {
         out.text(SlotPath::part("hidden"), SlotClass::Library, "true");
     }
-    if entity.attributes.macros().next().is_some() {
+    // A macro on a module or on an `impl` block writes what is in it.
+    let block = entity.implementation.map(|i| &world.implementations[i]);
+    let can_be_rewritten = std::iter::successors(Some(id), |&id| world.entities[id].parent)
+        .map(|id| &world.entities[id].attributes)
+        .chain(block.map(|block| &block.attributes))
+        .any(Attributes::can_rewrite);
+    if can_be_rewritten {
         out.text(SlotPath::part("expanded"), SlotClass::Library, "true");
     }
     // The attributes that decide how a consumer lays out a value or calls a function.
@@ -111,6 +118,13 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
             } else {
                 derives(world, id, &scope, node, &mut out);
                 bases(world, id, &mut out);
+                // The contract has no slot for these.
+                let mut elsewhere = Signature::default();
+                foreign_implementations(world, id, &mut elsewhere);
+                for slot in &mut elsewhere.slots {
+                    slot.class = SlotClass::Library;
+                }
+                out.slots.append(&mut elsewhere.slots);
                 out.unknown(SlotPath::part("auto-traits"), SlotClass::AutoTrait);
                 if entity.language_kind != "enum" {
                     let hidden = entity.children.iter().any(|&c| {
@@ -685,7 +699,8 @@ fn bases(world: &World<'_>, id: EntityId, out: &mut Signature) {
 }
 
 /// The implementations of a trait for a type parameter or for a type that the
-/// context does not declare.
+/// context does not declare, or those of a dependency's trait whose header names a type
+/// in another place than as the implementing type.
 fn foreign_implementations(world: &World<'_>, id: EntityId, out: &mut Signature) {
     for &index in world.foreign.get(&id).into_iter().flatten() {
         trait_implementation(world, index, "implementations", out);
@@ -726,6 +741,9 @@ fn trait_implementation(world: &World<'_>, index: usize, slot: &str, out: &mut S
     let stated = slot == "implementations" || is_specialized(node, self_node);
     let path = base_path(slot, &base, stated.then_some(&self_type));
     out.typed(path.then("type"), SlotClass::DeclaredType, base.clone());
+    if block.attributes.can_rewrite() {
+        out.text(path.then("expanded"), SlotClass::Library, "true");
+    }
     generics(&scope, node, &path, out);
     if stated {
         out.typed(

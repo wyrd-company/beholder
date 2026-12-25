@@ -866,6 +866,13 @@ impl<'a> World<'a> {
                             GapReason::ExternalNames,
                             &format!("{package}.{name}"),
                         ),
+                        // The method `Error` has no declaration to list.
+                        Named::Predeclared("error") => self.gap(
+                            self.packages[self.entities[id].package].module,
+                            &self.entities[id].path,
+                            GapReason::ExternalNames,
+                            "error",
+                        ),
                         _ => {}
                     }
                 }
