@@ -29,6 +29,16 @@ tasks:
     cmds:
       - cargo test -p beholder-semantic-oracle -p beholder-semantic-oracle-cli --locked
 
+  test:api-pairs:
+    desc: Check with the compilers that each API change pair breaks its consumer or does not
+    summary: |
+      Compiles the consumer of every pair in
+      crates/beholder/tests/fixtures/api-pairs.toml against the library before
+      and after the change. Needs rustc, go, tsc and python3. ARGS passes
+      options, such as `--language rust`.
+    cmds:
+      - python3 scripts/check-api-pairs.py {{.ARGS}}
+
   fixtures:init:
     desc: Check out the fixture corpus submodule at fixtures/
     summary: |
@@ -89,6 +99,19 @@ tasks:
     cmds:
       - >-
           cargo run -q --locked --manifest-path {{shellQuote (joinPath .ROOT_DIR "Cargo.toml")}} -p beholder-semantic-oracle-cli -- audit {{shellQuote .PROJECT}} {{range $report := splitList " " (.REPORTS | default "")}}{{if $report}}--report {{shellQuote $report}} {{end}}{{end}}
+
+  semantic-oracle:observe:
+    desc: Grade the public API that the Beholder library states for a project
+    summary: |
+      Observes PROJECT with `beholder::api::snapshot` in CONTEXT, and evaluates
+      the observations against its dataset. A language with no extractor reports
+      every fact as unsupported.
+    dir: '{{.USER_WORKING_DIR}}'
+    requires:
+      vars: [PROJECT, CONTEXT]
+    cmds:
+      - >-
+          cargo run -q --locked --manifest-path {{shellQuote (joinPath .ROOT_DIR "Cargo.toml")}} -p beholder-semantic-oracle-cli -- evaluate {{shellQuote .PROJECT}} --context {{shellQuote .CONTEXT}} --beholder
 
   semantic-oracle:report:rust:
     desc: Write a Rust compiler report from rustdoc JSON and a generated auto-trait probe

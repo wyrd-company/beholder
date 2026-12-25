@@ -218,7 +218,15 @@ impl<'a> World<'a> {
         let crate_index = self.modules[module].crate_index;
         let cfg = &self.crates[crate_index].layout.cfg;
         let owner = self.entities[self.modules[module].entity].path.clone();
-        for (node, attributes) in with_attributes(source, children(container), cfg) {
+        for (node, attributes) in attributed(source, children(container), cfg) {
+            if !attributes.enabled(cfg) {
+                if node.child_by_field_name("name").is_some() || node.kind() == "use_declaration" {
+                    for option in attributes.unset_options(cfg) {
+                        self.gap(crate_index, &owner, GapReason::UnsetOption, &option);
+                    }
+                }
+                continue;
+            }
             self.read_item(sources, module, source, node, attributes, place, &owner);
         }
     }
@@ -787,7 +795,11 @@ impl<'a> World<'a> {
     /// path's first segment is the name the crate has in the crate that wrote it.
     pub fn external_key(&self, from: usize, path: &str) -> EntityKey {
         let krate = path.split("::").next().unwrap_or(path);
-        let dependency = self.crates[from].layout.dependencies.get(krate);
+        let dependency = self.crates[from]
+            .layout
+            .dependencies
+            .get(krate)
+            .filter(|_| !super::standard::CRATES.contains(&krate));
         EntityKey {
             distribution: dependency.map_or_else(|| krate.to_owned(), |d| d.name.clone()),
             version: dependency
@@ -816,6 +828,17 @@ pub(super) fn with_attributes<'t>(
     nodes: Vec<Node<'t>>,
     cfg: &BTreeSet<String>,
 ) -> Vec<(Node<'t>, Attributes)> {
+    let mut out = attributed(source, nodes, cfg);
+    out.retain(|(_, attributes)| attributes.enabled(cfg));
+    out
+}
+
+/// Each node with the attributes before it.
+fn attributed<'t>(
+    source: &Source<'_>,
+    nodes: Vec<Node<'t>>,
+    cfg: &BTreeSet<String>,
+) -> Vec<(Node<'t>, Attributes)> {
     let mut out = Vec::new();
     let mut pending = Attributes::default();
     for node in nodes {
@@ -834,10 +857,7 @@ pub(super) fn with_attributes<'t>(
             // A tuple field's visibility comes between its attributes and its type.
             "visibility_modifier" => out.push((node, Attributes::default())),
             _ => {
-                let attributes = std::mem::take(&mut pending);
-                if attributes.enabled(cfg) {
-                    out.push((node, attributes));
-                }
+                out.push((node, std::mem::take(&mut pending)));
             }
         }
     }

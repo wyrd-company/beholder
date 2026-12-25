@@ -2,7 +2,8 @@
 //!
 //! [`snapshot`] states the members that a consumer of a distribution can name and
 //! the signature of each one, in one context. [`compare`] pairs the members of two
-//! snapshots and reports the differences as facts.
+//! snapshots and reports the differences as facts. [`assess`] judges each difference by
+//! its language's rules.
 //!
 //! The library reads syntax. It says what it cannot state instead of guessing: a
 //! slot with [`Evidence::Unknown`] is one that the declaration has and that syntax
@@ -12,7 +13,43 @@
 //!
 //! Reading a declaration's type needs the language's own type grammar, so each
 //! language has an extractor here. Everything after extraction is one code path.
+//!
+//! # Example
+//!
+//! ```
+//! use beholder::api::{
+//!     assess, snapshot, ApiSnapshot, ContextSpec, DistributionKey, DistributionSpec, Layout,
+//!     RustCrate,
+//! };
+//! use beholder::walk::SourceFile;
+//!
+//! fn at(revision: &str, source: &str) -> ApiSnapshot {
+//!     let files = [SourceFile {
+//!         path: "src/lib.rs".to_owned(),
+//!         contents: source.to_owned(),
+//!     }];
+//!     let analysis = beholder::analysis::run(&files, &beholder::Config::default());
+//!     let context = ContextSpec {
+//!         id: "default".into(),
+//!         revision: revision.to_owned(),
+//!         distributions: vec![DistributionSpec {
+//!             key: DistributionKey::new("shapes", None),
+//!             layout: Layout::Rust(RustCrate::new("shapes", "src/lib.rs")),
+//!         }],
+//!     };
+//!     snapshot(&analysis, &context)
+//! }
+//!
+//! let assessment = assess(
+//!     &at("1.0.0", "pub fn area(side: u32) -> u32 { side * side }"),
+//!     &at("1.1.0", "pub fn area(side: u32) -> u64 { u64::from(side * side) }"),
+//! );
+//! assert!(assessment.is_known_break());
+//! // What a result with no known break does not cover.
+//! assert!(!assessment.distributions[0].limits.is_empty());
+//! ```
 
+mod assess;
 mod compare;
 mod go;
 mod rust;
@@ -27,6 +64,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Analysis;
 
+pub use assess::{assess, Assessment, DistributionAssessment, Judgement, Limit, Outcome, Verdict};
 pub use compare::{compare, ApiChange, ApiDelta, DistributionDelta, Presence};
 pub use go::{go_target_tags, GoModule};
 pub use rust::{rust_target_cfg, Edition, RustCrate};
@@ -408,8 +446,9 @@ pub struct ApiMember {
     /// Every path by which a consumer names the member, sorted.
     pub paths: Vec<String>,
     pub access: Access,
-    /// The member's signatures. Empty for a member that has none: a module, a macro
-    /// or an entity of another distribution that a re-export names.
+    /// The member's signatures. Empty for an entity of another distribution that a
+    /// re-export names. Several when several declarations have the member's path, such
+    /// as one method in implementations for two instances of a type.
     pub signatures: Vec<Signature>,
 }
 
@@ -419,6 +458,9 @@ pub struct ApiMember {
 pub enum GapReason {
     /// A macro or an attribute writes declarations when the compiler expands it.
     Expansion,
+    /// A build option that the context does not set disables a declaration. The compiler
+    /// does not set it by itself, and a build script can.
+    UnsetOption,
     /// The analysis does not hold the source of a file the distribution needs.
     MissingSource,
     /// The library has no extractor for the language.

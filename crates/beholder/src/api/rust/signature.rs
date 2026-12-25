@@ -25,6 +25,15 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
         SlotClass::Library,
         entity.language_kind,
     );
+    let is_hidden = std::iter::successors(Some(id), |&id| world.entities[id].parent).any(|id| {
+        world.entities[id]
+            .attributes
+            .named("doc")
+            .any(|doc| doc.arguments.iter().any(|a| a.path == "hidden"))
+    });
+    if is_hidden {
+        out.text(SlotPath::part("hidden"), SlotClass::Library, "true");
+    }
     let mut scope = Scope::new(world, entity.module, source);
     if let Some(index) = entity.implementation {
         implementation(world, index, &mut scope, &mut out);
@@ -126,6 +135,11 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
         }
         EntityKind::Constant => constant(world, id, &scope, node, &mut out),
         EntityKind::EnumMember => {
+            out.text(
+                SlotPath::part("non-exhaustive"),
+                SlotClass::Library,
+                entity.attributes.has("non_exhaustive").to_string(),
+            );
             if let Some(owner) = entity.parent {
                 variant(world, owner, id, &mut out);
             }

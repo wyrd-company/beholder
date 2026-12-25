@@ -73,7 +73,7 @@ Phase 1 is per file and depends only on that file's path and content. Phase 2 is
 
 The public API of a distribution, and what changed in it.
 
-`snapshot` states the members that a consumer of a distribution can name and the signature of each one, in one context. `compare` pairs the members of two snapshots and reports the differences as facts.
+`snapshot` states the members that a consumer of a distribution can name and the signature of each one, in one context. `compare` pairs the members of two snapshots and reports the differences as facts. `assess` judges each difference by its language's rules.
 
 The library reads syntax. It says what it cannot state instead of guessing: a slot with `Evidence::Unknown` is one that the declaration has and that syntax does not give, such as an inferred return type or a Rust auto trait, and a `Gap` is a place where members can exist that the snapshot does not list, such as the expansion of a macro.
 
@@ -158,9 +158,10 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | field | `ApiMember.kind: EntityKind` |  |
 | field | `ApiMember.paths: Vec<String>` | Every path by which a consumer names the member, sorted. |
 | field | `ApiMember.access: Access` |  |
-| field | `ApiMember.signatures: Vec<Signature>` | The member's signatures. Empty for a member that has none: a module, a macro or an entity of another distribution that a re-export names. |
+| field | `ApiMember.signatures: Vec<Signature>` | The member's signatures. Empty for an entity of another distribution that a re-export names. Several when several declarations have the member's path, such as one method in implementations for two instances of a type. |
 | enum | `pub enum GapReason` | Why members can exist that a snapshot does not list. |
 | variant | `GapReason::Expansion` | A macro or an attribute writes declarations when the compiler expands it. |
+| variant | `GapReason::UnsetOption` | A build option that the context does not set disables a declaration. The compiler does not set it by itself, and a build script can. |
 | variant | `GapReason::MissingSource` | The analysis does not hold the source of a file the distribution needs. |
 | variant | `GapReason::UnsupportedLanguage` | The library has no extractor for the language. |
 | variant | `GapReason::ParseError` | The file does not parse. |
@@ -185,6 +186,34 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | variant | `ApiObservation::PublicApiMember {distribution: &'s DistributionKey, entity: &'s EntityKey, path: &'s str, access: Access,}` |  |
 | variant | `ApiObservation::Signature {distribution: &'s DistributionKey, entity: &'s EntityKey, slot: &'s SlotPath, class: SlotClass, value: &'s Value,}` |  |
 | method | `ApiSnapshot::observations(&self) -> Vec<ApiObservation<'_>>` | Every member path and every slot the snapshot states. An unknown slot states nothing, so it is not here. |
+| enum | `pub enum Verdict` | What a change does to a consumer. |
+| variant | `Verdict::Compatible` | Every consumer that the ecosystem's conventions cover still compiles. |
+| variant | `Verdict::Unknown` | The change can break a consumer, and what a snapshot states does not decide. |
+| variant | `Verdict::Breaking` | A consumer exists that the change breaks. |
+| struct | `pub struct Judgement` | One change with its verdict. |
+| field | `Judgement.change: ApiChange` |  |
+| field | `Judgement.verdict: Verdict` |  |
+| field | `Judgement.reason: String` | Why, for a person who reads the result. |
+| enum | `pub enum Outcome` | What a comparison of one distribution proves. |
+| variant | `Outcome::KnownBreak` |  |
+| variant | `Outcome::NoKnownBreak` | Nothing the comparison sees breaks a consumer. The limits say what it does not see. |
+| enum | `pub enum Limit` | Something that a break can hide behind. |
+| variant | `Limit::UnknownSlots {slot: String, count: usize}` | Slots that the library cannot compare, by what they state, such as `auto-traits`. |
+| variant | `Limit::UndecidedChanges {count: usize}` | Changes whose effect the library cannot decide. |
+| variant | `Limit::Gap {gap: Gap}` | A place where a snapshot can lack members. |
+| variant | `Limit::NotCompared {reason: String}` | The two snapshots do not both hold the distribution. |
+| variant | `Limit::Convention {reason: String}` | A break that this check never reports, because the signature design accepts missing it or the ecosystem does not count it. |
+| struct | `pub struct DistributionAssessment` | What a comparison of one distribution means for its consumers. |
+| field | `DistributionAssessment.name: String` |  |
+| field | `DistributionAssessment.language: String` |  |
+| field | `DistributionAssessment.outcome: Outcome` |  |
+| field | `DistributionAssessment.judgements: Vec<Judgement>` | Every change, the breaking ones first. |
+| field | `DistributionAssessment.limits: Vec<Limit>` | What the outcome does not cover. |
+| struct | `pub struct Assessment` | A comparison with the verdict on each change. |
+| field | `Assessment.delta: ApiDelta` |  |
+| field | `Assessment.distributions: Vec<DistributionAssessment>` |  |
+| method | `Assessment::is_known_break(&self) -> bool` | Whether any distribution has a change that breaks a consumer. |
+| fn | `pub fn assess(before: &ApiSnapshot, after: &ApiSnapshot) -> Assessment` | Compare two snapshots of one context, and judge each change by the rules of its language. |
 | enum | `pub enum ApiChange` | One difference between two snapshots. It states a fact and does not judge it. `member` is the entity's key in the snapshot before, except for a member that only the snapshot after has. |
 | variant | `ApiChange::MemberAdded {member: ApiMember,}` |  |
 | variant | `ApiChange::MemberRemoved {member: ApiMember,}` |  |
@@ -236,7 +265,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | field | `RustCrate.cfg: BTreeSet<String>` | Every option that is set, as `rustc --cfg` spells it: `unix`, `test`, `feature="serde"`. An option that is not here is not set, so this includes what the target sets (`rust_target_cfg`) and what a build script sets. |
 | field | `RustCrate.dependencies: BTreeMap<String, DistributionKey>` | The distribution of each dependency, by the name the crate uses for it. |
 | method | `RustCrate::new(name: impl Into<String>, root: impl Into<String>) -> Self` | A 2021 edition crate with no dependencies, for `x86_64-unknown-linux-gnu`. |
-| fn | `pub fn rust_target_cfg(triple: &str) -> BTreeSet<String>` | The options that a target triple sets, for the common targets. |
+| fn | `pub fn rust_target_cfg(triple: &str) -> BTreeSet<String>` | The options that a target triple sets, for the common targets, with the default processor and panic strategy. |
 | struct | `pub struct TypeText(pub Term)` | A type in canonical spelling. Its `Display`(fmt::Display) form writes each name as `@{path}`, and a name the library could not resolve as `@?{name}`. |
 | enum | `pub enum Term` | One part of a `TypeText`. |
 | variant | `Term::Text(String)` | Syntax, a primitive, a literal or a label. |
@@ -442,7 +471,7 @@ JSONL is the primary format. One record per line, stably sorted, with repo-relat
 
 The language metadata table.
 
-Language support is data. A language is an entry in `LANGUAGES` plus a directory of tree-sitter query files. Nothing in this crate branches on which language it is looking at, and no language has a code path of its own.
+Language support is data. A language is an entry in `LANGUAGES` plus a directory of tree-sitter query files. Nothing outside `crate::api` branches on which language it is looking at, and no language has a code path of its own there.
 
 See `docs/adding-a-language.md` for the exact set of files a new language contributes.
 

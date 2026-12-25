@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use beholder::api::{
-    compare, snapshot, ApiChange, ApiMember, ApiObservation, ApiSnapshot, ContextSpec,
-    DistributionKey, DistributionSpec, Edition, EntityKind, Evidence, GapReason, Layout, Presence,
-    RustCrate, SlotClass,
+    assess, compare, snapshot, ApiChange, ApiMember, ApiObservation, ApiSnapshot, ContextSpec,
+    DistributionKey, DistributionSpec, Edition, EntityKind, Evidence, GapReason, Layout, Limit,
+    Presence, RustCrate, SlotClass,
 };
 use beholder::walk::SourceFile;
 
@@ -403,6 +403,27 @@ pub fn f<T: Debug, P: std::ops::DerefMut>(c: Cell<T>, w: &mut fmt::Formatter, p:
 }
 
 #[test]
+fn an_option_that_a_build_script_can_set_is_a_gap() {
+    let text = "#[cfg(all(unix, from_build))]\npub fn a() {}\n#[cfg(windows)]\npub fn b() {}\n#[cfg(all(windows, from_build))]\npub fn c() {}\n";
+    let unset = lib(text);
+    let gaps: Vec<(GapReason, &str)> = unset.distributions[0]
+        .gaps
+        .iter()
+        .map(|g| (g.reason, g.detail.as_str()))
+        .collect();
+    assert_eq!(gaps, [(GapReason::UnsetOption, "from_build")]);
+    let mut layout = RustCrate::new("demo", "src/lib.rs");
+    layout.cfg.insert("from_build".to_owned());
+    let set = snap(&[("src/lib.rs", text)], layout);
+    assert_eq!(paths(&set), ["demo", "demo::a"]);
+    assert!(set.distributions[0].gaps.is_empty());
+
+    // What the option disables is not proven to be gone.
+    let before = lib("pub fn a() {}\n");
+    assert!(!assess(&before, &unset).is_known_break());
+}
+
+#[test]
 fn a_proc_macro_crate_exports_its_macros() {
     let snapshot = snap(
         &[(
@@ -537,4 +558,51 @@ fn a_distribution_or_context_in_one_snapshot_is_reported_without_members() {
     let delta = compare(&one, &other);
     assert_eq!(delta.unpaired_contexts.len(), 2);
     assert!(delta.distributions.is_empty());
+}
+
+#[test]
+fn a_language_with_no_extractor_states_that_and_proves_nothing() {
+    let analysis = beholder::analysis::run(
+        &sources(&[("lib.py", "def f(a): return a\n")]),
+        &beholder::Config::default(),
+    );
+    let spec = ContextSpec {
+        id: "default".into(),
+        revision: "r".to_owned(),
+        distributions: vec![DistributionSpec {
+            key: DistributionKey::new("lib", None),
+            layout: Layout::Unsupported {
+                language: "python".to_owned(),
+            },
+        }],
+    };
+    let snapshot = snapshot(&analysis, &spec);
+    let api = &snapshot.distributions[0];
+    assert!(api.members.is_empty());
+    assert_eq!(api.gaps[0].reason, GapReason::UnsupportedLanguage);
+    let assessment = assess(&snapshot, &snapshot);
+    assert!(!assessment.is_known_break());
+    assert!(matches!(
+        assessment.distributions[0].limits.as_slice(),
+        [Limit::Gap { .. }]
+    ));
+}
+
+/// An analysis read back from a store holds results and no source.
+#[test]
+fn an_analysis_without_source_has_a_gap_and_no_members() {
+    let mut analysis = beholder::analysis::run(
+        &sources(&[("src/lib.rs", "pub fn f() {}\n")]),
+        &beholder::Config::default(),
+    );
+    analysis.sources.clear();
+    let layout = RustCrate::new("demo", "src/lib.rs");
+    let without = snapshot(&analysis, &context(vec![("demo", None, layout)]));
+    assert!(without.distributions[0].members.is_empty());
+    assert_eq!(
+        without.distributions[0].gaps[0].reason,
+        GapReason::MissingSource
+    );
+    let assessment = assess(&lib("pub fn f() {}\n"), &without);
+    assert!(!assessment.is_known_break());
 }

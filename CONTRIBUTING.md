@@ -51,6 +51,7 @@ task docs:generate          # Regenerate CLI and Rust library reference pages in
 task lint                   # Run formatting checks, clippy, cargo-deny, rumdl, ryl, and workflow/script lints
 task test                   # Run the full Cargo workspace test suite
 task test:npm               # Run the npm launcher test suite
+task test:api-pairs         # Check with compilers that each API change pair breaks its consumer or does not
 task test:oracle-schema     # Validate semantic-oracle schemas, examples, and CLI tests
 task test:action            # Exercise the GitHub Action shell helpers
 task release:check          # Run version consistency and packaging dry runs

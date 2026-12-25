@@ -83,10 +83,17 @@ impl<'w, 'a> Scope<'w, 'a> {
     /// implementation from those of an item in it.
     pub fn bind(&mut self, item: Node<'_>, level: &str) {
         let first = self.binders.len();
-        for (index, name) in parameter_names(self.source, item).into_iter().enumerate() {
+        // Lifetimes count on their own, so that adding one moves no type parameter.
+        let mut counts = [0, 0];
+        for name in parameter_names(self.source, item) {
+            let is_lifetime = name.starts_with('\'');
+            let count = &mut counts[usize::from(is_lifetime)];
+            let mark = if is_lifetime { "'" } else { "" };
+            let position = format!("{level}.{mark}{count}");
+            *count += 1;
             self.binders.push(Binder {
                 name,
-                position: format!("{level}.{index}"),
+                position,
                 bounds: Vec::new(),
             });
         }

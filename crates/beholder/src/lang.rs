@@ -1,8 +1,8 @@
 //! The language metadata table.
 //!
 //! Language support is data. A language is an entry in [`LANGUAGES`] plus a
-//! directory of tree-sitter query files. Nothing in this crate branches on which
-//! language it is looking at, and no language has a code path of its own.
+//! directory of tree-sitter query files. Nothing outside [`crate::api`] branches on
+//! which language it is looking at, and no language has a code path of its own there.
 //!
 //! See `docs/adding-a-language.md` for the exact set of files a new language
 //! contributes.

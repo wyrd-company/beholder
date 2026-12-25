@@ -8,8 +8,8 @@
 use std::collections::BTreeMap;
 
 use beholder::api::{
-    compare, snapshot, ApiChange, ApiDelta, ApiSnapshot, ContextSpec, DistributionKey,
-    DistributionSpec, Edition, GoModule, Layout, RustCrate, TypeScriptPackage,
+    assess, compare, snapshot, ApiChange, ApiDelta, ApiSnapshot, ContextSpec, DistributionKey,
+    DistributionSpec, Edition, GoModule, Layout, Outcome, RustCrate, TypeScriptPackage, Verdict,
 };
 use beholder::walk::SourceFile;
 use serde::Deserialize;
@@ -25,10 +25,14 @@ struct Pair {
     language: String,
     before: String,
     after: String,
+    /// Whether the change breaks the consumer.
+    breaks: bool,
+    /// Whether the library proves a break.
+    verdict: Option<Outcome>,
     /// Whether the signature contract states a different fact, with a source for
-    /// every slot.
-    compare: String,
-    /// The changes the library reports.
+    /// every slot. Only the pairs of the signature design state it, with the
+    /// changes that the library reports.
+    compare: Option<String>,
     #[serde(default)]
     changes: Vec<String>,
     /// The slots the library cannot compare.
@@ -124,12 +128,15 @@ fn compare_reports_what_changed() {
         else {
             continue;
         };
+        let Some(expected) = &pair.compare else {
+            continue;
+        };
         compared += 1;
         let (changes, unknown) = changes(&compare(&before, &after));
         if changes != pair.changes || unknown != pair.unknown {
             wrong.push(format!(
                 "{}:{} ({})\nchanges = {changes:#?}\nunknown = {unknown:#?}",
-                pair.language, pair.id, pair.compare
+                pair.language, pair.id, expected
             ));
         }
         let (changes, _) = self::changes(&compare(&before, &before));
@@ -137,4 +144,70 @@ fn compare_reports_what_changed() {
     }
     assert!(compared > 0);
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+}
+
+/// The library says "breaking" only for a change that breaks the consumer, and a
+/// comparison that it decides in full only for one that does not.
+#[test]
+fn a_verdict_agrees_with_the_consumer() {
+    let pairs: Pairs = toml::from_str(include_str!("fixtures/api-pairs.toml")).unwrap();
+    let mut wrong = Vec::new();
+    let mut judged = 0;
+    for pair in &pairs.pair {
+        let (Some(before), Some(after)) = (snap(pair, &pair.before), snap(pair, &pair.after))
+        else {
+            continue;
+        };
+        judged += 1;
+        let assessment = assess(&before, &after);
+        let [distribution] = assessment.distributions.as_slice() else {
+            panic!("{}: one distribution", pair.id);
+        };
+        let undecided = distribution
+            .judgements
+            .iter()
+            .any(|j| j.verdict == Verdict::Unknown);
+        let is_known_break = distribution.outcome == Outcome::KnownBreak;
+        let false_break = is_known_break && !pair.breaks;
+        let false_clear = !is_known_break && !undecided && pair.breaks;
+        if false_break || false_clear || pair.verdict != Some(distribution.outcome) {
+            let judgements: Vec<String> = distribution
+                .judgements
+                .iter()
+                .map(|j| {
+                    let delta = ApiDelta {
+                        distributions: vec![],
+                        ..assessment.delta.clone()
+                    };
+                    let mut one = assessment.delta.distributions[0].clone();
+                    one.changes = vec![j.change.clone()];
+                    let (changes, unknown) = changes(&ApiDelta {
+                        distributions: vec![one],
+                        ..delta
+                    });
+                    format!(
+                        "  {:?} {}: {}",
+                        j.verdict,
+                        [changes, unknown].concat().join(""),
+                        j.reason
+                    )
+                })
+                .collect();
+            wrong.push(format!(
+                "{}{}:{} breaks={} outcome={:?}\n{}",
+                if false_break || false_clear {
+                    "WRONG "
+                } else {
+                    ""
+                },
+                pair.language,
+                pair.id,
+                pair.breaks,
+                distribution.outcome,
+                judgements.join("\n")
+            ));
+        }
+    }
+    assert!(judged > 0);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

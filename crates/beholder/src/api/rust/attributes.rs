@@ -17,6 +17,42 @@ impl Meta {
         meta(&mut tokens)
     }
 
+    /// The options of a `cfg` predicate that no compiler sets by itself, and that the
+    /// context does not set. A build script can set one.
+    pub fn unset_options(&self, cfg: &BTreeSet<String>) -> Vec<String> {
+        const KNOWN: &[&str] = &[
+            "debug_assertions",
+            "doc",
+            "doctest",
+            "false",
+            "feature",
+            "fmt_debug",
+            "miri",
+            "overflow_checks",
+            "panic",
+            "proc_macro",
+            "relocation_model",
+            "sanitize",
+            "test",
+            "true",
+            "ub_checks",
+            "unix",
+            "version",
+            "windows",
+        ];
+        match self.path.as_str() {
+            "all" | "any" | "not" => self
+                .arguments
+                .iter()
+                .flat_map(|a| a.unset_options(cfg))
+                .collect(),
+            name if KNOWN.contains(&name) || name.starts_with("target_") || self.holds(cfg) => {
+                Vec::new()
+            }
+            name => vec![name.to_owned()],
+        }
+    }
+
     /// Whether a `cfg` predicate holds.
     pub fn holds(&self, cfg: &BTreeSet<String>) -> bool {
         let mut arguments = self.arguments.iter();
@@ -124,6 +160,22 @@ impl Attributes {
     pub fn enabled(&self, cfg: &BTreeSet<String>) -> bool {
         self.named("cfg")
             .all(|a| a.arguments.iter().all(|p| p.holds(cfg)))
+    }
+
+    /// The options that a build script could set to enable a disabled item.
+    pub fn unset_options(&self, cfg: &BTreeSet<String>) -> Vec<String> {
+        let unset: Vec<String> = self
+            .named("cfg")
+            .flat_map(|a| &a.arguments)
+            .flat_map(|p| p.unset_options(cfg))
+            .collect();
+        let mut all = cfg.clone();
+        all.extend(unset.iter().cloned());
+        if self.enabled(&all) {
+            unset
+        } else {
+            Vec::new()
+        }
     }
 
     pub fn named<'s>(&'s self, name: &'s str) -> impl Iterator<Item = &'s Meta> {

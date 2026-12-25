@@ -1,0 +1,364 @@
+//! What breaks a TypeScript consumer that compiles with `strict`.
+//!
+//! TypeScript compares types by structure, so a changed type is proven to break only
+//! where both sides are unions of primitives and literals.
+
+use std::collections::BTreeSet;
+
+use super::super::{ApiMember, EntityKind, Term, TypeText, Value};
+use super::{
+    breaking, compatible, items, text_of, unknown, Changed, Context, Judged, Side, OPEN_TYPE,
+};
+
+pub(super) const CONVENTIONS: &[&str] = &[
+    "A new class member can collide with one that a consumer's subclass declares. TypeScript packages do not count it as a break.",
+    "A type that the compiler infers is not compared, unless an annotation states it.",
+    "The verdicts hold for a consumer that compiles with `strict`.",
+];
+
+/// Standard library interfaces that are no alias.
+pub(super) fn is_nominal(path: &str) -> bool {
+    const ALIASES: &[&str] = &[
+        "Awaited",
+        "ConstructorParameters",
+        "Exclude",
+        "Extract",
+        "InstanceType",
+        "NoInfer",
+        "NonNullable",
+        "Omit",
+        "OmitThisParameter",
+        "Parameters",
+        "Partial",
+        "Pick",
+        "PropertyKey",
+        "Readonly",
+        "Record",
+        "Required",
+        "ReturnType",
+        "ThisParameterType",
+        "ArrayBufferLike",
+        "EventListener",
+    ];
+    path.strip_prefix("typescript/lib/")
+        .and_then(|rest| rest.rsplit_once('#'))
+        .is_some_and(|(_, name)| !ALIASES.contains(&name))
+}
+
+pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
+    let kind = text_of(parent, "language-kind").unwrap_or_default();
+    let is_optional = text_of(member, "modifiers[optional]").is_some();
+    let is_abstract = text_of(member, "modifiers[abstract]").is_some();
+    match kind.as_str() {
+        "interface" if is_optional => compatible("The new member is optional."),
+        "interface" => breaking("An object that a consumer writes lacks the new member."),
+        "class" if is_abstract && !is_optional => {
+            breaking("A subclass that a consumer writes lacks the new member.")
+        }
+        "enum" | "const-enum" => {
+            breaking("A record that lists every member of the enum lacks the new one.")
+        }
+        _ => compatible("A new name takes nothing away."),
+    }
+}
+
+/// Whether a consumer writes values of the type that holds a member, reads them, or
+/// both.
+fn is_interface_member(context: &Context<'_>, member: &ApiMember) -> bool {
+    context
+        .owner(member, Side::Before)
+        .and_then(|owner| text_of(owner, "language-kind"))
+        .as_deref()
+        == Some("interface")
+}
+
+pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    let root = changed.slot.root();
+    // With several signatures, a change to one can be another overload's.
+    let is_overloaded = |list: &str| {
+        [changed.before, changed.after]
+            .iter()
+            .any(|m| super::slots(m).any(|s| s.path.to_string().starts_with(&format!("{list}[1]"))))
+    };
+    match root {
+        "overloads" | "index-signatures" | "construct-signatures" => {
+            unknown("Another signature can accept the call.")
+        }
+        "constructors" | "call-signatures" if is_overloaded(root) => {
+            unknown("Another signature can accept the call.")
+        }
+        "constructors" | "call-signatures" | "parameters" | "returns" => {
+            // Every slot of one side can be absent when the function has overloads
+            // on the other.
+            if root != "constructors" && is_overloaded("overloads") {
+                return unknown("The function has several signatures on one side.");
+            }
+            signature(context, changed)
+        }
+        "type-parameters" => type_parameter(changed),
+        "bases" if changed.added() => compatible("The type has one more base."),
+        "bases" => unknown("The type has another structure only where a member changes."),
+        "modifiers" => modifier(context, changed),
+        "get" | "set" => {
+            if changed.removed() {
+                breaking(if root == "get" {
+                    "A consumer cannot read the property."
+                } else {
+                    "A consumer cannot write the property."
+                })
+            } else if changed.added() {
+                compatible("A consumer can do more with the property.")
+            } else if root == "get" {
+                produced(context, changed)
+            } else {
+                accepted(context, changed)
+            }
+        }
+        "type" => match changed.before.kind {
+            EntityKind::Field => field(context, changed),
+            EntityKind::Variable => produced(context, changed),
+            _ => both(context, changed),
+        },
+        "value" => unknown("A consumer that depends on the value sees another one."),
+        "private-fields" => unknown("An object of the same structure is not the class."),
+        "language-kind" => unknown("The declaration has another form."),
+        _ => unknown("The library has no rule for this part of a signature."),
+    }
+}
+
+fn signature(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    let leaf = changed.slot.leaf();
+    // A consumer can write an object with the call signature too.
+    let is_written = changed.slot.root() == "call-signatures";
+    let Some((entry, old, new)) = changed.entry("parameters") else {
+        return match leaf {
+            "returns" if changed.added() || changed.removed() => {
+                unknown("One side infers the type.")
+            }
+            "returns" if is_written => both(context, changed),
+            "returns" => produced(context, changed),
+            "access" => {
+                let rank = |value: Option<&Value>| match value.map(ToString::to_string).as_deref() {
+                    None => 0,
+                    Some("protected") => 1,
+                    _ => 2,
+                };
+                if rank(changed.new) > rank(changed.old) {
+                    breaking("A consumer cannot call the constructor.")
+                } else {
+                    compatible("More consumers can call the constructor.")
+                }
+            }
+            _ => unknown("The signature has another form."),
+        };
+    };
+    if !old {
+        let mode = text_of(changed.after, &format!("{entry}.mode"));
+        return if matches!(mode.as_deref(), Some("optional" | "rest")) {
+            compatible("A call can leave the new parameter out.")
+        } else {
+            breaking("A call lacks the new parameter.")
+        };
+    }
+    if !new {
+        return if text_of(changed.after, "parameters[0].mode").as_deref() == Some("rest") {
+            unknown("A rest parameter can take the argument.")
+        } else {
+            breaking("A call passes a parameter that the function does not take.")
+        };
+    }
+    match leaf {
+        "name" => compatible("A caller does not name parameters."),
+        "mode" => {
+            let mode = |value: Option<&Value>| value.map(ToString::to_string).unwrap_or_default();
+            match (mode(changed.old).as_str(), mode(changed.new).as_str()) {
+                ("", "optional") => compatible("A call can leave the parameter out."),
+                ("optional", "") => breaking("A call that leaves the parameter out lacks it."),
+                _ => unknown("The parameter has another form."),
+            }
+        }
+        "type" if changed.added() || changed.removed() => unknown("One side infers the type."),
+        "type" if is_written => both(context, changed),
+        "type" => accepted(context, changed),
+        _ => unknown("The parameter has another form."),
+    }
+}
+
+fn type_parameter(changed: &Changed<'_>) -> Judged {
+    let Some((entry, old, new)) = changed.entry("type-parameters") else {
+        return unknown("The type parameter has no position.");
+    };
+    let is_function = changed.before.kind == EntityKind::Callable;
+    if !old {
+        return if text_of(changed.after, &format!("{entry}.default")).is_some() {
+            compatible("The type parameter has a default.")
+        } else if is_function {
+            unknown("The compiler can infer the new parameter.")
+        } else {
+            breaking("A consumer that names the type lacks an argument.")
+        };
+    }
+    if !new {
+        return breaking("A consumer that writes the argument passes too many.");
+    }
+    match changed.slot.leaf() {
+        "bounds" if changed.added() => {
+            let bound = changed.new.map(ToString::to_string).unwrap_or_default();
+            if matches!(bound.as_str(), "any" | "unknown" | "{}") {
+                unknown("Almost every type satisfies the constraint.")
+            } else {
+                breaking("A type that a consumer uses does not satisfy the constraint.")
+            }
+        }
+        "bounds" if changed.removed() => compatible("Every type satisfies the constraint."),
+        "default" if changed.added() => compatible("The argument can be left out."),
+        "default" if changed.removed() => breaking("A consumer that uses the default lacks it."),
+        _ => unknown("The type parameter has another form."),
+    }
+}
+
+fn modifier(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    let name = changed
+        .old
+        .or(changed.new)
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    match (name.as_str(), changed.added()) {
+        ("optional", true) => breaking("A consumer that reads the member can find `undefined`."),
+        ("optional", false) if is_interface_member(context, changed.before) => {
+            breaking("An object that a consumer writes can lack the member.")
+        }
+        ("optional", false) => unknown("A subclass can lack the member."),
+        ("readonly", true) => breaking("A consumer cannot write the member."),
+        ("readonly", false) => compatible("A consumer can write the member."),
+        ("abstract", true) => breaking("A consumer must write a subclass that has the member."),
+        ("abstract", false) => compatible("A consumer can use the class as it is."),
+        _ => unknown("The modifier has no rule."),
+    }
+}
+
+/// Whether every value of one type is a value of another.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Fits {
+    Yes,
+    No,
+    Open,
+}
+
+/// The types that no declaration can stand for.
+fn is_atom(text: &str) -> bool {
+    matches!(
+        text,
+        "string"
+            | "number"
+            | "boolean"
+            | "bigint"
+            | "symbol"
+            | "undefined"
+            | "null"
+            | "true"
+            | "false"
+    ) || text.starts_with('"')
+        || text.parse::<f64>().is_ok()
+}
+
+fn fits(from: &BTreeSet<String>, to: &BTreeSet<String>) -> Fits {
+    if to.contains("any") || to.contains("unknown") || from.contains("any") {
+        return Fits::Yes;
+    }
+    let one = |item: &String| -> Fits {
+        let general = if item.starts_with('"') {
+            Some("string")
+        } else if item == "true" || item == "false" {
+            Some("boolean")
+        } else if item.parse::<f64>().is_ok() {
+            Some("number")
+        } else {
+            None
+        };
+        let covers_boolean = item == "boolean" && to.contains("true") && to.contains("false");
+        if item == "never"
+            || to.contains(item)
+            || general.is_some_and(|g| to.contains(g))
+            || covers_boolean
+        {
+            Fits::Yes
+        } else if is_atom(item) && to.iter().all(|t| is_atom(t) || t == "never") {
+            Fits::No
+        } else {
+            Fits::Open
+        }
+    };
+    let all: Vec<Fits> = from.iter().map(one).collect();
+    if all.contains(&Fits::No) {
+        Fits::No
+    } else if all.contains(&Fits::Open) {
+        Fits::Open
+    } else {
+        Fits::Yes
+    }
+}
+
+/// Whether a value of the type before fits the type after, and the reverse.
+fn relation(context: &Context<'_>, changed: &Changed<'_>) -> Option<(Fits, Fits)> {
+    let union = |side: Side| -> Option<BTreeSet<String>> {
+        let term: Term = context.settled(changed.text(side)?, side)?;
+        let mut out = BTreeSet::new();
+        for item in items(&term, " | ") {
+            // An alias in a union can be a union.
+            for item in items(item, " | ") {
+                out.insert(TypeText(item.clone()).to_string());
+            }
+        }
+        Some(out)
+    };
+    let (old, new) = (union(Side::Before)?, union(Side::After)?);
+    Some((fits(&old, &new), fits(&new, &old)))
+}
+
+/// A type that a consumer passes values of.
+fn accepted(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    match relation(context, changed) {
+        None => OPEN_TYPE,
+        Some((Fits::Yes, _)) => compatible("The new type accepts every value of the old one."),
+        Some((Fits::No, _)) => breaking("The new type does not accept what a consumer passes."),
+        Some((Fits::Open, _)) => unknown("The new type can have the structure of the old one."),
+    }
+}
+
+/// A type that a consumer receives values of.
+fn produced(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    if changed.added() || changed.removed() {
+        return unknown("One side infers the type.");
+    }
+    match relation(context, changed) {
+        None => OPEN_TYPE,
+        Some((_, Fits::Yes)) => compatible("Every value of the new type is one of the old."),
+        Some((_, Fits::No)) => breaking("A consumer receives a value that the old type excludes."),
+        Some((_, Fits::Open)) => unknown("The new type can have the structure of the old one."),
+    }
+}
+
+/// A type that a consumer writes values of and reads.
+fn both(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    if changed.added() || changed.removed() {
+        return unknown("One side infers the type.");
+    }
+    match relation(context, changed) {
+        None => OPEN_TYPE,
+        Some((Fits::Yes, Fits::Yes)) => compatible("Both types have the same values."),
+        Some((Fits::No, _) | (_, Fits::No)) => {
+            breaking("The type excludes a value that it had, or has one that it excluded.")
+        }
+        _ => unknown("The new type can have the structure of the old one."),
+    }
+}
+
+fn field(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    let is_readonly = text_of(changed.before, "modifiers[readonly]").is_some();
+    if is_readonly && !is_interface_member(context, changed.before) {
+        produced(context, changed)
+    } else {
+        both(context, changed)
+    }
+}

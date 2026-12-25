@@ -184,8 +184,11 @@ fn distribution_pairs<'s>(
         .collect()
 }
 
+/// A signature's slots by path.
+type Slots<'m> = BTreeMap<String, &'m Slot>;
+
 /// Which entity of one snapshot is which entity of the other.
-struct Pairing<'s> {
+pub(super) struct Pairing<'s> {
     /// The key after, by the key before.
     after: BTreeMap<&'s EntityKey, &'s EntityKey>,
     /// The key before, by the key after.
@@ -195,7 +198,7 @@ struct Pairing<'s> {
 }
 
 impl<'s> Pairing<'s> {
-    fn new(before: &'s ApiSnapshot, after: &'s ApiSnapshot) -> Self {
+    pub fn new(before: &'s ApiSnapshot, after: &'s ApiSnapshot) -> Self {
         let mut pairing = Self {
             after: BTreeMap::new(),
             before: BTreeMap::new(),
@@ -240,6 +243,14 @@ impl<'s> Pairing<'s> {
             }
         }
         pairing
+    }
+
+    pub fn after_of(&self, before: &EntityKey) -> Option<&'s EntityKey> {
+        self.after.get(before).copied()
+    }
+
+    pub fn before_of(&self, after: &EntityKey) -> Option<&'s EntityKey> {
+        self.before.get(after).copied()
     }
 
     fn pair(&mut self, before: &'s EntityKey, after: &'s EntityKey) {
@@ -308,8 +319,84 @@ impl<'s> Pairing<'s> {
                 after: after.access,
             });
         }
-        let old = self.slots(before, false);
-        let new = self.slots(after, true);
+        let old: Vec<Slots<'_>> = self.signatures(before, false);
+        let new: Vec<Slots<'_>> = self.signatures(after, true);
+        if old.len() <= 1 && new.len() <= 1 {
+            let none = Slots::new();
+            self.signature(
+                member,
+                None,
+                old.first().unwrap_or(&none),
+                new.first().unwrap_or(&none),
+                out,
+            );
+            return;
+        }
+        // Several declarations have the name, such as one method in implementations
+        // for several instances of a type. The equal ones pair, and then the ones in
+        // the same implementation.
+        let mut old: Vec<Option<Slots<'_>>> = old.into_iter().map(Some).collect();
+        let mut new: Vec<Option<Slots<'_>>> = new.into_iter().map(Some).collect();
+        let mut pairs = Vec::new();
+        for is_pair in [Self::is_equal, Self::is_in_same_place] {
+            for one in &mut old {
+                let found = one.as_ref().and_then(|one| {
+                    new.iter()
+                        .position(|other| other.as_ref().is_some_and(|o| is_pair(self, one, o)))
+                });
+                if let Some(at) = found {
+                    pairs.push((one.take(), new[at].take()));
+                }
+            }
+        }
+        pairs.extend(old.into_iter().flatten().map(|one| (Some(one), None)));
+        pairs.extend(new.into_iter().flatten().map(|one| (None, Some(one))));
+        let none = Slots::new();
+        for (index, (old, new)) in pairs.iter().enumerate() {
+            self.signature(
+                member,
+                Some(index),
+                old.as_ref().unwrap_or(&none),
+                new.as_ref().unwrap_or(&none),
+                out,
+            );
+        }
+    }
+
+    fn is_equal(&self, old: &Slots<'_>, new: &Slots<'_>) -> bool {
+        old.len() == new.len()
+            && old.iter().all(|(path, slot)| {
+                new.get(path).is_some_and(|other| {
+                    let both_unknown =
+                        slot.evidence == Evidence::Unknown && other.evidence == Evidence::Unknown;
+                    both_unknown
+                        || matches!(self.compare(Some(slot), Some(other)), Comparison::Same)
+                })
+            })
+    }
+
+    fn is_in_same_place(&self, old: &Slots<'_>, new: &Slots<'_>) -> bool {
+        let place = |slots: &Slots<'_>, is_after| {
+            slots
+                .get("impl.self-type")
+                .and_then(|slot| match &slot.value {
+                    Some(Value::Type(text)) => Some(self.exact(text, is_after)),
+                    _ => None,
+                })
+        };
+        place(old, false) == place(new, true)
+    }
+
+    /// The differences between two signatures. `alternative` counts the declarations
+    /// of a member that has several.
+    fn signature(
+        &self,
+        member: &EntityKey,
+        alternative: Option<usize>,
+        old: &Slots<'_>,
+        new: &Slots<'_>,
+        out: &mut Vec<ApiChange>,
+    ) {
         let mut paths: Vec<&String> = old.keys().chain(new.keys()).collect();
         paths.sort();
         paths.dedup();
@@ -318,44 +405,50 @@ impl<'s> Pairing<'s> {
             let Some(slot) = old.or(new) else { continue };
             // A type parameter compares by position.
             if slot.path.leaf() == "name"
-                && slot.path.to_string().contains("type-parameters[")
+                && path.contains("type-parameters[")
                 && old.is_some()
                 && new.is_some()
             {
                 continue;
             }
+            let at = match alternative {
+                Some(index) => {
+                    let mut at = SlotPath::part("alternatives").index(index);
+                    at.0.extend(slot.path.0.iter().cloned());
+                    at
+                }
+                None => slot.path.clone(),
+            };
             match self.compare(old, new) {
                 Comparison::Same => {}
                 Comparison::Changed => out.push(ApiChange::SlotChanged {
                     member: member.clone(),
-                    slot: slot.path.clone(),
+                    slot: at,
                     before: old.and_then(|s| s.value.clone()),
                     after: new.and_then(|s| s.value.clone()),
                 }),
                 Comparison::Unknown => out.push(ApiChange::SlotUnknown {
                     member: member.clone(),
-                    slot: slot.path.clone(),
+                    slot: at,
                 }),
             }
         }
     }
 
-    /// A member's slots by their path in the terms of the snapshot before.
-    fn slots<'m>(&self, member: &'m ApiMember, is_after: bool) -> BTreeMap<String, &'m Slot> {
+    /// Each signature's slots by their path in the terms of the snapshot before.
+    fn signatures<'m>(&self, member: &'m ApiMember, is_after: bool) -> Vec<Slots<'m>> {
         member
             .signatures
             .iter()
-            .enumerate()
-            .flat_map(|(index, signature)| signature.slots.iter().map(move |s| (index, s)))
-            .map(|(index, slot)| {
-                let path = slot.path.render(&|text| self.exact(text, is_after));
-                // A second signature is an alternative definition.
-                let path = if index == 0 {
-                    path
-                } else {
-                    format!("alternatives[{index}].{path}")
-                };
-                (path, slot)
+            .map(|signature| {
+                signature
+                    .slots
+                    .iter()
+                    .map(|slot| {
+                        let path = slot.path.render(&|text| self.exact(text, is_after));
+                        (path, slot)
+                    })
+                    .collect()
             })
             .collect()
     }

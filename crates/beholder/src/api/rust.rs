@@ -73,7 +73,8 @@ impl RustCrate {
     }
 }
 
-/// The options that a target triple sets, for the common targets.
+/// The options that a target triple sets, for the common targets, with the default
+/// processor and panic strategy.
 pub fn rust_target_cfg(triple: &str) -> BTreeSet<String> {
     let mut parts = triple.split('-');
     let arch = parts.next().unwrap_or_default();
@@ -96,6 +97,23 @@ pub fn rust_target_cfg(triple: &str) -> BTreeSet<String> {
             "64"
         },
     );
+    // The widths of the atomic types, and what the target's baseline processor has.
+    let is_wide = !matches!(arch, "x86" | "arm" | "wasm32");
+    for width in ["8", "16", "32", "ptr"] {
+        set("target_has_atomic", width);
+    }
+    if is_wide || matches!(arch, "x86" | "wasm32") {
+        set("target_has_atomic", "64");
+    }
+    if arch == "aarch64" {
+        set("target_feature", "neon");
+    }
+    if matches!(arch, "x86" | "x86_64") {
+        for feature in ["fxsr", "sse", "sse2"] {
+            set("target_feature", feature);
+        }
+    }
+    set("panic", if arch == "wasm32" { "abort" } else { "unwind" });
     let os = [
         ("linux", "linux"),
         ("darwin", "macos"),
@@ -213,6 +231,18 @@ fn members(world: &World<'_>, crate_index: usize) -> Vec<ApiMember> {
         signatures: Vec::new(),
     }));
     members.sort_by(|a, b| a.entity.cmp(&b.entity));
+    // Implementations for several instances of a type can each declare an item of one
+    // name, and the path is the same.
+    members.dedup_by(|other, kept| {
+        let same = other.entity == kept.entity;
+        if same {
+            kept.signatures.append(&mut other.signatures);
+            kept.paths.append(&mut other.paths);
+            kept.paths.sort();
+            kept.paths.dedup();
+        }
+        same
+    });
     members
 }
 

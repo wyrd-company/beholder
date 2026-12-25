@@ -163,18 +163,20 @@ impl World<'_> {
     /// A crate by the name another crate has for it.
     fn external_crate(&self, from: usize, name: &str) -> Option<Target> {
         let krate = &self.crates[from];
+        // A crate that also builds inside the standard library lists `core` as a
+        // dependency, and it is still `core`.
+        if standard::CRATES.contains(&name) {
+            return Some(Target::External {
+                path: name.to_owned(),
+                canonical: true,
+            });
+        }
         if let Some(dependency) = krate.layout.dependencies.get(name) {
             if let Some(&index) = self.by_distribution.get(dependency) {
                 if let Some(root) = self.crates[index].root {
                     return Some(Target::Entity(root));
                 }
             }
-            return Some(Target::External {
-                path: name.to_owned(),
-                canonical: true,
-            });
-        }
-        if standard::CRATES.contains(&name) {
             return Some(Target::External {
                 path: name.to_owned(),
                 canonical: true,

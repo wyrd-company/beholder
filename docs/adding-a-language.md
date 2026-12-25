@@ -19,6 +19,8 @@ Six query files, one table entry, and a grammar dependency.
 
 If a language needs anything else, that is a design failure. Report it rather than absorbing it into crate code.
 
+Public API snapshots are the exception, and a language works without one. Reading a declaration's type needs the language's own type grammar, so each supported language has an extractor in `crates/beholder/src/api/<id>.rs` and breaking-change rules in `crates/beholder/src/api/assess/<id>.rs`. A language with no extractor reports that its public API is unsupported.
+
 Go and TypeScript were both added this way, and the honest record of what they cost is below under [What Go and TypeScript actually required](#what-go-and-typescript-actually-required).
 
 ## The table entry
