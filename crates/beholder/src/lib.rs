@@ -9,9 +9,9 @@
 //!
 //! - [`api`] states the public API of a distribution and what changed in it.
 //!
-//! Language support lives in [`lang`] plus the query files beside it. Only the
-//! extractors in [`api`] have a code path per language, because reading a
-//! declaration's type needs that language's type grammar.
+//! Language support lives in [`lang`] plus the query files beside it. Only [`api`]
+//! has code per language: its extractors, because reading a declaration's type needs
+//! that language's type grammar, and its rules for what breaks a consumer.
 
 pub mod analysis;
 pub mod api;

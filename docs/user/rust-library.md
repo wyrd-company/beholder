@@ -14,7 +14,7 @@ The crate is organized around the phase boundary described in the README.
 - `store` persists phase results in a custom git ref so they travel with the repository.
 - `api` states the public API of a distribution and what changed in it.
 
-Language support lives in `lang` plus the query files beside it. Only the extractors in `api` have a code path per language, because reading a declaration's type needs that language's type grammar.
+Language support lives in `lang` plus the query files beside it. Only `api` has code per language: its extractors, because reading a declaration's type needs that language's type grammar, and its rules for what breaks a consumer.
 
 ## Crate root (`beholder`)
 
@@ -77,7 +77,7 @@ The public API of a distribution, and what changed in it.
 
 The library reads syntax. It says what it cannot state instead of guessing: a slot with `Evidence::Unknown` is one that the declaration has and that syntax does not give, such as an inferred return type or a Rust auto trait, and a `Gap` is a place where members can exist that the snapshot does not list, such as the expansion of a macro.
 
-Reading a declaration's type needs the language's own type grammar, so each language has an extractor here. Everything after extraction is one code path.
+Reading a declaration's type needs the language's own type grammar, so each language has an extractor here, and `assess` has its rules for what breaks a consumer. The comparison between the two is one code path.
 
 | Kind | Signature | Summary |
 | --- | --- | --- |
@@ -269,7 +269,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | field | `RustCrate.dependencies: BTreeMap<String, DistributionKey>` | The distribution of each dependency, by the name the crate uses for it. |
 | method | `RustCrate::new(name: impl Into<String>, root: impl Into<String>) -> Self` | A 2021 edition crate with no dependencies, for `x86_64-unknown-linux-gnu`. |
 | fn | `pub fn rust_target_cfg(triple: &str) -> BTreeSet<String>` | The options that a target triple sets, for the common targets, with the default processor and panic strategy. |
-| struct | `pub struct TypeText(pub Term)` | A type in canonical spelling. Its `Display`(fmt::Display) form writes each name as `@{path}`, and a name the library could not resolve as `@?{name}`. |
+| struct | `pub struct TypeText(pub Term)` | A type in canonical spelling. Its `Display` form writes each name as `@{path}`, and a name the library could not resolve as `@?{name}`. |
 | enum | `pub enum Term` | One part of a `TypeText`. |
 | variant | `Term::Text(String)` | Syntax, a primitive, a literal or a label. |
 | variant | `Term::Name(NameRef)` | A name that denotes an entity. |
@@ -280,7 +280,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | field | `SetItem.key: Option<String>` | What the item sorts by. An item without a key sorts by its text. Items with equal keys keep their order. |
 | field | `SetItem.term: Term` |  |
 | enum | `pub enum NameRef` | A name in a type text. |
-| variant | `NameRef::Entity {key: EntityKey, /// Whether `key` is the entity's own path. It is `false` for a name in a /// dependency whose source is not in the analysis: the path is the one the /// source wrote, and another path can name the same entity. canonical: bool, /// The value of a constant that the type depends on, such as an array /// length, when the library can state it. value: Option<String>,}` |  |
+| variant | `NameRef::Entity {key: EntityKey, canonical: bool, value: Option<String>,}` |  |
 | variant | `NameRef::Unresolved(String)` | A name with no declaration the library could find. |
 | method | `Term::names(&self) -> Vec<&NameRef>` | Every name in the text. |
 | method | `TypeText::is_resolved(&self) -> bool` | Whether every name resolved to its own canonical entity. |
