@@ -1,0 +1,929 @@
+[[pair]]
+id = "reformat"
+language = "rust"
+what = "line breaks in the parameter list"
+breaks = false
+compare = "unchanged"
+before = '''
+pub fn read(path:&str,limit:u32)->u32{limit}
+'''
+after = '''
+pub fn read(
+    path: &str,
+    limit: u32,
+) -> u32 {
+    limit
+}
+'''
+consumer = '''
+fn main(){let _:u32=lib::read("a",1);}
+'''
+
+[[pair]]
+id = "import-alias"
+language = "rust"
+what = "the same type through a renamed import"
+breaks = false
+compare = "unchanged"
+unknown = [
+    "lib::Thing auto-traits",
+]
+before = '''
+pub struct Thing;
+pub fn f()->Thing{Thing}
+'''
+after = '''
+pub struct Thing;
+use self::Thing as T;
+pub fn f()->T{Thing}
+'''
+consumer = '''
+fn main(){let _:lib::Thing=lib::f();}
+'''
+
+[[pair]]
+id = "qualified"
+language = "rust"
+what = "short name against qualified path"
+breaks = false
+compare = "unchanged"
+before = '''
+use std::path::Path;
+pub fn f(p:&Path)->bool{p.exists()}
+'''
+after = '''
+pub fn f(p:&std::path::Path)->bool{p.exists()}
+'''
+consumer = '''
+fn main(){let _:bool=lib::f(std::path::Path::new("a"));}
+'''
+
+[[pair]]
+id = "self-spelling"
+language = "rust"
+what = "Self against the type name"
+breaks = false
+compare = "unchanged"
+unknown = [
+    "lib::W auto-traits",
+]
+before = '''
+pub struct W;
+impl W{pub fn new()->Self{W}}
+'''
+after = '''
+pub struct W;
+impl W{pub fn new()->W{W}}
+'''
+consumer = '''
+fn main(){let _:lib::W=lib::W::new();}
+'''
+
+[[pair]]
+id = "same-name-other-type"
+language = "rust"
+what = "one spelling, the import selects another type"
+breaks = true
+compare = "changed"
+changes = [
+    "lib::f returns: @{lib::a::Thing} -> @{lib::b::Thing}",
+]
+unknown = [
+    "lib::a::Thing auto-traits",
+    "lib::b::Thing auto-traits",
+]
+before = '''
+pub mod a{pub struct Thing;}
+pub mod b{pub struct Thing;}
+use a::Thing;
+pub fn f()->Thing{Thing}
+'''
+after = '''
+pub mod a{pub struct Thing;}
+pub mod b{pub struct Thing;}
+use b::Thing;
+pub fn f()->Thing{Thing}
+'''
+consumer = '''
+fn main(){let _:lib::a::Thing=lib::f();}
+'''
+
+[[pair]]
+id = "const-through-private"
+language = "rust"
+what = "a public constant follows a private constant"
+breaks = true
+compare = "changed"
+changes = [
+    "lib::A value: 2 -> 3",
+]
+before = '''
+const B:u32=1;
+pub const A:u32=B+1;
+'''
+after = '''
+const B:u32=2;
+pub const A:u32=B+1;
+'''
+consumer = '''
+const _:() = assert!(lib::A==2);
+fn main(){}
+'''
+
+[[pair]]
+id = "param-rename"
+language = "rust"
+what = "a parameter is renamed"
+breaks = false
+compare = "changed"
+changes = [
+    "lib::f parameters[0].name: a -> b",
+]
+before = '''
+pub fn f(a:u32)->u32{a}
+'''
+after = '''
+pub fn f(b:u32)->u32{b}
+'''
+consumer = '''
+fn main(){let _=lib::f(1);}
+'''
+
+[[pair]]
+id = "alias-replaced"
+language = "rust"
+what = "a transparent alias is replaced by its target"
+breaks = false
+compare = "changed"
+changes = [
+    "lib::f parameters[0].type: @{lib::Id} -> u32",
+]
+before = '''
+pub type Id=u32;
+pub fn f(a:Id)->u32{a}
+'''
+after = '''
+pub type Id=u32;
+pub fn f(a:u32)->u32{a}
+'''
+consumer = '''
+fn main(){let _=lib::f(1 as lib::Id);}
+'''
+
+[[pair]]
+id = "alias-target"
+language = "rust"
+what = "an alias changes target; the signature that uses it keeps its text"
+breaks = true
+compare = "changed"
+changes = [
+    "lib::Id type: u32 -> u64",
+]
+before = '''
+pub type Id=u32;
+pub fn f(a:Id)->Id{a}
+'''
+after = '''
+pub type Id=u64;
+pub fn f(a:Id)->Id{a}
+'''
+consumer = '''
+fn main(){let _:u32=lib::f(1u32);}
+'''
+
+[[pair]]
+id = "impl-hidden"
+language = "rust"
+what = "the hidden type of impl Trait changes; bounds do not"
+breaks = false
+compare = "unchanged"
+unknown = [
+    "lib::f auto-traits",
+]
+before = '''
+pub fn f()->impl Clone{1u32}
+'''
+after = '''
+pub fn f()->impl Clone{1u64}
+'''
+consumer = '''
+fn main(){let x=lib::f();let _=x.clone();}
+'''
+
+[[pair]]
+id = "auto-trait-leak"
+language = "rust"
+what = "impl Trait leaks an auto trait of the hidden type"
+breaks = true
+compare = "changed"
+unknown = [
+    "lib::f auto-traits",
+]
+before = '''
+pub fn f()->impl Clone{1u32}
+'''
+after = '''
+pub fn f()->impl Clone{std::rc::Rc::new(1u32)}
+'''
+consumer = '''
+fn s<T:Send>(_:T){}
+fn main(){s(lib::f());}
+'''
+
+[[pair]]
+id = "reformat"
+language = "typescript"
+what = "line breaks in the parameter list"
+breaks = false
+compare = "unchanged"
+before = '''
+export function read(path:string,limit:number):number{return limit}
+'''
+after = '''
+export function read(
+  path: string,
+  limit: number,
+): number {
+  return limit;
+}
+'''
+consumer = '''
+import {read} from "./lib.js";const n:number=read("a",1);export {n};
+'''
+
+[[pair]]
+id = "union-order"
+language = "typescript"
+what = "union members are reordered"
+breaks = false
+compare = "unchanged"
+before = '''
+export function f(x:string|number):void{}
+'''
+after = '''
+export function f(x:number|string):void{}
+'''
+consumer = '''
+import {f} from "./lib.js";f(1);
+'''
+
+[[pair]]
+id = "array-spelling"
+language = "typescript"
+what = "two spellings of one array type"
+breaks = false
+compare = "unchanged"
+before = '''
+export function f(x:string[]):void{}
+'''
+after = '''
+export function f(x:Array<string>):void{}
+'''
+consumer = '''
+import {f} from "./lib.js";f(["a"]);
+'''
+
+[[pair]]
+id = "inferred-return"
+language = "typescript"
+what = "the return type follows the body; no annotation"
+breaks = true
+compare = "changed"
+before = '''
+export function f(){return 1}
+'''
+after = '''
+export function f(){return "a"}
+'''
+consumer = '''
+import {f} from "./lib.js";const n:number=f();export {n};
+'''
+
+[[pair]]
+id = "import-alias"
+language = "typescript"
+what = "the same type through a renamed import"
+breaks = false
+compare = "unchanged"
+before = '''
+export interface T{a:string}
+export function f():T{return {a:""}}
+'''
+after = '''
+export interface T{a:string}
+import type {T as U} from "./lib.js";
+export function f():U{return {a:""}}
+'''
+consumer = '''
+import {f,type T} from "./lib.js";const x:T=f();export {x};
+'''
+
+[[pair]]
+id = "same-name-other-type"
+language = "typescript"
+what = "one spelling, the import selects another type"
+breaks = true
+compare = "changed"
+before = '''
+import type {Thing} from "./a.js";
+export function f():Thing{return {a:""}}
+'''
+after = '''
+import type {Thing} from "./b.js";
+export function f():Thing{return {b:1}}
+'''
+consumer = '''
+import {f} from "./lib.js";const x:{a:string}=f();export {x};
+'''
+
+[[pair]]
+id = "alias-replaced"
+language = "typescript"
+what = "a transparent alias is replaced by its target"
+breaks = false
+compare = "changed"
+before = '''
+export type Id=string;
+export function f(a:Id):void{}
+'''
+after = '''
+export type Id=string;
+export function f(a:string):void{}
+'''
+consumer = '''
+import {f,type Id} from "./lib.js";const i:Id="a";f(i);
+'''
+
+[[pair]]
+id = "untyped-const"
+language = "go"
+what = "an untyped constant becomes typed; the value text is unchanged"
+breaks = true
+compare = "changed"
+before = '''
+package lib
+const A = 1
+'''
+after = '''
+package lib
+const A int = 1
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ int64 = lib.A
+func main(){}
+'''
+
+[[pair]]
+id = "iota-shift"
+language = "go"
+what = "an iota value moves when a constant is inserted above it"
+breaks = true
+compare = "changed"
+before = '''
+package lib
+const (
+	A = iota
+	B
+)
+'''
+after = '''
+package lib
+const (
+	Z = iota
+	A
+	B
+)
+'''
+consumer = '''
+package main
+import "m/lib"
+const _ = uint(1 - lib.B)
+func main(){}
+'''
+
+[[pair]]
+id = "any-spelling"
+language = "go"
+what = "any against interface{}"
+breaks = false
+compare = "unchanged"
+before = '''
+package lib
+func F(x any){}
+'''
+after = '''
+package lib
+func F(x interface{}){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F(1)}
+'''
+
+[[pair]]
+id = "param-group"
+language = "go"
+what = "grouped parameters"
+breaks = false
+compare = "unchanged"
+before = '''
+package lib
+func F(a int, b int){}
+'''
+after = '''
+package lib
+func F(a, b int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F(1,2)}
+'''
+
+[[pair]]
+id = "reformat"
+language = "python"
+what = "line breaks in the parameter list"
+breaks = false
+compare = "unchanged"
+before = '''
+def read(path:str,limit:int)->int:
+    return limit
+'''
+after = '''
+def read(
+    path: str,
+    limit: int,
+) -> int:
+    return limit
+'''
+consumer = '''
+import lib
+lib.read("a",1)
+'''
+
+[[pair]]
+id = "optional-spelling"
+language = "python"
+what = "Optional[int] against int | None"
+breaks = false
+compare = "unchanged"
+before = '''
+from typing import Optional
+def f(a:Optional[int])->None:
+    pass
+'''
+after = '''
+def f(a:int|None)->None:
+    pass
+'''
+consumer = '''
+import lib
+lib.f(1)
+'''
+
+[[pair]]
+id = "string-annotation"
+language = "python"
+what = "a quoted annotation"
+breaks = false
+compare = "unchanged"
+before = '''
+def f(a:int)->None:
+    pass
+'''
+after = '''
+def f(a:"int")->None:
+    pass
+'''
+consumer = '''
+import lib
+lib.f(1)
+'''
+
+[[pair]]
+id = "keyword-rename"
+language = "python"
+what = "a parameter is renamed; keyword callers break"
+breaks = true
+compare = "changed"
+before = '''
+def f(a):
+    return a
+'''
+after = '''
+def f(b):
+    return b
+'''
+consumer = '''
+import lib
+lib.f(a=1)
+'''
+
+[[pair]]
+id = "default-through-name"
+language = "python"
+what = "a default follows a private name"
+breaks = true
+compare = "unchanged"
+before = '''
+_D=1
+def f(a=_D):
+    return a
+'''
+after = '''
+_D=2
+def f(a=_D):
+    return a
+'''
+consumer = '''
+import lib
+assert lib.f()==1
+'''
+
+[[pair]]
+id = "unannotated-return"
+language = "python"
+what = "an unannotated return follows the body"
+breaks = true
+compare = "unchanged"
+before = '''
+def f():
+    return 1
+'''
+after = '''
+def f():
+    return "a"
+'''
+consumer = '''
+import lib
+assert lib.f()+1==2
+'''
+
+[[pair]]
+id = "moved-behind-reexport"
+language = "rust"
+what = "a type moves between private modules; the re-export keeps its consumer path"
+breaks = false
+compare = "unchanged"
+unknown = [
+    "lib::d1::Grid auto-traits",
+]
+before = '''
+mod d1{pub struct Grid;}
+pub use d1::Grid;
+pub fn f()->Grid{Grid}
+'''
+after = '''
+mod d2{pub struct Grid;}
+pub use d2::Grid;
+pub fn f()->Grid{Grid}
+'''
+consumer = '''
+fn main(){let _:lib::Grid=lib::f();}
+'''
+
+[[pair]]
+id = "earlier-reexport-added"
+language = "rust"
+what = "a re-export adds an earlier-sorting path; the old path stays"
+breaks = false
+compare = "unchanged"
+changes = [
+    "lib::z::Widget +path lib::Alias",
+]
+unknown = [
+    "lib::z::Widget auto-traits",
+]
+before = '''
+pub mod z{pub struct Widget;}
+pub use z::Widget;
+pub fn f()->Widget{Widget}
+'''
+after = '''
+pub mod z{pub struct Widget;}
+pub use z::Widget;
+pub use z::Widget as Alias;
+pub fn f()->Widget{Widget}
+'''
+consumer = '''
+fn main(){let _:lib::Widget=lib::f();}
+'''
+
+[[pair]]
+id = "trait-binding"
+language = "rust"
+what = "an implementation changes an associated type"
+breaks = true
+compare = "changed"
+changes = [
+    "lib::E bases[@{lib::R}].bindings[K].type: u32 -> u64",
+]
+unknown = [
+    "lib::E auto-traits",
+]
+before = '''
+pub trait R{type K;}
+pub struct E;
+impl R for E{type K=u32;}
+'''
+after = '''
+pub trait R{type K;}
+pub struct E;
+impl R for E{type K=u64;}
+'''
+consumer = '''
+use lib::R;
+fn main(){let _:<lib::E as R>::K=1u32;}
+'''
+
+[[pair]]
+id = "inherent-impl-bound"
+language = "rust"
+what = "an inherent implementation gains a bound"
+breaks = true
+compare = "changed"
+changes = [
+    "lib::C::u impl.type-parameters[0].bounds: none -> @{core::clone::Clone}",
+]
+unknown = [
+    "lib::C auto-traits",
+]
+before = '''
+pub struct C<T>(pub T);
+impl<T> C<T>{pub fn u(self){}}
+'''
+after = '''
+pub struct C<T>(pub T);
+impl<T:Clone> C<T>{pub fn u(self){}}
+'''
+consumer = '''
+struct N;
+fn main(){lib::C(N).u();}
+'''
+
+[[pair]]
+id = "constructor"
+language = "typescript"
+what = "a class constructor changes a parameter type"
+breaks = true
+compare = "changed"
+before = '''
+export class I{constructor(v:string){}}
+'''
+after = '''
+export class I{constructor(v:number){}}
+'''
+consumer = '''
+import {I} from "./lib.js";new I("a");
+'''
+
+[[pair]]
+id = "call-signature"
+language = "typescript"
+what = "an interface call signature changes"
+breaks = true
+compare = "changed"
+before = '''
+export interface H{(v:string):string}
+'''
+after = '''
+export interface H{(v:number):string}
+'''
+consumer = '''
+import type {H} from "./lib.js";declare const h:H;h("a");
+'''
+
+[[pair]]
+id = "setter-type"
+language = "typescript"
+what = "a setter narrows; the getter does not change"
+breaks = true
+compare = "changed"
+before = '''
+export class B{get v():string{return ""} set v(x:string|number){}}
+'''
+after = '''
+export class B{get v():string{return ""} set v(x:string){}}
+'''
+consumer = '''
+import {B} from "./lib.js";new B().v=1;
+'''
+
+[[pair]]
+id = "optional-member"
+language = "typescript"
+what = "an optional member becomes required"
+breaks = true
+compare = "changed"
+before = '''
+export interface S{v?:string}
+'''
+after = '''
+export interface S{v:string}
+'''
+consumer = '''
+import type {S} from "./lib.js";const s:S={};export {s};
+'''
+
+[[pair]]
+id = "literal-overload-order"
+language = "typescript"
+what = "call signatures of a type literal swap"
+breaks = true
+compare = "changed"
+before = '''
+export type H={(v:string):string;(v:number):number}
+'''
+after = '''
+export type H={(v:number):number;(v:string):string}
+'''
+consumer = '''
+import type {H} from "./lib.js";const r:ReturnType<H>=1;export {r};
+'''
+
+[[pair]]
+id = "array-length"
+language = "go"
+what = "a defined array type changes length"
+breaks = true
+compare = "changed"
+before = '''
+package lib
+type P [2]int
+'''
+after = '''
+package lib
+type P [3]int
+'''
+consumer = '''
+package main
+import "m/lib"
+var _ lib.P = [2]int{}
+func main(){}
+'''
+
+[[pair]]
+id = "constraint-terms"
+language = "go"
+what = "a named constraint loses a term"
+breaks = true
+compare = "changed"
+before = '''
+package lib
+type N interface{ ~int | ~string }
+func F[T N](x T){}
+'''
+after = '''
+package lib
+type N interface{ ~int }
+func F[T N](x T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F("a")}
+'''
+
+[[pair]]
+id = "private-field-send"
+language = "rust"
+what = "a private field change removes Send from a public struct"
+breaks = true
+compare = "changed"
+unknown = [
+    "lib::S auto-traits",
+]
+before = '''
+pub struct S{x:u32}
+'''
+after = '''
+pub struct S{x:std::rc::Rc<u32>}
+'''
+consumer = '''
+fn s<T:Send>(){}
+fn main(){s::<lib::S>();}
+'''
+
+[[pair]]
+id = "tuple-component-send"
+language = "rust"
+what = "one opaque component of a tuple loses Send; the whole tuple does not change"
+breaks = true
+compare = "changed"
+unknown = [
+    "lib::make auto-traits",
+]
+before = '''
+pub fn make()->(impl Clone,impl Clone){(1u8,std::rc::Rc::new(()))}
+'''
+after = '''
+pub fn make()->(impl Clone,impl Clone){(std::rc::Rc::new(()),std::rc::Rc::new(()))}
+'''
+consumer = '''
+fn s<T:Send>(_:T){}
+fn main(){s(lib::make().0);}
+'''
+
+[[pair]]
+id = "async-output-send"
+language = "rust"
+what = "an async function's opaque output loses Send; its future does not change"
+breaks = true
+compare = "changed"
+unknown = [
+    "lib::make auto-traits",
+]
+before = '''
+pub async fn make()->impl Clone{1u8}
+'''
+after = '''
+pub async fn make()->impl Clone{std::rc::Rc::new(())}
+'''
+consumer = '''
+fn s<T:Send>(_:T){}
+async fn c(){s(lib::make().await);}
+fn main(){let _=c();}
+'''
+
+[[pair]]
+id = "trait-impl-opaque-send"
+language = "rust"
+what = "a trait implementation's opaque return loses Send; the trait does not change"
+breaks = true
+compare = "changed"
+unknown = [
+    "lib::Item auto-traits",
+    "lib::Item bases[@{lib::Tr}].bindings[make].auto-traits",
+]
+before = '''
+pub trait Tr{fn make()->impl Clone;}
+pub struct Item;
+impl Tr for Item{fn make()->impl Clone{1u8}}
+'''
+after = '''
+pub trait Tr{fn make()->impl Clone;}
+pub struct Item;
+impl Tr for Item{fn make()->impl Clone{std::rc::Rc::new(())}}
+'''
+consumer = '''
+use lib::Tr;
+fn s<T:Send>(_:T){}
+fn main(){s(lib::Item::make());}
+'''
+
+[[pair]]
+id = "provided-opaque-send"
+language = "rust"
+what = "a trait method's default body loses Send on its opaque return"
+breaks = true
+compare = "changed"
+unknown = [
+    "lib::Item auto-traits",
+    "lib::Tr::make auto-traits",
+]
+before = '''
+pub trait Tr{fn make()->impl Clone{1u8}}
+pub struct Item;
+impl Tr for Item{}
+'''
+after = '''
+pub trait Tr{fn make()->impl Clone{std::rc::Rc::new(())}}
+pub struct Item;
+impl Tr for Item{}
+'''
+consumer = '''
+use lib::Tr;
+fn s<T:Send>(_:T){}
+fn main(){s(lib::Item::make());}
+'''
+
+[[pair]]
+id = "refined-return"
+language = "rust"
+what = "a trait implementation refines a return to another written type"
+breaks = true
+compare = "changed"
+changes = [
+    "lib::Item bases[@{lib::Tr}].bindings[make].returns: u8 -> u16",
+]
+unknown = [
+    "lib::Item auto-traits",
+]
+before = '''
+pub trait Tr{fn make()->impl Clone;}
+pub struct Item;
+impl Tr for Item{fn make()->u8{1}}
+'''
+after = '''
+pub trait Tr{fn make()->impl Clone;}
+pub struct Item;
+impl Tr for Item{fn make()->u16{1}}
+'''
+consumer = '''
+use lib::Tr;
+fn main(){let _:u8=lib::Item::make();}
+'''

@@ -650,6 +650,8 @@ impl<'r> Store<'r> {
             fingerprint: meta.fingerprint,
             files,
             phase2,
+            // A store holds results. The source stays in the repository.
+            sources: BTreeMap::new(),
         })
     }
 

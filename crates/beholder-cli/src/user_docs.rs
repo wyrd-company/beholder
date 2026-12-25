@@ -327,6 +327,9 @@ fn generate_rust_library() -> String {
         let mod_doc = extract_module_doc(&source);
         let mut items = Vec::new();
         extract_public_items(&source, &mut items);
+        // A grouped re-export has no single signature. Its items follow by name.
+        items.retain(|item| !item.signature.ends_with("::"));
+        items.extend(reexported_items(&crate_src.join(module), &source));
 
         writeln!(out, "## `beholder::{module}`\n").unwrap();
         if !mod_doc.is_empty() {
@@ -337,6 +340,41 @@ fn generate_rust_library() -> String {
         }
     }
 
+    out
+}
+
+/// The items that a module re-exports from its private child modules, which a reader
+/// finds in the module.
+fn reexported_items(directory: &Path, source: &str) -> Vec<RustItem> {
+    let mut out = Vec::new();
+    for statement in source.split("\npub use ").skip(1) {
+        let Some((path, _)) = statement.split_once(';') else {
+            continue;
+        };
+        let Some((child, names)) = path.split_once("::") else {
+            continue;
+        };
+        let file = directory.join(format!("{child}.rs"));
+        if !file.is_file() {
+            continue;
+        }
+        let names: Vec<&str> = names
+            .trim_matches(['{', '}'])
+            .split(',')
+            .map(str::trim)
+            .collect();
+        let mut items = Vec::new();
+        extract_public_items(&read_text_lf(&file), &mut items);
+        items.retain(|item| {
+            // `pub struct Name`, `Name.field` or `Name::method`.
+            let words = item
+                .signature
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .take(3);
+            words.into_iter().any(|word| names.contains(&word))
+        });
+        out.extend(items);
+    }
     out
 }
 

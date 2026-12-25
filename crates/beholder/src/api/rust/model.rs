@@ -1,0 +1,907 @@
+//! The items of each crate, in one context.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+
+use tree_sitter::Node;
+
+use super::attributes::{Attributes, Meta};
+use super::resolve::Namespace;
+use super::RustCrate;
+use crate::api::source::{child_of, children, directory, join, Source, Sources};
+use crate::api::{DistributionKey, EntityKey, EntityKind, Gap, GapReason};
+
+pub(super) type EntityId = usize;
+pub(super) type ModuleId = usize;
+
+/// Who can name an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Visibility {
+    Private,
+    /// `pub(crate)`, `pub(super)` or `pub(in ..)`: some of the crate.
+    Restricted,
+    Public,
+    /// As its container: a variant, its fields and a trait's items.
+    Inherited,
+}
+
+/// A named item.
+pub(super) struct Entity<'a> {
+    pub crate_index: usize,
+    /// The canonical path, from the crate name.
+    pub path: String,
+    pub name: String,
+    pub kind: EntityKind,
+    /// The construct that declares it, as the Rust profile names it.
+    pub language_kind: &'static str,
+    pub parent: Option<EntityId>,
+    /// The module whose scope the declaration is in.
+    pub module: ModuleId,
+    /// For a module, its own scope.
+    pub module_of_itself: Option<ModuleId>,
+    pub visibility: Visibility,
+    pub source: Option<&'a Source<'a>>,
+    pub node: Option<Node<'a>>,
+    pub attributes: Attributes,
+    /// Fields, variants, trait items and inherent associated items.
+    pub children: Vec<EntityId>,
+    /// The inherent implementation the item is in.
+    pub implementation: Option<usize>,
+}
+
+impl Entity<'_> {
+    pub fn is_exported(&self) -> bool {
+        matches!(self.visibility, Visibility::Public | Visibility::Inherited)
+    }
+}
+
+/// A name a `use` or an `extern crate` adds to a module.
+#[derive(Debug, Clone)]
+pub(super) struct Import {
+    pub name: String,
+    /// The path's segments. A first segment that is empty is a leading `::`.
+    pub path: Vec<String>,
+    pub visibility: Visibility,
+}
+
+#[derive(Default)]
+pub(super) struct Module {
+    pub entity: EntityId,
+    pub crate_index: usize,
+    pub parent: Option<ModuleId>,
+    pub items: BTreeMap<(Namespace, String), Vec<EntityId>>,
+    pub imports: Vec<Import>,
+    /// Wildcard imports, with no name.
+    pub globs: Vec<Import>,
+}
+
+/// An `impl` block.
+pub(super) struct Implementation<'a> {
+    pub module: ModuleId,
+    pub source: &'a Source<'a>,
+    pub node: Node<'a>,
+}
+
+pub(super) struct Crate<'a> {
+    pub layout: &'a RustCrate,
+    pub distribution: String,
+    /// The version, when entity keys need it.
+    pub version: Option<String>,
+    pub root: Option<EntityId>,
+    pub gaps: RefCell<Vec<Gap>>,
+}
+
+/// Every crate of a context.
+pub(super) struct World<'a> {
+    pub crates: Vec<Crate<'a>>,
+    pub entities: Vec<Entity<'a>>,
+    pub modules: Vec<Module>,
+    pub implementations: Vec<Implementation<'a>>,
+    pub by_distribution: BTreeMap<DistributionKey, usize>,
+    versioned: BTreeSet<String>,
+}
+
+/// Where a module's nested files are.
+#[derive(Clone)]
+struct Place {
+    /// The directory of the file being read.
+    file_directory: String,
+    /// The directory that a nested `mod name;` is looked up in.
+    module_directory: String,
+    /// Whether the module is inline in its file.
+    inline: bool,
+}
+
+impl<'a> World<'a> {
+    pub fn build(
+        sources: &'a Sources<'a>,
+        crates: &'a [(DistributionKey, &'a RustCrate)],
+        versioned: &BTreeSet<String>,
+    ) -> Self {
+        let mut world = Self {
+            crates: Vec::new(),
+            entities: Vec::new(),
+            modules: Vec::new(),
+            implementations: Vec::new(),
+            by_distribution: BTreeMap::new(),
+            versioned: versioned.clone(),
+        };
+        for (index, (key, layout)) in crates.iter().enumerate() {
+            world.by_distribution.insert(key.clone(), index);
+            world.crates.push(Crate {
+                layout,
+                distribution: key.name.clone(),
+                version: versioned
+                    .contains(&key.name)
+                    .then(|| key.version.clone())
+                    .flatten(),
+                root: None,
+                gaps: RefCell::default(),
+            });
+            world.read_crate(sources, index);
+        }
+        world.attach_implementations();
+        world
+    }
+
+    fn read_crate(&mut self, sources: &'a Sources<'a>, index: usize) {
+        let layout = self.crates[index].layout;
+        let Some(source) = sources.get(&layout.root) else {
+            self.gap(index, &layout.name, GapReason::MissingSource, &layout.root);
+            return;
+        };
+        let root = self.entities.len();
+        let module = self.modules.len();
+        self.modules.push(Module {
+            entity: root,
+            crate_index: index,
+            ..Module::default()
+        });
+        self.entities.push(Entity {
+            crate_index: index,
+            path: layout.name.clone(),
+            name: layout.name.clone(),
+            kind: EntityKind::Module,
+            language_kind: "crate",
+            parent: None,
+            module,
+            module_of_itself: Some(module),
+            visibility: Visibility::Public,
+            source: None,
+            node: None,
+            attributes: Attributes::default(),
+            children: Vec::new(),
+            implementation: None,
+        });
+        self.crates[index].root = Some(root);
+        let here = directory(&layout.root).to_owned();
+        let place = Place {
+            file_directory: here.clone(),
+            module_directory: here,
+            inline: false,
+        };
+        self.read_file(sources, module, source, &place);
+    }
+
+    pub fn gap(&self, crate_index: usize, container: &str, reason: GapReason, detail: &str) {
+        self.crates[crate_index].gaps.borrow_mut().push(Gap {
+            container: container.to_owned(),
+            reason,
+            detail: detail.to_owned(),
+        });
+    }
+
+    fn read_file(
+        &mut self,
+        sources: &'a Sources<'a>,
+        module: ModuleId,
+        source: &'a Source<'a>,
+        place: &Place,
+    ) {
+        let Some(root) = source.root() else {
+            return;
+        };
+        self.read_items(sources, module, source, root, place);
+    }
+
+    /// Reads the items of a file or of an inline module's body.
+    fn read_items(
+        &mut self,
+        sources: &'a Sources<'a>,
+        module: ModuleId,
+        source: &'a Source<'a>,
+        container: Node<'a>,
+        place: &Place,
+    ) {
+        let crate_index = self.modules[module].crate_index;
+        let cfg = &self.crates[crate_index].layout.cfg;
+        let owner = self.entities[self.modules[module].entity].path.clone();
+        for (node, attributes) in with_attributes(source, children(container), cfg) {
+            self.read_item(sources, module, source, node, attributes, place, &owner);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn read_item(
+        &mut self,
+        sources: &'a Sources<'a>,
+        module: ModuleId,
+        source: &'a Source<'a>,
+        node: Node<'a>,
+        attributes: Attributes,
+        place: &Place,
+        owner: &str,
+    ) {
+        let crate_index = self.modules[module].crate_index;
+        let named = node.child_by_field_name("name");
+        let name = named.map(|n| identifier(source.text_of(n)));
+        if named.is_some() {
+            for path in attributes.macros().map(str::to_owned).collect::<Vec<_>>() {
+                self.gap(crate_index, owner, GapReason::Expansion, &path);
+            }
+        }
+        let item = |kind, language_kind| Declaration {
+            source,
+            node,
+            kind,
+            language_kind,
+            visibility: visibility(source, node),
+            attributes: attributes.clone(),
+        };
+        match node.kind() {
+            "mod_item" => self.read_module(sources, module, item(EntityKind::Module, "mod"), place),
+            "function_item" => {
+                if let Some((language_kind, name)) = proc_macro(&attributes, name.as_deref()) {
+                    let id = self.declare(module, &name, item(EntityKind::Macro, language_kind));
+                    self.entities[id].visibility = Visibility::Public;
+                    return;
+                }
+                let id = self.item(module, item(EntityKind::Callable, "fn"));
+                self.name(module, Namespace::Value, id);
+            }
+            "struct_item" | "union_item" => {
+                let kind = if node.kind() == "union_item" {
+                    "union"
+                } else {
+                    "struct"
+                };
+                let id = self.item(module, item(EntityKind::Type, kind));
+                self.name(module, Namespace::Type, id);
+                self.read_fields(module, id, source, node.child_by_field_name("body"), false);
+            }
+            "enum_item" => {
+                let id = self.item(module, item(EntityKind::Type, "enum"));
+                self.name(module, Namespace::Type, id);
+                self.read_variants(module, id, source, node);
+            }
+            "trait_item" => {
+                let id = self.item(module, item(EntityKind::Type, "trait"));
+                self.name(module, Namespace::Type, id);
+                if let Some(body) = node.child_by_field_name("body") {
+                    self.read_associated(module, id, source, body, None);
+                }
+            }
+            "type_item" => {
+                let id = self.item(module, item(EntityKind::TypeAlias, "type"));
+                self.name(module, Namespace::Type, id);
+            }
+            "const_item" if name.as_deref() != Some("_") => {
+                let id = self.item(module, item(EntityKind::Constant, "const"));
+                self.name(module, Namespace::Value, id);
+            }
+            "static_item" => {
+                let kind = if child_of(node, "mutable_specifier").is_some() {
+                    "static-mut"
+                } else {
+                    "static"
+                };
+                let id = self.item(module, item(EntityKind::Variable, kind));
+                self.name(module, Namespace::Value, id);
+            }
+            "foreign_mod_item" => {
+                let cfg = &self.crates[crate_index].layout.cfg;
+                let Some(body) = node.child_by_field_name("body") else {
+                    return;
+                };
+                for (node, attributes) in with_attributes(source, children(body), cfg) {
+                    let (kind, language_kind) = match node.kind() {
+                        "function_signature_item" => (EntityKind::Callable, "foreign-fn"),
+                        "static_item" => (EntityKind::Variable, "foreign-static"),
+                        "macro_invocation" => {
+                            self.gap(
+                                crate_index,
+                                owner,
+                                GapReason::Expansion,
+                                source.text_of(node),
+                            );
+                            continue;
+                        }
+                        _ => continue,
+                    };
+                    let id = self.item(
+                        module,
+                        Declaration {
+                            source,
+                            node,
+                            kind,
+                            language_kind,
+                            visibility: visibility(source, node),
+                            attributes,
+                        },
+                    );
+                    self.name(module, Namespace::Value, id);
+                }
+            }
+            "use_declaration" => {
+                let visibility = visibility(source, node);
+                if let Some(argument) = node.child_by_field_name("argument") {
+                    let mut imports = Vec::new();
+                    use_tree(source, argument, &[], &mut imports);
+                    for (name, path) in imports {
+                        let import = Import {
+                            name: name.clone().unwrap_or_default(),
+                            path,
+                            visibility,
+                        };
+                        match name {
+                            Some(_) => self.modules[module].imports.push(import),
+                            None => self.modules[module].globs.push(import),
+                        }
+                    }
+                }
+            }
+            "extern_crate_declaration" => {
+                let Some(krate) = name else { return };
+                let alias = node
+                    .child_by_field_name("alias")
+                    .map(|n| identifier(source.text_of(n)));
+                let path = if krate == "self" {
+                    vec!["crate".to_owned()]
+                } else {
+                    vec![String::new(), krate.clone()]
+                };
+                self.modules[module].imports.push(Import {
+                    name: alias.unwrap_or(krate),
+                    path,
+                    visibility: visibility(source, node),
+                });
+            }
+            "impl_item" => self.implementations.push(Implementation {
+                module,
+                source,
+                node,
+            }),
+            "macro_definition" => {
+                if !attributes.has("macro_export") {
+                    return;
+                }
+                // `#[macro_export]` puts the macro at the crate root.
+                let Some(root) = self.crates[crate_index].root else {
+                    return;
+                };
+                let root = self.entities[root].module;
+                let Some(name) = name else { return };
+                let id = self.declare(root, &name, item(EntityKind::Macro, "macro-rules"));
+                self.entities[id].visibility = Visibility::Public;
+                self.name(root, Namespace::Macro, id);
+            }
+            "macro_invocation" => self.read_invocation(sources, module, source, node, place, owner),
+            "expression_statement" => {
+                if let Some(node) = child_of(node, "macro_invocation") {
+                    self.read_invocation(sources, module, source, node, place, owner);
+                }
+            }
+            "ERROR" => self.gap(crate_index, owner, GapReason::ParseError, source.path),
+            _ => {}
+        }
+    }
+
+    fn read_module(
+        &mut self,
+        sources: &'a Sources<'a>,
+        parent: ModuleId,
+        declaration: Declaration<'a>,
+        place: &Place,
+    ) {
+        let node = declaration.node;
+        let source = declaration.source;
+        let path_attribute = declaration
+            .attributes
+            .named("path")
+            .find_map(|a| a.value.clone());
+        let id = self.item(parent, declaration);
+        self.name(parent, Namespace::Type, id);
+        let crate_index = self.entities[id].crate_index;
+        let name = self.entities[id].name.clone();
+        let module = self.modules.len();
+        self.modules.push(Module {
+            entity: id,
+            crate_index,
+            parent: Some(parent),
+            ..Module::default()
+        });
+        self.entities[id].module_of_itself = Some(module);
+
+        let nested =
+            |directory: &str, path: &str| join(directory, path).unwrap_or_else(|| path.to_owned());
+        if let Some(body) = node.child_by_field_name("body") {
+            let place = Place {
+                module_directory: nested(
+                    &place.module_directory,
+                    path_attribute.as_deref().unwrap_or(&name),
+                ),
+                inline: true,
+                ..place.clone()
+            };
+            self.read_items(sources, module, source, body, &place);
+            return;
+        }
+
+        // The file of `mod name;`, and the directory its own modules are in.
+        let candidates = match path_attribute {
+            Some(path) => {
+                let from = if place.inline {
+                    &place.module_directory
+                } else {
+                    &place.file_directory
+                };
+                let file = nested(from, &path);
+                let own = directory(&file).to_owned();
+                vec![(file, own)]
+            }
+            None => {
+                let own = nested(&place.module_directory, &name);
+                vec![
+                    (format!("{own}.rs"), own.clone()),
+                    (format!("{own}/mod.rs"), own),
+                ]
+            }
+        };
+        let found = candidates
+            .iter()
+            .find_map(|(file, own)| Some((sources.get(file)?, own)));
+        match found {
+            Some((source, own)) => {
+                let place = Place {
+                    file_directory: directory(source.path).to_owned(),
+                    module_directory: own.clone(),
+                    inline: false,
+                };
+                self.read_file(sources, module, source, &place);
+            }
+            None => {
+                let path = self.entities[id].path.clone();
+                self.gap(
+                    crate_index,
+                    &path,
+                    GapReason::MissingSource,
+                    &candidates[0].0,
+                );
+            }
+        }
+    }
+
+    /// An item-position macro. `include!` of a file is that file's items; any other
+    /// writes items the source does not show.
+    fn read_invocation(
+        &mut self,
+        sources: &'a Sources<'a>,
+        module: ModuleId,
+        source: &'a Source<'a>,
+        node: Node<'a>,
+        place: &Place,
+        owner: &str,
+    ) {
+        let crate_index = self.modules[module].crate_index;
+        let name = node
+            .child_by_field_name("macro")
+            .map_or("", |n| source.text_of(n));
+        let text = source.text_of(node);
+        if matches!(name, "include" | "std::include" | "core::include") {
+            let file = text
+                .split_once('"')
+                .and_then(|(before, rest)| {
+                    // `include!(concat!(..))` names no file here.
+                    (!before.contains("concat")).then(|| rest.split_once('"'))?
+                })
+                .and_then(|(file, _)| join(directory(source.path), file));
+            if let Some(source) = file.as_deref().and_then(|f| sources.get(f)) {
+                self.read_file(sources, module, source, place);
+                return;
+            }
+        }
+        if !matches!(name, "compile_error" | "assert" | "const_assert") {
+            self.gap(crate_index, owner, GapReason::Expansion, name);
+        }
+    }
+
+    fn read_fields(
+        &mut self,
+        module: ModuleId,
+        owner: EntityId,
+        source: &'a Source<'a>,
+        body: Option<Node<'a>>,
+        inherited: bool,
+    ) {
+        let Some(body) = body else { return };
+        let cfg = &self.crates[self.entities[owner].crate_index].layout.cfg;
+        let named = body.kind() == "field_declaration_list";
+        // A tuple field's visibility is a sibling of its type.
+        let mut public = Visibility::Private;
+        let mut index = 0;
+        for (node, attributes) in with_attributes(source, children(body), cfg) {
+            if node.kind() == "visibility_modifier" {
+                public = visibility_of(source.text_of(node));
+                continue;
+            }
+            let (name, declared) = if named {
+                if node.kind() != "field_declaration" {
+                    continue;
+                }
+                let Some(name) = node.child_by_field_name("name") else {
+                    continue;
+                };
+                (identifier(source.text_of(name)), visibility(source, node))
+            } else {
+                index += 1;
+                (
+                    (index - 1).to_string(),
+                    std::mem::replace(&mut public, Visibility::Private),
+                )
+            };
+            let id = self.declare_in(
+                module,
+                owner,
+                &name,
+                Declaration {
+                    source,
+                    node,
+                    kind: EntityKind::Field,
+                    language_kind: "field",
+                    visibility: if inherited {
+                        Visibility::Inherited
+                    } else {
+                        declared
+                    },
+                    attributes,
+                },
+            );
+            self.entities[owner].children.push(id);
+        }
+    }
+
+    fn read_variants(
+        &mut self,
+        module: ModuleId,
+        owner: EntityId,
+        source: &'a Source<'a>,
+        node: Node<'a>,
+    ) {
+        let Some(body) = node.child_by_field_name("body") else {
+            return;
+        };
+        let cfg = &self.crates[self.entities[owner].crate_index].layout.cfg;
+        for (node, attributes) in with_attributes(source, children(body), cfg) {
+            let Some(name) = node.child_by_field_name("name") else {
+                continue;
+            };
+            let id = self.declare_in(
+                module,
+                owner,
+                &identifier(source.text_of(name)),
+                Declaration {
+                    source,
+                    node,
+                    kind: EntityKind::EnumMember,
+                    language_kind: "variant",
+                    visibility: Visibility::Inherited,
+                    attributes,
+                },
+            );
+            self.entities[owner].children.push(id);
+            self.read_fields(module, id, source, node.child_by_field_name("body"), true);
+        }
+    }
+
+    /// The items of a trait, or of an inherent implementation.
+    fn read_associated(
+        &mut self,
+        module: ModuleId,
+        owner: EntityId,
+        source: &'a Source<'a>,
+        body: Node<'a>,
+        implementation: Option<usize>,
+    ) {
+        let crate_index = self.entities[owner].crate_index;
+        let cfg = &self.crates[crate_index].layout.cfg;
+        for (node, attributes) in with_attributes(source, children(body), cfg) {
+            let (kind, language_kind) = match node.kind() {
+                "function_item" | "function_signature_item" => (EntityKind::Callable, "method"),
+                "const_item" => (EntityKind::Constant, "const"),
+                "associated_type" | "type_item" => (EntityKind::TypeAlias, "associated-type"),
+                "macro_invocation" | "expression_statement" => {
+                    let path = self.entities[owner].path.clone();
+                    let text = source.text_of(node);
+                    let name = text.split('!').next().unwrap_or(text);
+                    self.gap(crate_index, &path, GapReason::Expansion, name);
+                    continue;
+                }
+                _ => continue,
+            };
+            let Some(name) = node.child_by_field_name("name") else {
+                continue;
+            };
+            let id = self.declare_in(
+                module,
+                owner,
+                &identifier(source.text_of(name)),
+                Declaration {
+                    source,
+                    node,
+                    kind,
+                    language_kind,
+                    visibility: if implementation.is_none() {
+                        Visibility::Inherited
+                    } else {
+                        visibility(source, node)
+                    },
+                    attributes,
+                },
+            );
+            self.entities[id].implementation = implementation;
+            self.entities[owner].children.push(id);
+        }
+    }
+
+    /// Gives each inherent implementation's items to its type.
+    fn attach_implementations(&mut self) {
+        for index in 0..self.implementations.len() {
+            let Implementation {
+                module,
+                source,
+                node,
+            } = self.implementations[index];
+            if node.child_by_field_name("trait").is_some() {
+                continue;
+            }
+            let Some(owner) = self.implemented_type(index) else {
+                continue;
+            };
+            if let Some(body) = node.child_by_field_name("body") {
+                self.read_associated(module, owner, source, body, Some(index));
+            }
+        }
+    }
+
+    fn item(&mut self, module: ModuleId, declaration: Declaration<'a>) -> EntityId {
+        let name = declaration
+            .node
+            .child_by_field_name("name")
+            .map(|n| identifier(declaration.source.text_of(n)))
+            .unwrap_or_default();
+        self.declare(module, &name, declaration)
+    }
+
+    fn declare(&mut self, module: ModuleId, name: &str, declaration: Declaration<'a>) -> EntityId {
+        let owner = self.modules[module].entity;
+        self.declare_in(module, owner, name, declaration)
+    }
+
+    fn declare_in(
+        &mut self,
+        module: ModuleId,
+        owner: EntityId,
+        name: &str,
+        declaration: Declaration<'a>,
+    ) -> EntityId {
+        self.entities.push(Entity {
+            crate_index: self.modules[module].crate_index,
+            path: format!("{}::{name}", self.entities[owner].path),
+            name: name.to_owned(),
+            kind: declaration.kind,
+            language_kind: declaration.language_kind,
+            parent: Some(owner),
+            module,
+            module_of_itself: None,
+            visibility: declaration.visibility,
+            source: Some(declaration.source),
+            node: Some(declaration.node),
+            attributes: declaration.attributes,
+            children: Vec::new(),
+            implementation: None,
+        });
+        self.entities.len() - 1
+    }
+
+    /// Adds an item to its module's scope.
+    fn name(&mut self, module: ModuleId, namespace: Namespace, id: EntityId) {
+        let name = self.entities[id].name.clone();
+        self.modules[module]
+            .items
+            .entry((namespace, name))
+            .or_default()
+            .push(id);
+    }
+
+    pub fn key(&self, id: EntityId) -> EntityKey {
+        let entity = &self.entities[id];
+        let krate = &self.crates[entity.crate_index];
+        EntityKey {
+            distribution: krate.distribution.clone(),
+            version: krate.version.clone(),
+            path: entity.path.clone(),
+            kind: entity.kind,
+        }
+    }
+
+    /// The key of an entity in a crate whose source is not in the analysis. The
+    /// path's first segment is the name the crate has in the crate that wrote it.
+    pub fn external_key(&self, from: usize, path: &str) -> EntityKey {
+        let krate = path.split("::").next().unwrap_or(path);
+        let dependency = self.crates[from].layout.dependencies.get(krate);
+        EntityKey {
+            distribution: dependency.map_or_else(|| krate.to_owned(), |d| d.name.clone()),
+            version: dependency
+                .filter(|d| self.versioned.contains(&d.name))
+                .and_then(|d| d.version.clone()),
+            path: path.to_owned(),
+            kind: EntityKind::External,
+        }
+    }
+}
+
+/// One item, as [`World::read_item`] found it.
+struct Declaration<'a> {
+    source: &'a Source<'a>,
+    node: Node<'a>,
+    kind: EntityKind,
+    language_kind: &'static str,
+    visibility: Visibility,
+    attributes: Attributes,
+}
+
+/// Each node with the attributes before it. Drops the nodes that the context's
+/// `cfg` disables.
+pub(super) fn with_attributes<'t>(
+    source: &Source<'_>,
+    nodes: Vec<Node<'t>>,
+    cfg: &BTreeSet<String>,
+) -> Vec<(Node<'t>, Attributes)> {
+    let mut out = Vec::new();
+    let mut pending = Attributes::default();
+    for node in nodes {
+        match node.kind() {
+            "attribute_item" => {
+                let text = source.text_of(node);
+                let inner = text
+                    .trim_start_matches(['#', ' '])
+                    .strip_prefix('[')
+                    .and_then(|t| t.strip_suffix(']'));
+                if let Some(meta) = inner.and_then(Meta::parse) {
+                    pending.add(meta, cfg);
+                }
+            }
+            "inner_attribute_item" => {}
+            // A tuple field's visibility comes between its attributes and its type.
+            "visibility_modifier" => out.push((node, Attributes::default())),
+            _ => {
+                let attributes = std::mem::take(&mut pending);
+                if attributes.enabled(cfg) {
+                    out.push((node, attributes));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// An identifier without its raw prefix.
+pub(super) fn identifier(text: &str) -> String {
+    text.strip_prefix("r#").unwrap_or(text).to_owned()
+}
+
+fn visibility(source: &Source<'_>, node: Node<'_>) -> Visibility {
+    child_of(node, "visibility_modifier")
+        .map_or(Visibility::Private, |v| visibility_of(source.text_of(v)))
+}
+
+fn visibility_of(text: &str) -> Visibility {
+    match text {
+        "pub" => Visibility::Public,
+        "pub(self)" => Visibility::Private,
+        _ => Visibility::Restricted,
+    }
+}
+
+fn proc_macro(attributes: &Attributes, name: Option<&str>) -> Option<(&'static str, String)> {
+    let name = name?.to_owned();
+    if attributes.has("proc_macro") {
+        return Some(("proc-macro", name));
+    }
+    if attributes.has("proc_macro_attribute") {
+        return Some(("proc-macro-attribute", name));
+    }
+    let derive = attributes.named("proc_macro_derive").next()?;
+    let name = derive.arguments.first().map_or(name, |a| a.path.clone());
+    Some(("proc-macro-derive", name))
+}
+
+/// The names a `use` tree adds. A wildcard has no name.
+fn use_tree(
+    source: &Source<'_>,
+    node: Node<'_>,
+    prefix: &[String],
+    out: &mut Vec<(Option<String>, Vec<String>)>,
+) {
+    let absolute = |segments: Vec<String>| {
+        let mut path = prefix.to_vec();
+        path.extend(segments);
+        path
+    };
+    match node.kind() {
+        "use_list" => {
+            for child in children(node) {
+                use_tree(source, child, prefix, out);
+            }
+        }
+        "scoped_use_list" => {
+            let path = node
+                .child_by_field_name("path")
+                .map(|p| segments(source.text_of(p)));
+            // `use ::{a, b}` has a leading `::` and no path.
+            let path = path.unwrap_or_else(|| {
+                if source.text_of(node).starts_with("::") {
+                    vec![String::new()]
+                } else {
+                    Vec::new()
+                }
+            });
+            if let Some(list) = node.child_by_field_name("list") {
+                use_tree(source, list, &absolute(path), out);
+            }
+        }
+        "use_wildcard" => {
+            let text = source.text_of(node);
+            let path = text.trim_end_matches('*').trim_end_matches("::");
+            let path = if path.is_empty() && text.starts_with("::") {
+                vec![String::new()]
+            } else if path.is_empty() {
+                Vec::new()
+            } else {
+                segments(path)
+            };
+            out.push((None, absolute(path)));
+        }
+        "use_as_clause" => {
+            let (Some(path), Some(alias)) = (
+                node.child_by_field_name("path"),
+                node.child_by_field_name("alias"),
+            ) else {
+                return;
+            };
+            let mut path = absolute(segments(source.text_of(path)));
+            if path.len() > 1 && path.last().is_some_and(|s| s == "self") {
+                path.pop();
+            }
+            let alias = identifier(source.text_of(alias));
+            if alias != "_" {
+                out.push((Some(alias), path));
+            }
+        }
+        _ => {
+            let mut path = absolute(segments(source.text_of(node)));
+            if path.len() > 1 && path.last().is_some_and(|s| s == "self") {
+                path.pop();
+            }
+            // `use foo as _` and `use self` add no name.
+            if let Some(name) = path.last().cloned() {
+                out.push((Some(name), path));
+            }
+        }
+    }
+}
+
+/// The segments of a path with no generic arguments.
+pub(super) fn segments(text: &str) -> Vec<String> {
+    text.split("::").map(|s| identifier(s.trim())).collect()
+}

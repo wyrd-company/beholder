@@ -7,10 +7,14 @@
 //! - [`store`] persists phase results in a custom git ref so they travel with
 //!   the repository.
 //!
-//! Language support lives in [`lang`] plus the query files beside it. No
-//! language has a code path of its own.
+//! - [`api`] states the public API of a distribution and what changed in it.
+//!
+//! Language support lives in [`lang`] plus the query files beside it. Only the
+//! extractors in [`api`] have a code path per language, because reading a
+//! declaration's type needs that language's type grammar.
 
 pub mod analysis;
+pub mod api;
 pub mod config;
 pub mod delta;
 pub mod graph;

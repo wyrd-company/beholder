@@ -12,8 +12,9 @@ The crate is organized around the phase boundary described in the README.
 
 - `phase1` is a pure function of one file's content.
 - `store` persists phase results in a custom git ref so they travel with the repository.
+- `api` states the public API of a distribution and what changed in it.
 
-Language support lives in `lang` plus the query files beside it. No language has a code path of its own.
+Language support lives in `lang` plus the query files beside it. Only the extractors in `api` have a code path per language, because reading a declaration's type needs that language's type grammar.
 
 ## Crate root (`beholder`)
 
@@ -53,10 +54,11 @@ Phase 1 is per file and depends only on that file's path and content. Phase 2 is
 | struct | `pub struct Phase2` | Phase 2 — a function of the complete phase 1 output. Computes within-language complexity percentiles alongside reference resolution, fan-in/fan-out degrees, and cohesion components. Adding or removing any file can change values for symbols in untouched files. |
 | field | `Phase2.complexity_percentile: BTreeMap<String, f32>` | Symbol id to percentile rank of its cognitive complexity within its own language, 0.0 to 100.0. Never compared across languages. |
 | field | `Phase2.graph: crate::graph::Graph` | Resolved references, degrees, cohesion components and the error bar. |
-| struct | `pub struct Analysis` | A complete analysis of one file set. |
+| struct | `pub struct Analysis` | A complete analysis of one file set. Two analyses are equal when their results are. Each file's content hash is one of them, so analyses of different source are not equal, and an analysis read back from storage equals the one that was stored. |
 | field | `Analysis.fingerprint: Fingerprint` |  |
 | field | `Analysis.files: Vec<FileAnalysis>` | Phase 1 output, stably sorted by path. |
 | field | `Analysis.phase2: Phase2` |  |
+| field | `Analysis.sources: BTreeMap<String, String>` | The content of each file a grammar reads, by path. `crate::api::snapshot` reads it. It is never stored: a store holds results, and the repository already holds the source. |
 | method | `Analysis::symbols(&self) -> impl Iterator<Item = &Symbol>` | Every symbol, in the order files were analyzed. |
 | trait | `pub trait Phase1Cache` | Supplies previously computed phase 1 results. A cache may only return a result whose content hash matches, which is what keeps phase 1 a pure function of content even when it is not recomputed. |
 | method | `Phase1Cache::get(&self, path: &str, content_hash: &str) -> Option<FileAnalysis>` |  |
@@ -66,6 +68,175 @@ Phase 1 is per file and depends only on that file's path and content. Phase 2 is
 | field | `CacheStats.computed: usize` |  |
 | fn | `pub fn run(files: &[SourceFile], config: &crate::Config) -> Analysis` | Run both phases over a file set. |
 | fn | `pub fn run_with_cache(files: &[SourceFile], config: &crate::Config, cache: &dyn Phase1Cache) -> (Analysis, CacheStats)` | Run both phases, reusing stored phase 1 results where they are valid. |
+
+## `beholder::api`
+
+The public API of a distribution, and what changed in it.
+
+`snapshot` states the members that a consumer of a distribution can name and the signature of each one, in one context. `compare` pairs the members of two snapshots and reports the differences as facts.
+
+The library reads syntax. It says what it cannot state instead of guessing: a slot with `Evidence::Unknown` is one that the declaration has and that syntax does not give, such as an inferred return type or a Rust auto trait, and a `Gap` is a place where members can exist that the snapshot does not list, such as the expansion of a macro.
+
+Reading a declaration's type needs the language's own type grammar, so each language has an extractor here. Everything after extraction is one code path.
+
+| Kind | Signature | Summary |
+| --- | --- | --- |
+| struct | `pub struct ContextId(pub String)` | The name a consumer gives one build context, such as `default`. |
+| struct | `pub struct ContextSpec` | What to read a public API from: the distributions, and what configures them. The analysis holds source and no manifests, so the caller states what a manifest and a build command decide. |
+| field | `ContextSpec.id: ContextId` |  |
+| field | `ContextSpec.revision: String` | What the snapshot calls the revision the analysis read. |
+| field | `ContextSpec.distributions: Vec<DistributionSpec>` | Every distribution to report. A name in one that another declares resolves to that declaration. |
+| struct | `pub struct DistributionSpec` | One distribution, and where its entry points are. |
+| field | `DistributionSpec.key: DistributionKey` |  |
+| field | `DistributionSpec.layout: Layout` |  |
+| enum | `pub enum Layout` | What a language needs to find a distribution's public API. |
+| variant | `Layout::Rust(RustCrate)` |  |
+| struct | `pub struct DistributionKey` | A distribution: a crate, a Go module or an npm package. |
+| field | `DistributionKey.name: String` |  |
+| field | `DistributionKey.version: Option<String>` |  |
+| method | `DistributionKey::new(name: impl Into<String>, version: Option<&str>) -> Self` |  |
+| enum | `pub enum EntityKind` | What an entity is, in the terms every language shares. |
+| variant | `EntityKind::Module` |  |
+| variant | `EntityKind::Namespace` |  |
+| variant | `EntityKind::Type` |  |
+| variant | `EntityKind::TypeAlias` |  |
+| variant | `EntityKind::Callable` |  |
+| variant | `EntityKind::Field` |  |
+| variant | `EntityKind::Property` |  |
+| variant | `EntityKind::Variable` |  |
+| variant | `EntityKind::Constant` |  |
+| variant | `EntityKind::EnumMember` |  |
+| variant | `EntityKind::Macro` |  |
+| variant | `EntityKind::External` | An entity of a dependency whose source is not in the analysis. |
+| method | `EntityKind::as_str(self) -> &'static str` |  |
+| struct | `pub struct EntityKey` | An entity's identity: its distribution, its canonical path and its kind. |
+| field | `EntityKey.distribution: String` |  |
+| field | `EntityKey.version: Option<String>` | Present only when the context holds two versions of the distribution. A release changes the version of every entity and moves none of them. |
+| field | `EntityKey.path: String` |  |
+| field | `EntityKey.kind: EntityKind` |  |
+| enum | `pub enum Access` | Which consumers can use a member. |
+| variant | `Access::All` |  |
+| variant | `Access::Subtypes` | Only a type a consumer derives. |
+| enum | `pub enum Evidence` | How far the library could establish a slot's value. |
+| variant | `Evidence::Resolved` | The declaration states the value, and each name in it was followed to the entity it denotes. |
+| variant | `Evidence::Syntactic` | The declaration states the value, and at least one name in it was not followed to a declaration: the library did not find one, or it is in a dependency whose source is not in the analysis. |
+| variant | `Evidence::Unknown` | The declaration has the slot and the library cannot state its value. |
+| enum | `pub enum SlotClass` | What a slot states, which decides the capability it needs. |
+| variant | `SlotClass::Shape` | A name, an order, a mode or a modifier. |
+| variant | `SlotClass::DeclaredType` |  |
+| variant | `SlotClass::InferredType` | A type that no source token states. |
+| variant | `SlotClass::Value` |  |
+| variant | `SlotClass::AutoTrait` |  |
+| variant | `SlotClass::Library` | A fact the signature contract has no slot for, which the comparison needs. `ApiSnapshot::observations` leaves it out. |
+| enum | `pub enum Value` | A slot's value. |
+| variant | `Value::Text(String)` |  |
+| variant | `Value::Type(TypeText)` |  |
+| struct | `pub struct SlotPath(pub Vec<SlotSegment>)` | Where a slot is in its signature, such as `parameters[1].type`. |
+| enum | `pub enum SlotSegment` | One step of a `SlotPath`. |
+| variant | `SlotSegment::Part(String)` | A named part, such as `returns`. |
+| variant | `SlotSegment::Index(usize)` | A position in an ordered list, such as the `[1]` of `parameters[1]`. |
+| variant | `SlotSegment::Element(String)` | An element of a set, such as the `[async]` of `modifiers[async]`. |
+| variant | `SlotSegment::Base {base: TypeText, self_type: Option<TypeText>,}` | A base or an implementation, by its type and, when it has one, the type it is written for. |
+| method | `SlotPath::part(name: &str) -> Self` | A path of one named part. |
+| method | `SlotPath::root(&self) -> &str` | The first named part, such as `parameters`. |
+| method | `SlotPath::leaf(&self) -> &str` | The last named part, such as the `type` of `parameters[1].type`. |
+| struct | `pub struct Slot` | One slot of a signature. |
+| field | `Slot.path: SlotPath` |  |
+| field | `Slot.class: SlotClass` |  |
+| field | `Slot.value: Option<Value>` | Absent exactly when the evidence is `Evidence::Unknown`. |
+| field | `Slot.evidence: Evidence` |  |
+| struct | `pub struct Signature` | The facts about a member's declaration that a consumer depends on, as a list of slots. A slot that is not here has no value. |
+| field | `Signature.slots: Vec<Slot>` |  |
+| method | `Signature::get(&self, path: &str) -> Option<&Slot>` | The value of the slot at a path in its written form, such as `parameters[1].type`. |
+| struct | `pub struct ApiMember` | An entity that an external consumer can name. |
+| field | `ApiMember.entity: EntityKey` |  |
+| field | `ApiMember.kind: EntityKind` |  |
+| field | `ApiMember.paths: Vec<String>` | Every path by which a consumer names the member, sorted. |
+| field | `ApiMember.access: Access` |  |
+| field | `ApiMember.signatures: Vec<Signature>` | The member's signatures. Empty for a member that has none: a module, a macro or an entity of another distribution that a re-export names. |
+| enum | `pub enum GapReason` | Why members can exist that a snapshot does not list. |
+| variant | `GapReason::Expansion` | A macro or an attribute writes declarations when the compiler expands it. |
+| variant | `GapReason::MissingSource` | The analysis does not hold the source of a file the distribution needs. |
+| variant | `GapReason::ParseError` | The file does not parse. |
+| variant | `GapReason::ExternalWildcard` | A wildcard re-exports names of a dependency whose source is not in the analysis. |
+| variant | `GapReason::UnresolvedExport` | A re-export names something that the library did not find. |
+| struct | `pub struct Gap` | A place in a distribution where members can exist that the snapshot does not list. A member that a comparison finds removed under a gap may still exist. |
+| field | `Gap.container: String` | The canonical path of the container. |
+| field | `Gap.reason: GapReason` |  |
+| field | `Gap.detail: String` | What the source writes there: a macro, a file or a path. |
+| struct | `pub struct DistributionApi` | The public API of one distribution. |
+| field | `DistributionApi.key: DistributionKey` |  |
+| field | `DistributionApi.language: String` | The language id, as `crate::lang::LANGUAGES` names it. |
+| field | `DistributionApi.members: Vec<ApiMember>` | Sorted by entity. |
+| field | `DistributionApi.gaps: Vec<Gap>` |  |
+| struct | `pub struct ApiSnapshot` | The public API of a context's distributions at one revision. |
+| field | `ApiSnapshot.revision: String` |  |
+| field | `ApiSnapshot.context: ContextId` |  |
+| field | `ApiSnapshot.distributions: Vec<DistributionApi>` | In the order of the `ContextSpec`. |
+| fn | `pub fn snapshot(analysis: &Analysis, context: &ContextSpec) -> ApiSnapshot` | State the public API of each distribution of a context. The analysis must hold the source it read, which it does when `crate::analysis::run` or `crate::analysis::run_with_cache` produced it. An analysis read back from storage has no source, and its distributions have a `Gap` and no members. |
+| enum | `pub enum ApiObservation<'s>` | One observation of a snapshot, in the terms of the semantic-oracle model, so that an evaluation grades the data a consumer receives. |
+| variant | `ApiObservation::PublicApiMember {distribution: &'s DistributionKey, entity: &'s EntityKey, path: &'s str, access: Access,}` |  |
+| variant | `ApiObservation::Signature {distribution: &'s DistributionKey, entity: &'s EntityKey, slot: &'s SlotPath, class: SlotClass, value: &'s Value,}` |  |
+| method | `ApiSnapshot::observations(&self) -> Vec<ApiObservation<'_>>` | Every member path and every slot the snapshot states. An unknown slot states nothing, so it is not here. |
+| enum | `pub enum ApiChange` | One difference between two snapshots. It states a fact and does not judge it. `member` is the entity's key in the snapshot before, except for a member that only the snapshot after has. |
+| variant | `ApiChange::MemberAdded {member: ApiMember,}` |  |
+| variant | `ApiChange::MemberRemoved {member: ApiMember,}` |  |
+| variant | `ApiChange::PathAdded {member: EntityKey, path: String,}` |  |
+| variant | `ApiChange::PathRemoved {member: EntityKey, path: String,}` |  |
+| variant | `ApiChange::AccessChanged {member: EntityKey, before: Access, after: Access,}` |  |
+| variant | `ApiChange::SlotChanged {member: EntityKey, slot: SlotPath, before: Option<Value>, after: Option<Value>,}` | A slot's value differs, or only one side has the slot. |
+| variant | `ApiChange::SlotUnknown {member: EntityKey, slot: SlotPath,}` | The snapshots cannot say whether the slot changed. |
+| enum | `pub enum Presence` | Which snapshots hold a distribution. |
+| variant | `Presence::Both` |  |
+| variant | `Presence::BeforeOnly` |  |
+| variant | `Presence::AfterOnly` |  |
+| struct | `pub struct DistributionDelta` | What changed in one distribution. |
+| field | `DistributionDelta.name: String` |  |
+| field | `DistributionDelta.language: String` |  |
+| field | `DistributionDelta.before: Option<DistributionKey>` | The version in each snapshot that has the distribution. |
+| field | `DistributionDelta.after: Option<DistributionKey>` |  |
+| field | `DistributionDelta.presence: Presence` |  |
+| field | `DistributionDelta.changes: Vec<ApiChange>` | Empty when only one snapshot holds the distribution. |
+| field | `DistributionDelta.gaps_before: Vec<Gap>` | Where each snapshot can lack members. |
+| field | `DistributionDelta.gaps_after: Vec<Gap>` |  |
+| struct | `pub struct ApiDelta` | What changed between two snapshots. |
+| field | `ApiDelta.before: String` |  |
+| field | `ApiDelta.after: String` |  |
+| field | `ApiDelta.context: Option<ContextId>` | The context of both snapshots. |
+| field | `ApiDelta.unpaired_contexts: Vec<ContextId>` | The contexts, when each snapshot has its own. Members of different contexts do not compare, so there are no distributions then. |
+| field | `ApiDelta.distributions: Vec<DistributionDelta>` |  |
+| method | `ApiDelta::is_unchanged(&self) -> bool` | Whether the comparison found no difference. A slot that it could not compare is not a difference. |
+| fn | `pub fn compare(before: &ApiSnapshot, after: &ApiSnapshot) -> ApiDelta` | Compare two snapshots of one context, distribution by distribution. Members pair by the consumer paths they share, so a declaration that moves behind an unchanged re-export is no change, and neither is a signature that names it. |
+| enum | `pub enum Edition` | A Rust edition. |
+| variant | `Edition::E2015` |  |
+| variant | `Edition::E2018` |  |
+| variant | `Edition::E2021` |  |
+| variant | `Edition::E2024` |  |
+| struct | `pub struct RustCrate` | A library or procedural macro crate, as its manifest and the build command configure it. |
+| field | `RustCrate.name: String` | The crate name, which starts every consumer path. |
+| field | `RustCrate.root: String` | The repository-relative path of the crate root, such as `src/lib.rs`. |
+| field | `RustCrate.edition: Edition` |  |
+| field | `RustCrate.proc_macro: bool` | Whether the manifest sets `proc-macro = true`. |
+| field | `RustCrate.cfg: BTreeSet<String>` | Every option that is set, as `rustc --cfg` spells it: `unix`, `test`, `feature="serde"`. An option that is not here is not set, so this includes what the target sets (`rust_target_cfg`) and what a build script sets. |
+| field | `RustCrate.dependencies: BTreeMap<String, DistributionKey>` | The distribution of each dependency, by the name the crate uses for it. |
+| method | `RustCrate::new(name: impl Into<String>, root: impl Into<String>) -> Self` | A 2021 edition crate with no dependencies, for `x86_64-unknown-linux-gnu`. |
+| fn | `pub fn rust_target_cfg(triple: &str) -> BTreeSet<String>` | The options that a target triple sets, for the common targets. |
+| struct | `pub struct TypeText(pub Term)` | A type in canonical spelling. Its `Display`(fmt::Display) form writes each name as `@{path}`, and a name the library could not resolve as `@?{name}`. |
+| enum | `pub enum Term` | One part of a `TypeText`. |
+| variant | `Term::Text(String)` | Syntax, a primitive, a literal or a label. |
+| variant | `Term::Name(NameRef)` | A name that denotes an entity. |
+| variant | `Term::Parameter {name: String, position: String}` | A type parameter, by its declared name and its position. The position is what a comparison reads, so that renaming a parameter is no change. |
+| variant | `Term::Sequence(Vec<Term>)` | Parts in the order the language gives meaning to. |
+| variant | `Term::Set {separator: String, items: Vec<SetItem>,}` | Parts whose order means nothing, such as bounds or union members. |
+| struct | `pub struct SetItem` | One member of a `Term::Set`. |
+| field | `SetItem.key: Option<String>` | What the item sorts by. An item without a key sorts by its text. Items with equal keys keep their order. |
+| field | `SetItem.term: Term` |  |
+| enum | `pub enum NameRef` | A name in a type text. |
+| variant | `NameRef::Entity {key: EntityKey, /// Whether `key` is the entity's own path. It is `false` for a name in a /// dependency whose source is not in the analysis: the path is the one the /// source wrote, and another path can name the same entity. canonical: bool, /// The value of a constant that the type depends on, such as an array /// length, when the library can state it. value: Option<String>,}` |  |
+| variant | `NameRef::Unresolved(String)` | A name with no declaration the library could find. |
+| method | `Term::names(&self) -> Vec<&NameRef>` | Every name in the text. |
+| method | `TypeText::is_resolved(&self) -> bool` | Whether every name resolved to its own canonical entity. |
+| method | `TypeText::with_names(&self, name: &dyn Fn(&NameRef) -> String) -> String` | The text with each name written by `name`, for a consumer that spells entities by its own ids. |
 
 ## `beholder::config`
 
