@@ -174,10 +174,21 @@ impl World<'_> {
                 canonical: true,
             });
         }
-        standard::CRATES.contains(&name).then(|| Target::External {
-            path: name.to_owned(),
-            canonical: true,
-        })
+        if standard::CRATES.contains(&name) {
+            return Some(Target::External {
+                path: name.to_owned(),
+                canonical: true,
+            });
+        }
+        // `extern crate a as b;` in the crate root names the crate everywhere.
+        let root = self.entities[krate.root?].module;
+        let renamed = self.modules[root]
+            .imports
+            .iter()
+            .find(|i| i.name == name && i.path.len() == 2 && i.path[0].is_empty())?;
+        (renamed.path[1] != name)
+            .then(|| self.external_crate(from, &renamed.path[1]))
+            .flatten()
     }
 
     /// The item of a name inside what a path has reached.

@@ -81,6 +81,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 
 | Kind | Signature | Summary |
 | --- | --- | --- |
+| const | `pub const SUPPORTED_LANGUAGES: &[&str]` | The languages, by `crate::lang::LANGUAGES` id, whose public API the library can state. |
 | struct | `pub struct ContextId(pub String)` | The name a consumer gives one build context, such as `default`. |
 | struct | `pub struct ContextSpec` | What to read a public API from: the distributions, and what configures them. The analysis holds source and no manifests, so the caller states what a manifest and a build command decide. |
 | field | `ContextSpec.id: ContextId` |  |
@@ -138,6 +139,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | variant | `SlotSegment::Element(String)` | An element of a set, such as the `[async]` of `modifiers[async]`. |
 | variant | `SlotSegment::Base {base: TypeText, self_type: Option<TypeText>,}` | A base or an implementation, by its type and, when it has one, the type it is written for. |
 | method | `SlotPath::part(name: &str) -> Self` | A path of one named part. |
+| method | `SlotPath::with_text(&self, text: &dyn Fn(&TypeText) -> String) -> String` | The path with each type in it written by `text`, for a consumer that spells entities by its own ids. |
 | method | `SlotPath::root(&self) -> &str` | The first named part, such as `parameters`. |
 | method | `SlotPath::leaf(&self) -> &str` | The last named part, such as the `type` of `parameters[1].type`. |
 | struct | `pub struct Slot` | One slot of a signature. |

@@ -258,6 +258,7 @@ impl<'a> World<'a> {
                 }
                 let id = self.item(module, item(EntityKind::Callable, "fn"));
                 self.name(module, Namespace::Value, id);
+                self.read_body(module, source, node);
             }
             "struct_item" | "union_item" => {
                 let kind = if node.kind() == "union_item" {
@@ -650,6 +651,47 @@ impl<'a> World<'a> {
             );
             self.entities[id].implementation = implementation;
             self.entities[owner].children.push(id);
+        }
+    }
+
+    /// Finds the implementations in a function's body. One for a type or a trait of
+    /// the module holds outside the body too.
+    fn read_body(&mut self, module: ModuleId, source: &'a Source<'a>, function: Node<'a>) {
+        let Some(body) = function.child_by_field_name("body") else {
+            return;
+        };
+        if !source.text_of(body).contains("impl") {
+            return;
+        }
+        let mut found = Vec::new();
+        let mut declared = BTreeSet::new();
+        let mut open = vec![body];
+        while let Some(node) = open.pop() {
+            match node.kind() {
+                "impl_item" => found.push(node),
+                "struct_item" | "enum_item" | "union_item" | "trait_item" | "type_item" => {
+                    let name = node.child_by_field_name("name");
+                    declared.extend(name.map(|n| identifier(source.text_of(n))));
+                }
+                _ => open.extend(children(node)),
+            }
+        }
+        found.sort_by_key(Node::start_byte);
+        for node in found {
+            // The body's own items are not the module's.
+            let is_local = ["type", "trait"].into_iter().any(|field| {
+                node.child_by_field_name(field).is_some_and(|n| {
+                    let head = n.child_by_field_name("type").unwrap_or(n);
+                    declared.contains(&identifier(source.text_of(head)))
+                })
+            });
+            if !is_local {
+                self.implementations.push(Implementation {
+                    module,
+                    source,
+                    node,
+                });
+            }
         }
     }
 

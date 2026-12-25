@@ -29,6 +29,10 @@ pub use compare::{compare, ApiChange, ApiDelta, DistributionDelta, Presence};
 pub use rust::{rust_target_cfg, Edition, RustCrate};
 pub use text::{NameRef, SetItem, Term, TypeText};
 
+/// The languages, by [`crate::lang::LANGUAGES`] id, whose public API the library can
+/// state.
+pub const SUPPORTED_LANGUAGES: &[&str] = &["rust"];
+
 /// The name a consumer gives one build context, such as `default`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -269,6 +273,12 @@ impl SlotPath {
             }
         }
         out
+    }
+
+    /// The path with each type in it written by `text`, for a consumer that spells
+    /// entities by its own ids.
+    pub fn with_text(&self, text: &dyn Fn(&TypeText) -> String) -> String {
+        self.render(text)
     }
 
     /// The first named part, such as `parameters`.

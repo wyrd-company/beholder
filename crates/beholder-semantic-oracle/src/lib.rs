@@ -18,6 +18,7 @@
 //! text rules, and [`signature`] the slots of a record. [`locator`] captures locators from
 //! source text, and [`project`] reads a project's tracked files.
 
+pub mod beholder_adapter;
 pub mod canonical;
 pub mod eval;
 pub mod locator;

@@ -22,6 +22,7 @@ use std::{
 use anyhow::{bail, Context, Result};
 use beholder_semantic_oracle::{
     audit_with_reports,
+    beholder_adapter::observe,
     eval::{evaluate_with_files, ObservationSet},
     locator::{capture, SourceText},
     parse_yaml,
@@ -86,8 +87,8 @@ enum Command {
         #[arg(long = "report")]
         reports: Vec<PathBuf>,
     },
-    /// Evaluate normalized observations or a SCIP index against a dataset for
-    /// one bound context.
+    /// Evaluate normalized observations, a SCIP index or Beholder's own public API
+    /// snapshot against a dataset for one bound context.
     Evaluate {
         /// The project root, or the dataset file in it.
         #[arg(default_value = ".")]
@@ -96,11 +97,14 @@ enum Command {
         #[arg(long)]
         context: String,
         /// Path to a SCIP protobuf index (`.scip`).
-        #[arg(long, conflicts_with = "observations")]
+        #[arg(long, conflicts_with_all = ["observations", "beholder"])]
         scip: Option<PathBuf>,
         /// Path to a normalized observations JSON file.
-        #[arg(long, conflicts_with = "scip")]
+        #[arg(long, conflicts_with_all = ["scip", "beholder"])]
         observations: Option<PathBuf>,
+        /// Observe the project's own source with the Beholder library.
+        #[arg(long)]
+        beholder: bool,
         /// Output format: human-readable text or deterministic JSON.
         #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
         format: OutputFormat,
@@ -185,6 +189,7 @@ fn run(command: Command) -> Result<ExitCode> {
             context,
             scip,
             observations,
+            beholder,
             format,
         } => {
             let (root, dataset_file) = locate_dataset(&project)?;
@@ -199,6 +204,7 @@ fn run(command: Command) -> Result<ExitCode> {
                 None => &dir_files,
             };
             let obs_set = match (scip, observations) {
+                (None, None) if beholder => observe(&dataset, &context, files_ref)?,
                 (Some(scip_path), None) => {
                     read_scip_file(&scip_path, &dataset, &context, Some(files_ref))?
                 }
@@ -217,7 +223,7 @@ fn run(command: Command) -> Result<ExitCode> {
                     parsed.context = context;
                     parsed
                 }
-                _ => bail!("specify exactly one of --scip or --observations"),
+                _ => bail!("specify exactly one of --scip, --observations or --beholder"),
             };
             let report = evaluate_with_files(&dataset, &obs_set, Some(files_ref))?;
             match format {

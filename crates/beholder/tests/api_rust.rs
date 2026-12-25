@@ -358,6 +358,33 @@ fn a_place_that_can_hold_more_members_is_a_gap() {
 }
 
 #[test]
+fn an_implementation_in_a_function_body_holds_outside_it() {
+    let snapshot = lib("pub trait Mark {}
+pub struct Open;
+pub struct Shadowed;
+pub fn f() {
+    impl Mark for Open {}
+    struct Shadowed;
+    impl Mark for Shadowed {}
+}
+");
+    assert!(slots(&snapshot, "demo::Open").contains_key("bases[@{demo::Mark}].type"));
+    assert!(!slots(&snapshot, "demo::Shadowed").contains_key("bases[@{demo::Mark}].type"));
+}
+
+#[test]
+fn an_extern_crate_name_holds_in_every_module() {
+    let mut layout = RustCrate::new("demo", "src/lib.rs");
+    layout
+        .dependencies
+        .insert("other".to_owned(), DistributionKey::new("other", None));
+    let text =
+        "extern crate other as short;\npub mod m { pub fn f() -> short::Thing { todo!() } }\n";
+    let snapshot = snap(&[("src/lib.rs", text)], layout);
+    expect(&snapshot, "demo::m::f", &[("returns", "@{other::Thing}")]);
+}
+
+#[test]
 fn a_proc_macro_crate_exports_its_macros() {
     let snapshot = snap(
         &[(
