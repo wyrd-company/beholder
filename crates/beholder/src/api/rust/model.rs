@@ -251,11 +251,7 @@ impl<'a> World<'a> {
         let owner = self.entities[self.modules[module].entity].path.clone();
         for (node, attributes) in attributed(source, children(container), cfg) {
             if !attributes.enabled(cfg) {
-                if node.child_by_field_name("name").is_some() || node.kind() == "use_declaration" {
-                    for option in attributes.unset_options(cfg) {
-                        self.gap(crate_index, &owner, GapReason::UnsetOption, &option);
-                    }
-                }
+                self.note_disabled(crate_index, &owner, node, &attributes);
                 continue;
             }
             self.read_item(sources, module, source, node, attributes, place, &owner);
@@ -355,11 +351,10 @@ impl<'a> World<'a> {
                         value: None,
                     })
                     .collect();
-                let cfg = &self.crates[crate_index].layout.cfg;
                 let Some(body) = node.child_by_field_name("body") else {
                     return;
                 };
-                for (node, attributes) in with_attributes(source, children(body), cfg) {
+                for (node, attributes) in self.enabled(crate_index, owner, source, children(body)) {
                     let (kind, language_kind) = match node.kind() {
                         "function_signature_item" => (EntityKind::Callable, "foreign-fn"),
                         "static_item" => (EntityKind::Variable, "foreign-static"),
@@ -584,12 +579,13 @@ impl<'a> World<'a> {
         inherited: bool,
     ) {
         let Some(body) = body else { return };
-        let cfg = &self.crates[self.entities[owner].crate_index].layout.cfg;
+        let crate_index = self.entities[owner].crate_index;
+        let container = self.entities[owner].path.clone();
         let named = body.kind() == "field_declaration_list";
         // A tuple field's visibility is a sibling of its type.
         let mut public = Visibility::Private;
         let mut index = 0;
-        for (node, attributes) in with_attributes(source, children(body), cfg) {
+        for (node, attributes) in self.enabled(crate_index, &container, source, children(body)) {
             if node.kind() == "visibility_modifier" {
                 public = visibility_of(source.text_of(node));
                 continue;
@@ -640,8 +636,9 @@ impl<'a> World<'a> {
         let Some(body) = node.child_by_field_name("body") else {
             return;
         };
-        let cfg = &self.crates[self.entities[owner].crate_index].layout.cfg;
-        for (node, attributes) in with_attributes(source, children(body), cfg) {
+        let crate_index = self.entities[owner].crate_index;
+        let container = self.entities[owner].path.clone();
+        for (node, attributes) in self.enabled(crate_index, &container, source, children(body)) {
             let Some(name) = node.child_by_field_name("name") else {
                 continue;
             };
@@ -673,8 +670,8 @@ impl<'a> World<'a> {
         implementation: Option<usize>,
     ) {
         let crate_index = self.entities[owner].crate_index;
-        let cfg = &self.crates[crate_index].layout.cfg;
-        for (node, attributes) in with_attributes(source, children(body), cfg) {
+        let container = self.entities[owner].path.clone();
+        for (node, attributes) in self.enabled(crate_index, &container, source, children(body)) {
             let (kind, language_kind) = match node.kind() {
                 "function_item" | "function_signature_item" => (EntityKind::Callable, "method"),
                 "const_item" => (EntityKind::Constant, "const"),
@@ -777,6 +774,44 @@ impl<'a> World<'a> {
             if let Some(Target::Entity(id)) = target {
                 self.foreign.entry(id).or_default().push(index);
             }
+        }
+    }
+
+    /// Each node with the attributes before it. Drops the nodes that the context's
+    /// `cfg` disables, and states a gap for one that a build script could enable.
+    pub fn enabled<'t>(
+        &self,
+        crate_index: usize,
+        container: &str,
+        source: &Source<'_>,
+        nodes: Vec<Node<'t>>,
+    ) -> Vec<(Node<'t>, Attributes)> {
+        let cfg = &self.crates[crate_index].layout.cfg;
+        let mut out = attributed(source, nodes, cfg);
+        out.retain(|(node, attributes)| {
+            let is_enabled = attributes.enabled(cfg);
+            if !is_enabled {
+                self.note_disabled(crate_index, container, *node, attributes);
+            }
+            is_enabled
+        });
+        out
+    }
+
+    /// States a gap for each option that could enable a disabled declaration.
+    fn note_disabled(
+        &self,
+        crate_index: usize,
+        container: &str,
+        node: Node<'_>,
+        attributes: &Attributes,
+    ) {
+        // An expression or a comment declares nothing.
+        if !node.is_named() || node.kind() == "inner_attribute_item" {
+            return;
+        }
+        for option in attributes.unset_options(&self.crates[crate_index].layout.cfg) {
+            self.gap(crate_index, container, GapReason::UnsetOption, &option);
         }
     }
 
@@ -892,18 +927,6 @@ struct Declaration<'a> {
     language_kind: &'static str,
     visibility: Visibility,
     attributes: Attributes,
-}
-
-/// Each node with the attributes before it. Drops the nodes that the context's
-/// `cfg` disables.
-pub(super) fn with_attributes<'t>(
-    source: &Source<'_>,
-    nodes: Vec<Node<'t>>,
-    cfg: &BTreeSet<String>,
-) -> Vec<(Node<'t>, Attributes)> {
-    let mut out = attributed(source, nodes, cfg);
-    out.retain(|(_, attributes)| attributes.enabled(cfg));
-    out
 }
 
 /// Each node with the attributes before it.

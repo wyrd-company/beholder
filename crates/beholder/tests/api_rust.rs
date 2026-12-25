@@ -699,3 +699,107 @@ fn a_change_to_a_type_that_only_a_signature_exposes_is_undecided() {
     assert!(!assess(&at("a"), &at("b")).is_known_break());
     assert!(compare(&at("a"), &at("a")).is_unchanged());
 }
+
+/// Whether the change from one source to another proves a break, and the reasons of the
+/// gaps in the second.
+fn assessed(before: &str, after: &str) -> (bool, Vec<GapReason>) {
+    let (before, after) = (lib(before), lib(after));
+    let gaps = after.distributions[0]
+        .gaps
+        .iter()
+        .map(|g| g.reason)
+        .collect();
+    (assess(&before, &after).is_known_break(), gaps)
+}
+
+#[test]
+fn a_disabled_part_of_a_type_or_an_implementation_is_a_gap() {
+    for (before, after) in [
+        (
+            "pub struct W; impl Clone for W { fn clone(&self) -> W { W } }",
+            "pub struct W; #[cfg(has_it)] impl Clone for W { fn clone(&self) -> W { W } }",
+        ),
+        (
+            "pub struct W; impl W { pub fn a(&self) {} }",
+            "pub struct W; #[cfg(has_it)] impl W { pub fn a(&self) {} }",
+        ),
+        (
+            "pub struct W; impl W { pub fn a(&self) {} }",
+            "pub struct W; impl W { #[cfg(has_it)] pub fn a(&self) {} }",
+        ),
+        ("pub enum E { A, B }", "pub enum E { A, #[cfg(has_it)] B }"),
+        (
+            "pub trait T { fn a(&self); }",
+            "pub trait T { #[cfg(has_it)] fn a(&self); }",
+        ),
+    ] {
+        assert_eq!(
+            assessed(before, after),
+            (false, vec![GapReason::UnsetOption]),
+            "{after}"
+        );
+    }
+}
+
+#[test]
+fn a_macro_on_what_holds_a_declaration_proves_no_break() {
+    for (before, after) in [
+        (
+            "#[x::it] pub trait T { async fn a(&self); }",
+            "pub trait T { fn a(&self) -> Box<u8>; }",
+        ),
+        (
+            "#[x::it] pub mod m { pub fn a() {} }",
+            "#[x::it] pub mod m {}",
+        ),
+    ] {
+        assert!(!assessed(before, after).0, "{after}");
+    }
+}
+
+#[test]
+fn a_snapshot_that_stops_listing_paths_proves_no_removal() {
+    let modules = |count: usize, extra: &str| -> String {
+        let modules: String = (0..count)
+            .map(|n| format!("pub mod m{n} {{ pub use super::*; pub fn f{n}() {{}} }}\n"))
+            .collect();
+        format!("{modules}{extra}")
+    };
+    let (is_break, gaps) = assessed(&modules(7, ""), &modules(9, "pub fn aaa() {}"));
+    assert!(gaps.contains(&GapReason::TooManyPaths));
+    assert!(!is_break);
+}
+
+/// The order of items and the names of parameters mean nothing to a consumer.
+#[test]
+fn a_hidden_type_written_another_way_is_no_change() {
+    let before = lib("mod m { pub struct H<T>(pub T); impl<T> H<T> { pub fn a(&self, x: T) {} pub fn b(&self) {} } }\npub fn f() -> m::H<u8> { todo!() }\n");
+    let after = lib("mod m { pub struct H<U>(pub U); impl<U> H<U> { pub fn b(&self) {} pub fn a(&self, y: U) {} } }\npub fn f() -> m::H<u8> { todo!() }\n");
+    let delta = compare(&before, &after);
+    assert!(
+        delta.is_unchanged(),
+        "{:#?}",
+        delta.distributions[0].changes
+    );
+}
+
+/// A chain of hidden types is followed once, and hidden types that lead to each other
+/// share what they state.
+#[test]
+fn a_change_far_down_a_chain_of_hidden_types_shows() {
+    let chain = |last: &str| -> ApiSnapshot {
+        let types: String = (0..500)
+            .map(|n| {
+                format!(
+                    "pub struct H{n} {{ pub next: H{}, pub first: Option<Box<H0>> }}\n",
+                    n + 1
+                )
+            })
+            .collect();
+        lib(&format!(
+            "mod m {{ {types} pub struct H500 {{ pub {last}: u8 }} }}\npub fn f() -> m::H0 {{ todo!() }}\n"
+        ))
+    };
+    assert!(compare(&chain("a"), &chain("a")).is_unchanged());
+    assert!(!compare(&chain("a"), &chain("b")).is_unchanged());
+}

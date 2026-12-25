@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::text::{NameRef, TypeText};
 use super::{
     Access, ApiMember, ApiSnapshot, ContextId, DistributionApi, DistributionKey, EntityKey,
-    EntityKind, Evidence, Gap, Slot, SlotPath, Value,
+    EntityKind, Evidence, Gap, Slot, SlotPath, SlotSegment, Value,
 };
 
 /// One difference between two snapshots. It states a fact and does not judge it.
@@ -401,12 +401,21 @@ impl<'s> Pairing<'s> {
         let mut paths: Vec<&String> = old.keys().chain(new.keys()).collect();
         paths.sort();
         paths.dedup();
+        let (before, after) = (old, new);
         for path in paths {
             let (old, new) = (old.get(path).copied(), new.get(path).copied());
             let Some(slot) = old.or(new) else { continue };
-            // What a signature exposes is compared where both sides expose it. The
-            // text that names it states the rest.
+            // What a signature exposes is compared where both sides expose it. When
+            // the other side still names it, a consumer can name it on that side, and
+            // nothing compares the two. Otherwise the text that names it differs.
             if slot.path.root() == "exposes" && (old.is_none() || new.is_none()) {
+                let other = if old.is_none() { before } else { after };
+                if names_entity(other, &slot.path) {
+                    out.push(ApiChange::SlotUnknown {
+                        member: member.clone(),
+                        slot: slot.path.clone(),
+                    });
+                }
                 continue;
             }
             // A type parameter compares by position.
@@ -542,6 +551,17 @@ fn members(snapshot: &ApiSnapshot) -> BTreeMap<&EntityKey, BTreeSet<&str>> {
             .extend(member.paths.iter().map(String::as_str));
     }
     out
+}
+
+/// Whether a signature names the entity of an `exposes` slot.
+fn names_entity(slots: &Slots<'_>, exposes: &SlotPath) -> bool {
+    let Some(SlotSegment::Element(path)) = exposes.0.last() else {
+        return false;
+    };
+    slots.values().any(|slot| {
+        slot.names()
+            .any(|name| matches!(name, NameRef::Entity { key, .. } if key.path == *path))
+    })
 }
 
 fn has_unresolved(text: &TypeText) -> bool {

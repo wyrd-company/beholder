@@ -746,12 +746,11 @@ fn trait_implementation(world: &World<'_>, index: usize, slot: &str, out: &mut S
     scope.self_type = Some(self_type);
     scope.self_trait = target.clone().map(|target| (base, target));
 
-    let cfg = &world.crates[world.modules[block.module].crate_index]
-        .layout
-        .cfg;
+    let crate_index = world.modules[block.module].crate_index;
+    let container = &world.entities[world.modules[block.module].entity].path;
     let items = node
         .child_by_field_name("body")
-        .map(|body| model::with_attributes(block.source, children(body), cfg))
+        .map(|body| world.enabled(crate_index, container, block.source, children(body)))
         .unwrap_or_default();
     for (item, _) in items {
         let Some(name) = item.child_by_field_name("name") else {

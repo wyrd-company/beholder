@@ -4213,7 +4213,7 @@ id = "module-to-type-same-name"
 language = "rust"
 what = "module to type same name"
 breaks = true
-verdict = "no-known-break"
+verdict = "known-break"
 before = '''
 pub mod x{pub fn a(){}}
 '''
@@ -6346,4 +6346,3972 @@ after = '''
 '''
 consumer = '''
 fn main(){}
+'''
+
+[[pair]]
+id = "sealed-transitively"
+language = "rust"
+what = "sealed transitively"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait A:p::S{} pub trait T:A{}
+'''
+after = '''
+mod p{pub trait S{}} pub trait A:p::S{} pub trait T:A{fn need(&self);}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-by-where"
+language = "rust"
+what = "sealed by where"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait T where Self:p::S{}
+'''
+after = '''
+mod p{pub trait S{}} pub trait T where Self:p::S{fn need(&self);}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-loses-default"
+language = "rust"
+what = "sealed loses default"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&self){}}
+'''
+after = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&self);}
+'''
+consumer = '''
+fn g<X:lib::T>(x:X){x.a()} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-receiver-weaker"
+language = "rust"
+what = "sealed receiver weaker"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&mut self);}
+'''
+after = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&self);}
+'''
+consumer = '''
+fn g<X:lib::T>(mut x:X){x.a()} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-method-safe"
+language = "rust"
+what = "sealed method safe"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait T:p::S{unsafe fn a(&self);}
+'''
+after = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&self);}
+'''
+consumer = '''
+fn g<X:lib::T>(x:X){unsafe{x.a()}} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-becomes-unsafe"
+language = "rust"
+what = "sealed becomes unsafe"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait T:p::S{}
+'''
+after = '''
+mod p{pub trait S{}} pub unsafe trait T:p::S{}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-assoc-type-bound"
+language = "rust"
+what = "sealed assoc type bound"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub trait S{}} pub trait T:p::S{type O;}
+'''
+after = '''
+mod p{pub trait S{}} pub trait T:p::S{type O:Clone;}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-assoc-item-added"
+language = "rust"
+what = "sealed assoc item added"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct Tok;} pub trait T{fn a(&self,_:p::Tok);}
+'''
+after = '''
+mod p{pub struct Tok;} pub trait T{fn a(&self,_:p::Tok);type N;}
+'''
+consumer = '''
+fn main(){}
+'''
+
+[[pair]]
+id = "hidden-type-loses-send"
+language = "rust"
+what = "hidden type loses send"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+mod p{pub struct H(pub(crate) u8);} pub fn f()->p::H{p::H(1)}
+'''
+after = '''
+mod p{pub struct H(pub(crate) std::rc::Rc<u8>);} pub fn f()->p::H{p::H(std::rc::Rc::new(1))}
+'''
+consumer = '''
+fn g<T:Send>(_:T){} fn main(){g(lib::f());}
+'''
+
+[[pair]]
+id = "variance-lost"
+language = "rust"
+what = "variance lost"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+pub struct W<'a>(std::marker::PhantomData<&'a ()>);
+'''
+after = '''
+pub struct W<'a>(std::marker::PhantomData<std::cell::Cell<&'a ()>>);
+'''
+consumer = '''
+fn g<'a>(x:lib::W<'static>,_:&'a u8)->lib::W<'a>{x} fn main(){}
+'''
+
+[[pair]]
+id = "param-safe-fn-to-unsafe-fn"
+language = "rust"
+what = "param safe fn to unsafe fn"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f(_:fn(u8)){}
+'''
+after = '''
+pub fn f(_:unsafe fn(u8)){}
+'''
+consumer = '''
+fn h(_:u8){} fn main(){lib::f(h);let x:fn(u8)=h;lib::f(x);}
+'''
+
+[[pair]]
+id = "param-box-unsized"
+language = "rust"
+what = "param box unsized"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f(_:Box<[u8;2]>){}
+'''
+after = '''
+pub fn f(_:Box<[u8]>){}
+'''
+consumer = '''
+fn main(){let b:Box<[u8;2]>=Box::new([1,2]);lib::f(b);}
+'''
+
+[[pair]]
+id = "param-closure-lifetimes"
+language = "rust"
+what = "param closure lifetimes"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f(_:Box<dyn for<'a> Fn(&'a u8)>){}
+'''
+after = '''
+pub fn f(_:Box<dyn Fn(&u8)>){}
+'''
+consumer = '''
+fn main(){lib::f(Box::new(|_|{}));}
+'''
+
+[[pair]]
+id = "cfg-impl-unset"
+language = "rust"
+what = "cfg impl unset"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct W;impl Clone for W{fn clone(&self)->W{W}}
+'''
+after = '''
+pub struct W;#[cfg(not(no_clone))]impl Clone for W{fn clone(&self)->W{W}}
+'''
+consumer = '''
+fn main(){let _=lib::W.clone();}
+'''
+
+[[pair]]
+id = "method-and-new-derive"
+language = "rust"
+what = "method and new derive"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl W{pub fn go(&self){}}
+'''
+after = '''
+#[derive(Debug)]pub struct W;
+'''
+consumer = '''
+fn main(){lib::W.go();}
+'''
+
+[[pair]]
+id = "bound-crate-sealed"
+language = "rust"
+what = "bound crate sealed"
+breaks = true
+verdict = "known-break"
+before = '''
+mod p{pub trait S{}} pub trait M:p::S{} pub fn f<T>(_:T){}
+'''
+after = '''
+mod p{pub trait S{}} pub trait M:p::S{} pub fn f<T:M>(_:T){}
+'''
+consumer = '''
+fn main(){lib::f(1);}
+'''
+
+[[pair]]
+id = "bound-crate-implied"
+language = "rust"
+what = "bound crate implied"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait B{} pub trait M:B{} pub fn f<T:M>(_:T){}
+'''
+after = '''
+pub trait B{} pub trait M:B{} pub fn f<T:M+B>(_:T){}
+'''
+consumer = '''
+struct S;impl lib::B for S{} impl lib::M for S{} fn main(){lib::f(S);}
+'''
+
+[[pair]]
+id = "bound-debug-from-error"
+language = "rust"
+what = "bound debug from error"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f<T:std::error::Error>(_:T){}
+'''
+after = '''
+pub fn f<T:std::error::Error+std::fmt::Debug>(_:T){}
+'''
+consumer = '''
+fn main(){lib::f(std::fmt::Error);}
+'''
+
+[[pair]]
+id = "bound-hash-added"
+language = "rust"
+what = "bound hash added"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f<T:Clone>(_:T){}
+'''
+after = '''
+pub fn f<T:Clone+std::hash::Hash>(_:T){}
+'''
+consumer = '''
+fn main(){lib::f(1.0);}
+'''
+
+[[pair]]
+id = "unpin-bound-on-static"
+language = "rust"
+what = "unpin bound on static"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f<T:'static>(_:T){}
+'''
+after = '''
+pub fn f<T:'static+Send>(_:T){}
+'''
+consumer = '''
+fn main(){lib::f(std::rc::Rc::new(1));}
+'''
+
+[[pair]]
+id = "impl-removed-for-prim"
+language = "rust"
+what = "impl removed for prim"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait T{} impl T for u8{}
+'''
+after = '''
+pub trait T{}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){g(1u8);}
+'''
+
+[[pair]]
+id = "impl-removed-replaced-by-ref-blanket"
+language = "rust"
+what = "impl removed replaced by ref blanket"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{} pub struct W;impl T for W{}
+'''
+after = '''
+pub trait T{} pub struct W;impl<X:T> T for Vec<X>{}
+'''
+consumer = '''
+fn g<X:lib::T>(_:X){} fn main(){g(lib::W);}
+'''
+
+[[pair]]
+id = "provided-lifetimed-method"
+language = "rust"
+what = "provided lifetimed method"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait T{fn a(&self);}
+'''
+after = '''
+pub trait T{fn a(&self);fn b<'x>(&'x self,y:&'x str)->&'x str{y}}
+'''
+consumer = '''
+struct S;impl lib::T for S{fn a(&self){}} fn g(_:&dyn lib::T){} fn main(){g(&S);}
+'''
+
+[[pair]]
+id = "provided-self-param"
+language = "rust"
+what = "provided self param"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{fn a(&self);}
+'''
+after = '''
+pub trait T{fn a(&self);fn b(&self,_:&Self){}}
+'''
+consumer = '''
+struct S;impl lib::T for S{fn a(&self){}} fn g(_:&dyn lib::T){} fn main(){g(&S);}
+'''
+
+[[pair]]
+id = "method-becomes-generic-trait"
+language = "rust"
+what = "method becomes generic trait"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{fn a(&self,x:u8);}
+'''
+after = '''
+pub trait T{fn a<X>(&self,x:X);}
+'''
+consumer = '''
+struct S;impl lib::T for S{fn a(&self,_:u8){}} fn main(){}
+'''
+
+[[pair]]
+id = "enum-discriminant-type"
+language = "rust"
+what = "enum discriminant type"
+breaks = true
+verdict = "no-known-break"
+before = '''
+#[repr(u8)]pub enum E{A=1}
+'''
+after = '''
+pub enum E{A=2}
+'''
+consumer = '''
+const _:()=assert!(lib::E::A as u8==1); fn main(){}
+'''
+
+[[pair]]
+id = "private-alias-same"
+language = "rust"
+what = "private alias same"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub type A=u32;} pub fn f()->p::A{1}
+'''
+after = '''
+pub fn f()->u32{1}
+'''
+consumer = '''
+fn main(){let _:u32=lib::f();}
+'''
+
+[[pair]]
+id = "hidden-moved"
+language = "rust"
+what = "hidden moved"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn go(&self){}}} pub fn f()->p::H{p::H}
+'''
+after = '''
+mod q{pub struct H;impl H{pub fn go(&self){}}} pub fn f()->q::H{q::H}
+'''
+consumer = '''
+fn main(){lib::f().go();}
+'''
+
+[[pair]]
+id = "hidden-gets-public"
+language = "rust"
+what = "hidden gets public"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn go(&self){}}} pub fn f()->p::H{p::H}
+'''
+after = '''
+mod p{pub struct H;impl H{pub fn go(&self){}}} pub use p::H; pub fn f()->p::H{p::H}
+'''
+consumer = '''
+fn main(){lib::f().go();}
+'''
+
+[[pair]]
+id = "hidden-loses-method-and-named"
+language = "rust"
+what = "hidden loses method and named"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn go(&self){}}} pub fn f()->p::H{p::H}
+'''
+after = '''
+mod p{pub struct H;} pub use p::H; pub fn f()->p::H{p::H}
+'''
+consumer = '''
+fn main(){lib::f().go();}
+'''
+
+[[pair]]
+id = "named-becomes-hidden-loses"
+language = "rust"
+what = "named becomes hidden loses"
+breaks = true
+verdict = "known-break"
+before = '''
+mod p{pub trait S{fn a(&self);}} pub use p::S; pub trait T:S{}
+'''
+after = '''
+mod p{pub trait S{fn b(&self);}} pub trait T:p::S{}
+'''
+consumer = '''
+fn g<X:lib::T>(x:X){x.a()} fn main(){}
+'''
+
+[[pair]]
+id = "struct-default-param-tail"
+language = "rust"
+what = "struct default param tail"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct W<A,B=u8>(pub A,pub B); pub fn f(_:&W<u8,u8>){}
+'''
+after = '''
+pub struct W<A,B=u8>(pub A,pub B); pub fn f(_:&W<u8>){}
+'''
+consumer = '''
+fn main(){lib::f(&lib::W(1,2));}
+'''
+
+[[pair]]
+id = "result-err-changed"
+language = "rust"
+what = "result err changed"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f()->Result<u8,String>{Ok(1)}
+'''
+after = '''
+pub fn f()->Result<u8,std::fmt::Error>{Ok(1)}
+'''
+consumer = '''
+fn main(){let _:Result<u8,String>=lib::f();}
+'''
+
+[[pair]]
+id = "option-wrapped"
+language = "rust"
+what = "option wrapped"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f()->u8{1}
+'''
+after = '''
+pub fn f()->Option<u8>{Some(1)}
+'''
+consumer = '''
+fn main(){let _:u8=lib::f();}
+'''
+
+[[pair]]
+id = "vec-elem"
+language = "rust"
+what = "vec elem"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f()->Vec<u8>{vec![]}
+'''
+after = '''
+pub fn f()->Vec<u16>{vec![]}
+'''
+consumer = '''
+fn main(){let _:Vec<u8>=lib::f();}
+'''
+
+[[pair]]
+id = "str-to-string-param"
+language = "rust"
+what = "str to string param"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f(_:&str){}
+'''
+after = '''
+pub fn f(_:String){}
+'''
+consumer = '''
+fn main(){lib::f("a");}
+'''
+
+[[pair]]
+id = "dep-type"
+language = "rust"
+what = "dep type"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f(_:std::collections::hash_map::HashMap<u8,u8>){}
+'''
+after = '''
+use std::collections::*; pub fn f(_:HashMap<u8,u8>){}
+'''
+consumer = '''
+fn main(){lib::f(Default::default());}
+'''
+
+[[pair]]
+id = "ambiguous-globs"
+language = "rust"
+what = "ambiguous globs"
+breaks = true
+verdict = "known-break"
+before = '''
+mod a{pub fn x(){}} mod b{} pub use a::*;pub use b::*;
+'''
+after = '''
+mod a{pub fn x(){}} mod b{pub fn x(){}} pub use a::*;pub use b::*;
+'''
+consumer = '''
+fn main(){lib::x();}
+'''
+
+[[pair]]
+id = "shadowed-glob"
+language = "rust"
+what = "shadowed glob"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod a{pub fn x(){}} pub use a::*;
+'''
+after = '''
+mod a{pub fn x(){}} pub use a::*; pub fn x(){}
+'''
+consumer = '''
+fn main(){lib::x();}
+'''
+
+[[pair]]
+id = "two-globs-one-item"
+language = "rust"
+what = "two globs one item"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod a{pub fn x(){}} pub use a::*;
+'''
+after = '''
+mod a{pub fn x(){}} mod b{pub use super::a::*;} pub use a::*;pub use b::*;
+'''
+consumer = '''
+fn main(){lib::x();}
+'''
+
+[[pair]]
+id = "tuple-element-changed"
+language = "go"
+what = "tuple element changed"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F()(int,error){return 0,nil}
+'''
+after = '''
+package lib
+func F()(string,error){return "",nil}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var x int;x,_=lib.F();_=x}
+'''
+
+[[pair]]
+id = "tuple-element-slice"
+language = "go"
+what = "tuple element slice"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F()([]int,error){return nil,nil}
+'''
+after = '''
+package lib
+func F()([]string,error){return nil,nil}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var x []int;x,_=lib.F();_=x}
+'''
+
+[[pair]]
+id = "iface-named-types-gains"
+language = "go"
+what = "iface named types gains"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type R struct{}
+type I interface{Do(r R)}
+'''
+after = '''
+package lib
+type R struct{}
+type I interface{Do(r R);New()}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+type s struct{}
+func (s) Do(lib.R){}
+func main(){var _ lib.I=s{}}
+'''
+
+[[pair]]
+id = "iface-named-types-loses"
+language = "go"
+what = "iface named types loses"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type R struct{}
+type I interface{Do(r R);Old()}
+'''
+after = '''
+package lib
+type R struct{}
+type I interface{Do(r R)}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var i lib.I;_=i.Old}
+'''
+
+[[pair]]
+id = "iface-method-param"
+language = "go"
+what = "iface method param"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type I interface{M(int)}
+'''
+after = '''
+package lib
+type I interface{M(string)}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+type s struct{}
+func (s) M(int){}
+func main(){var _ lib.I=s{}}
+'''
+
+[[pair]]
+id = "func-removed"
+language = "go"
+what = "func removed"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(){}
+func G(){}
+'''
+after = '''
+package lib
+func G(){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F()}
+'''
+
+[[pair]]
+id = "param-prim"
+language = "go"
+what = "param prim"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(x int){}
+'''
+after = '''
+package lib
+func F(x string){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F(1)}
+'''
+
+[[pair]]
+id = "param-int64"
+language = "go"
+what = "param int64"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(x int){}
+'''
+after = '''
+package lib
+func F(x int64){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var i int;lib.F(i)}
+'''
+
+[[pair]]
+id = "ret-prim"
+language = "go"
+what = "ret prim"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F() int {return 0}
+'''
+after = '''
+package lib
+func F() string {return ""}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ int=lib.F()}
+'''
+
+[[pair]]
+id = "ret-named-struct"
+language = "go"
+what = "ret named struct"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{}
+type B struct{}
+func F() A {return A{}}
+'''
+after = '''
+package lib
+type A struct{}
+type B struct{}
+func F() B {return B{}}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ lib.A=lib.F()}
+'''
+
+[[pair]]
+id = "ret-ptr-to-value"
+language = "go"
+what = "ret ptr to value"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{}
+func F() *A {return nil}
+'''
+after = '''
+package lib
+type A struct{}
+func F() A {return A{}}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ *lib.A=lib.F()}
+'''
+
+[[pair]]
+id = "field-gone"
+language = "go"
+what = "field gone"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{X int;Y int}
+'''
+after = '''
+package lib
+type A struct{Y int}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.A{}.X}
+'''
+
+[[pair]]
+id = "field-type-2"
+language = "go"
+what = "field type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{X int}
+'''
+after = '''
+package lib
+type A struct{X string}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ int=lib.A{}.X}
+'''
+
+[[pair]]
+id = "field-named-type"
+language = "go"
+what = "field named type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type K int
+type A struct{X int}
+'''
+after = '''
+package lib
+type K int
+type A struct{X K}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ int=lib.A{}.X}
+'''
+
+[[pair]]
+id = "field-unexported"
+language = "go"
+what = "field unexported"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{X int}
+'''
+after = '''
+package lib
+type A struct{x int}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.A{}.X}
+'''
+
+[[pair]]
+id = "method-gone"
+language = "go"
+what = "method gone"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{}
+func (A) M(){}
+'''
+after = '''
+package lib
+type A struct{}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.A{}.M()}
+'''
+
+[[pair]]
+id = "method-gone-embeds"
+language = "go"
+what = "method gone embeds"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type E struct{}
+type A struct{E}
+func (A) M(){}
+'''
+after = '''
+package lib
+type E struct{}
+type A struct{E}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.A{}.M()}
+'''
+
+[[pair]]
+id = "const-gone"
+language = "go"
+what = "const gone"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+const A=1
+'''
+after = '''
+package lib
+const B=1
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.A}
+'''
+
+[[pair]]
+id = "var-type"
+language = "go"
+what = "var type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+var A int
+'''
+after = '''
+package lib
+var A string
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ int=lib.A}
+'''
+
+[[pair]]
+id = "defined-underlying"
+language = "go"
+what = "defined underlying"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type T int
+'''
+after = '''
+package lib
+type T string
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.T(1)+1}
+'''
+
+[[pair]]
+id = "enumlike-type"
+language = "go"
+what = "enumlike type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type T int
+const A T=1
+'''
+after = '''
+package lib
+type T int
+type U int
+const A U=1
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ lib.T=lib.A}
+'''
+
+[[pair]]
+id = "map-value"
+language = "go"
+what = "map value"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F() map[string]int {return nil}
+'''
+after = '''
+package lib
+func F() map[string]string {return nil}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ map[string]int=lib.F()}
+'''
+
+[[pair]]
+id = "slice-ptr-elem"
+language = "go"
+what = "slice ptr elem"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type A struct{}
+func F(x []A){}
+'''
+after = '''
+package lib
+type A struct{}
+func F(x []*A){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F([]lib.A{})}
+'''
+
+[[pair]]
+id = "bytes-to-string"
+language = "go"
+what = "bytes to string"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(x []byte){}
+'''
+after = '''
+package lib
+func F(x string){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F([]byte{})}
+'''
+
+[[pair]]
+id = "func-param-result"
+language = "go"
+what = "func param result"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(f func() int){}
+'''
+after = '''
+package lib
+func F(f func() error){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F(func()int{return 1})}
+'''
+
+[[pair]]
+id = "param-to-any-named"
+language = "go"
+what = "param to any named"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type S interface{M()}
+func F(x S){}
+'''
+after = '''
+package lib
+type S interface{M()}
+func F(x any){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var s lib.S;lib.F(s)}
+'''
+
+[[pair]]
+id = "param-array-len"
+language = "go"
+what = "param array len"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(x [2]int){}
+'''
+after = '''
+package lib
+func F(x [3]int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F([2]int{})}
+'''
+
+[[pair]]
+id = "param-named-array"
+language = "go"
+what = "param named array"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type A [2]int
+func F(x [2]int){}
+'''
+after = '''
+package lib
+type A [2]int
+func F(x A){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F([2]int{})}
+'''
+
+[[pair]]
+id = "ret-func-type-alias"
+language = "go"
+what = "ret func type alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type H = func(int)
+func F() H {return nil}
+'''
+after = '''
+package lib
+type H = func(int)
+func F() func(int) {return nil}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ func(int)=lib.F()}
+'''
+
+[[pair]]
+id = "hidden-iface-param-grows"
+language = "go"
+what = "hidden iface param grows"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type w interface{W()}
+func F(x w){}
+'''
+after = '''
+package lib
+type w interface{W();Z()}
+func F(x w){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+type s struct{}
+func (s) W(){}
+func main(){lib.F(s{})}
+'''
+
+[[pair]]
+id = "hidden-field-unexported-change"
+language = "go"
+what = "hidden field unexported change"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type o struct{A int;b int}
+func F() o {return o{}}
+'''
+after = '''
+package lib
+type o struct{A int;b string}
+func F() o {return o{}}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.F().A}
+'''
+
+[[pair]]
+id = "alias-hidden-same"
+language = "go"
+what = "alias hidden same"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type w struct{A int}
+type W=w
+'''
+after = '''
+package lib
+type W struct{A int}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.W{A:1}}
+'''
+
+[[pair]]
+id = "generic-any-to-comparable"
+language = "go"
+what = "generic any to comparable"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F[T any](x T){}
+'''
+after = '''
+package lib
+func F[T comparable](x T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F([]int{})}
+'''
+
+[[pair]]
+id = "bases-iface-grew-visible"
+language = "go"
+what = "bases iface grew visible"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type I interface{A()}
+type W struct{}
+func (W) A(){}
+'''
+after = '''
+package lib
+type I interface{A();B()}
+type W struct{}
+func (W) A(){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){var _ lib.I=lib.W{}}
+'''
+
+[[pair]]
+id = "embedded-hidden-loses"
+language = "go"
+what = "embedded hidden loses"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type e struct{X int}
+type W struct{e}
+'''
+after = '''
+package lib
+type e struct{}
+type W struct{e}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.W{}.X}
+'''
+
+[[pair]]
+id = "embedded-hidden-iface-in-struct"
+language = "go"
+what = "embedded hidden iface in struct"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type e struct{}
+func (e) M(){}
+type W struct{e}
+'''
+after = '''
+package lib
+type e struct{}
+type W struct{e}
+func (W) M(){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.W{}.M()}
+'''
+
+[[pair]]
+id = "chan-elem"
+language = "go"
+what = "chan elem"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(c chan int){}
+'''
+after = '''
+package lib
+func F(c chan string){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F(make(chan int))}
+'''
+
+[[pair]]
+id = "struct-field-tagless-literal"
+language = "go"
+what = "struct field tagless literal"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type A struct{X int}
+'''
+after = '''
+package lib
+type A struct{X int;Y []int}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){_=lib.A{}==lib.A{}}
+'''
+
+[[pair]]
+id = "typed-const-to-untyped"
+language = "go"
+what = "typed const to untyped"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type T int
+const A T=1
+func G(T){}
+'''
+after = '''
+package lib
+type T int
+const A=1
+func G(T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.G(lib.A)}
+'''
+
+[[pair]]
+id = "variadic-to-slice"
+language = "go"
+what = "variadic to slice"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+func F(x ...int){}
+'''
+after = '''
+package lib
+func F(x []int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F(1)}
+'''
+
+[[pair]]
+id = "iface-to-named-iface"
+language = "go"
+what = "iface to named iface"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type R interface{Read()}
+func F(x interface{Read()}){}
+'''
+after = '''
+package lib
+type R interface{Read()}
+func F(x R){}
+'''
+consumer = '''
+package main
+import "m/lib"
+
+
+func main(){lib.F(nil)}
+'''
+
+[[pair]]
+id = "ret-narrowed-branch"
+language = "typescript"
+what = "ret narrowed branch"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+export function f():string|number{return 1}
+'''
+after = '''
+export function f():string{return ''}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x=f(); if(typeof x==='number'){x.toFixed();}
+'''
+
+[[pair]]
+id = "ret-narrowed-compare"
+language = "typescript"
+what = "ret narrowed compare"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+export function f():'a'|'b'{return 'a'}
+'''
+after = '''
+export function f():'a'{return 'a'}
+'''
+consumer = '''
+import {f} from "./lib.js"; if(f()==='b'){}
+'''
+
+[[pair]]
+id = "ret-to-never"
+language = "typescript"
+what = "ret to never"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export function f():string{return ''}
+'''
+after = '''
+export function f():never{throw 1}
+'''
+consumer = '''
+import {f} from "./lib.js"; f().length;
+'''
+
+[[pair]]
+id = "iface-optional-collides"
+language = "typescript"
+what = "iface optional collides"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+export interface I{a:string}
+'''
+after = '''
+export interface I{a:string;x?:string}
+'''
+consumer = '''
+import {type I} from "./lib.js"; const o={a:'',x:1}; const i:I=o;
+'''
+
+[[pair]]
+id = "class-structural"
+language = "typescript"
+what = "class structural"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export class C{x:string=''}
+'''
+after = '''
+export class C{x:string='';y:string=''}
+'''
+consumer = '''
+import {type C} from "./lib.js"; const c:C={x:'a'};
+'''
+
+[[pair]]
+id = "fn-removed"
+language = "typescript"
+what = "fn removed"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f():void{}
+export function g():void{}
+'''
+after = '''
+export function g():void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f();
+'''
+
+[[pair]]
+id = "param-prim"
+language = "typescript"
+what = "param prim"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f(x:string):void{}
+'''
+after = '''
+export function f(x:number):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f('a');
+'''
+
+[[pair]]
+id = "ret-prim"
+language = "typescript"
+what = "ret prim"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f():string{return ''}
+'''
+after = '''
+export function f():number{return 1}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x:string=f();
+'''
+
+[[pair]]
+id = "ret-undefined-added"
+language = "typescript"
+what = "ret undefined added"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f():string{return ''}
+'''
+after = '''
+export function f():string|undefined{return ''}
+'''
+consumer = '''
+import {f} from "./lib.js"; f().length;
+'''
+
+[[pair]]
+id = "ret-unknown"
+language = "typescript"
+what = "ret unknown"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f():string{return ''}
+'''
+after = '''
+export function f():unknown{return ''}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x:string=f();
+'''
+
+[[pair]]
+id = "prop-removed"
+language = "typescript"
+what = "prop removed"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a:string;b:string}
+'''
+after = '''
+export interface I{a:string}
+'''
+consumer = '''
+import {type I} from "./lib.js"; export function g(i:I){i.b}
+'''
+
+[[pair]]
+id = "prop-type"
+language = "typescript"
+what = "prop type"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a:string}
+'''
+after = '''
+export interface I{a:number}
+'''
+consumer = '''
+import {type I} from "./lib.js"; const i:I={a:'x'};
+'''
+
+[[pair]]
+id = "prop-required"
+language = "typescript"
+what = "prop required"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a:string}
+'''
+after = '''
+export interface I{a:string;b:string}
+'''
+consumer = '''
+import {type I} from "./lib.js"; const i:I={a:'x'};
+'''
+
+[[pair]]
+id = "prop-opt-to-req"
+language = "typescript"
+what = "prop opt to req"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a?:string}
+'''
+after = '''
+export interface I{a:string}
+'''
+consumer = '''
+import {type I} from "./lib.js"; const i:I={};
+'''
+
+[[pair]]
+id = "prop-req-to-opt"
+language = "typescript"
+what = "prop req to opt"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a:string}
+'''
+after = '''
+export interface I{a?:string}
+'''
+consumer = '''
+import {type I} from "./lib.js"; export function g(i:I){i.a.length}
+'''
+
+[[pair]]
+id = "prop-null-added"
+language = "typescript"
+what = "prop null added"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a:string}
+'''
+after = '''
+export interface I{a:string|null}
+'''
+consumer = '''
+import {type I} from "./lib.js"; export function g(i:I){i.a.length}
+'''
+
+[[pair]]
+id = "opt-prop-null"
+language = "typescript"
+what = "opt prop null"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{a?:string}
+'''
+after = '''
+export interface I{a?:string|null}
+'''
+consumer = '''
+import {type I} from "./lib.js"; export function g(i:I){const x:string|undefined=i.a}
+'''
+
+[[pair]]
+id = "class-method-removed"
+language = "typescript"
+what = "class method removed"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{m():void{}}
+'''
+after = '''
+export class C{}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C().m();
+'''
+
+[[pair]]
+id = "class-method-removed-extends"
+language = "typescript"
+what = "class method removed extends"
+breaks = true
+verdict = "known-break"
+before = '''
+export class B{}
+export class C extends B{m():void{}}
+'''
+after = '''
+export class B{}
+export class C extends B{}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C().m();
+'''
+
+[[pair]]
+id = "ctor-param"
+language = "typescript"
+what = "ctor param"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{constructor(a:string){}}
+'''
+after = '''
+export class C{constructor(a:number){}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C('a');
+'''
+
+[[pair]]
+id = "ctor-required"
+language = "typescript"
+what = "ctor required"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{constructor(){}}
+'''
+after = '''
+export class C{constructor(a:number){}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C();
+'''
+
+[[pair]]
+id = "enum-removed"
+language = "typescript"
+what = "enum removed"
+breaks = true
+verdict = "known-break"
+before = '''
+export enum E{A,B}
+'''
+after = '''
+export enum E{A}
+'''
+consumer = '''
+import {E} from "./lib.js"; E.B;
+'''
+
+[[pair]]
+id = "type-removed"
+language = "typescript"
+what = "type removed"
+breaks = true
+verdict = "known-break"
+before = '''
+export type A=string;
+export type B=string;
+'''
+after = '''
+export type B=string;
+'''
+consumer = '''
+import {type A} from "./lib.js"; const a:A='';
+'''
+
+[[pair]]
+id = "alias-literal-removed"
+language = "typescript"
+what = "alias literal removed"
+breaks = true
+verdict = "known-break"
+before = '''
+export type A='a'|'b';
+'''
+after = '''
+export type A='a';
+'''
+consumer = '''
+import {type A} from "./lib.js"; const a:A='b';
+'''
+
+[[pair]]
+id = "const-type"
+language = "typescript"
+what = "const type"
+breaks = true
+verdict = "known-break"
+before = '''
+export const c:string='';
+'''
+after = '''
+export const c:number=1;
+'''
+consumer = '''
+import {c} from "./lib.js"; const x:string=c;
+'''
+
+[[pair]]
+id = "array-elem"
+language = "typescript"
+what = "array elem"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export function f(x:string[]):void{}
+'''
+after = '''
+export function f(x:number[]):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f(['a']);
+'''
+
+[[pair]]
+id = "promise-elem"
+language = "typescript"
+what = "promise elem"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export async function f():Promise<string>{return ''}
+'''
+after = '''
+export async function f():Promise<number>{return 1}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x:Promise<string>=f();
+'''
+
+[[pair]]
+id = "obj-param"
+language = "typescript"
+what = "obj param"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export function f(x:{a:string}):void{}
+'''
+after = '''
+export function f(x:{a:string;b:string}):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f({a:''});
+'''
+
+[[pair]]
+id = "fn-removed-with-global"
+language = "typescript"
+what = "fn removed with global"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f():void{}
+declare global{interface G1{}}
+'''
+after = '''
+export {};
+declare global{interface G1{}}
+'''
+consumer = '''
+import {f} from "./lib.js"; f();
+'''
+
+[[pair]]
+id = "destructured-kept"
+language = "typescript"
+what = "destructured kept"
+breaks = false
+verdict = "no-known-break"
+before = '''
+const o={a:1};
+export const {a}=o;
+'''
+after = '''
+const o={a:1};
+export const {a:a}=o;
+'''
+consumer = '''
+import {a} from "./lib.js"; a;
+'''
+
+[[pair]]
+id = "hidden-default-iface"
+language = "typescript"
+what = "hidden default iface"
+breaks = false
+verdict = "no-known-break"
+before = '''
+interface O{a:string}
+export function f(x:O):void{}
+'''
+after = '''
+interface P{a:string}
+export function f(x:P):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f({a:''});
+'''
+
+[[pair]]
+id = "private-ctor-to-public"
+language = "typescript"
+what = "private ctor to public"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export class C{private constructor(a:string){}}
+'''
+after = '''
+export class C{constructor(a:string){}}
+'''
+consumer = '''
+import {type C} from "./lib.js"; export function g(c:C){}
+'''
+
+[[pair]]
+id = "public-ctor-private"
+language = "typescript"
+what = "public ctor private"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{constructor(a:string){}}
+'''
+after = '''
+export class C{private constructor(a:string){}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C('a');
+'''
+
+[[pair]]
+id = "protected-ctor-param"
+language = "typescript"
+what = "protected ctor param"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{protected constructor(a:string){}}
+'''
+after = '''
+export class C{protected constructor(a:number){}}
+'''
+consumer = '''
+import {C} from "./lib.js"; class D extends C{constructor(){super('a')}}
+'''
+
+[[pair]]
+id = "param-optional-undefined"
+language = "typescript"
+what = "param optional undefined"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function f(x?:string):void{}
+'''
+after = '''
+export function f(x?:string|undefined):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f();f('a');f(undefined);
+'''
+
+[[pair]]
+id = "param-undefined-to-optional"
+language = "typescript"
+what = "param undefined to optional"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function f(x:string|undefined):void{}
+'''
+after = '''
+export function f(x?:string):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f(undefined);
+'''
+
+[[pair]]
+id = "any-field-kept"
+language = "typescript"
+what = "any field kept"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface I{x:any}
+'''
+after = '''
+export interface I{x:unknown}
+'''
+consumer = '''
+import {type I} from "./lib.js"; const i:I={x:1};
+'''
+
+[[pair]]
+id = "unknown-to-any-ret"
+language = "typescript"
+what = "unknown to any ret"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function f():unknown{return 1}
+'''
+after = '''
+export function f():any{return 1}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x:unknown=f();
+'''
+
+[[pair]]
+id = "base-gains-field"
+language = "typescript"
+what = "base gains field"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface B{x:string}
+export interface I extends B{}
+'''
+after = '''
+export interface B{x:string;y:string}
+export interface I extends B{}
+'''
+consumer = '''
+import {type I} from "./lib.js"; const i:I={x:''};
+'''
+
+[[pair]]
+id = "abstract-member-added"
+language = "typescript"
+what = "abstract member added"
+breaks = true
+verdict = "known-break"
+before = '''
+export abstract class C{}
+'''
+after = '''
+export abstract class C{abstract m():void}
+'''
+consumer = '''
+import {C} from "./lib.js"; class D extends C{}
+'''
+
+[[pair]]
+id = "abstract-class-becomes"
+language = "typescript"
+what = "abstract class becomes"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{}
+'''
+after = '''
+export abstract class C{}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C();
+'''
+
+[[pair]]
+id = "getter-only"
+language = "typescript"
+what = "getter only"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{get x():string{return ''} set x(v:string){}}
+'''
+after = '''
+export class C{get x():string{return ''}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C().x='a';
+'''
+
+[[pair]]
+id = "star-ambig"
+language = "typescript"
+what = "star ambig"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export * from './a.js';
+'''
+after = '''
+export {Thing} from './a.js';
+'''
+consumer = '''
+import {type Thing} from "./lib.js"; const t:Thing={a:''};
+'''
+
+[[pair]]
+id = "generic-required-added"
+language = "typescript"
+what = "generic required added"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface B<T>{v:T}
+'''
+after = '''
+export interface B<T,U>{v:T;u?:U}
+'''
+consumer = '''
+import {type B} from "./lib.js"; const b:B<string>={v:''};
+'''
+
+[[pair]]
+id = "readonly-added-iface"
+language = "typescript"
+what = "readonly added iface"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface I{x:string}
+'''
+after = '''
+export interface I{readonly x:string}
+'''
+consumer = '''
+import {type I} from "./lib.js"; export function g(i:I){i.x='a'}
+'''
+
+[[pair]]
+id = "overload-removed"
+language = "typescript"
+what = "overload removed"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export function f(x:string):void;
+export function f(x:number):void;
+export function f(x:any):void{}
+'''
+after = '''
+export function f(x:string):void;
+export function f(x:any):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f(1);
+'''
+
+[[pair]]
+id = "rest-type"
+language = "typescript"
+what = "rest type"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export function f(...x:string[]):void{}
+'''
+after = '''
+export function f(...x:number[]):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f('a');
+'''
+
+[[pair]]
+id = "rest-gone"
+language = "typescript"
+what = "rest gone"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f(...x:string[]):void{}
+'''
+after = '''
+export function f():void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f('a');
+'''
+
+[[pair]]
+id = "optional-param-gone"
+language = "typescript"
+what = "optional param gone"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f(a:string,b?:string):void{}
+'''
+after = '''
+export function f(a:string):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f('a','b');
+'''
+
+[[pair]]
+id = "sealed-by-pub-trait-in-private-mod-reexported"
+language = "rust"
+what = "sealed by pub trait in private mod reexported"
+breaks = true
+verdict = "known-break"
+before = '''
+mod p{pub trait S{}} pub use p::S; pub trait T:S{}
+'''
+after = '''
+mod p{pub trait S{}} pub use p::S; pub trait T:S{fn need(&self);}
+'''
+consumer = '''
+struct W;impl lib::S for W{} impl lib::T for W{} fn main(){}
+'''
+
+[[pair]]
+id = "sealed-const-token"
+language = "rust"
+what = "sealed const token"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct Tok;} pub trait T{const K:p::Tok;fn a(&self){}}
+'''
+after = '''
+mod p{pub struct Tok;} pub trait T{const K:p::Tok;fn a(&self);}
+'''
+consumer = '''
+fn main(){}
+'''
+
+[[pair]]
+id = "sealed-changed-param"
+language = "rust"
+what = "sealed changed param"
+breaks = true
+verdict = "known-break"
+before = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&self,x:u8);}
+'''
+after = '''
+mod p{pub trait S{}} pub trait T:p::S{fn a(&self,x:u16);}
+'''
+consumer = '''
+fn g<X:lib::T>(x:X){x.a(1u8)} fn main(){}
+'''
+
+[[pair]]
+id = "exposes-both-removed"
+language = "rust"
+what = "exposes both removed"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn a(&self){}}} pub struct W(pub p::H);
+'''
+after = '''
+mod p{pub struct H;} pub struct W(pub p::H);
+'''
+consumer = '''
+fn g(w:lib::W){w.0.a()} fn main(){}
+'''
+
+[[pair]]
+id = "exposes-through-alias"
+language = "rust"
+what = "exposes through alias"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn a(&self){}} pub type Q=H;} pub fn f()->p::Q{p::H}
+'''
+after = '''
+mod p{pub struct H; pub type Q=H;} pub fn f()->p::Q{p::H}
+'''
+consumer = '''
+fn main(){lib::f().a()}
+'''
+
+[[pair]]
+id = "hidden-impl-lost"
+language = "rust"
+what = "hidden impl lost"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl Clone for H{fn clone(&self)->H{H}}} pub fn f()->p::H{p::H}
+'''
+after = '''
+mod p{pub struct H;} pub fn f()->p::H{p::H}
+'''
+consumer = '''
+fn main(){let _=lib::f().clone();}
+'''
+
+[[pair]]
+id = "hidden-trait-foreign-impl-lost"
+language = "rust"
+what = "hidden trait foreign impl lost"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub trait H{} impl H for u8{}} pub fn f<T:p::H>(_:T){}
+'''
+after = '''
+mod p{pub trait H{}} pub fn f<T:p::H>(_:T){}
+'''
+consumer = '''
+fn main(){lib::f(1u8)}
+'''
+
+[[pair]]
+id = "hidden-trait-sealed-pub-impl-lost"
+language = "rust"
+what = "hidden trait sealed pub impl lost"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub trait H{}} pub struct W; impl p::H for W{} pub fn f<T:p::H>(_:T){}
+'''
+after = '''
+mod p{pub trait H{}} pub struct W; pub fn f<T:p::H>(_:T){}
+'''
+consumer = '''
+fn main(){lib::f(lib::W)}
+'''
+
+[[pair]]
+id = "hidden-in-assoc-binding"
+language = "rust"
+what = "hidden in assoc binding"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn a(&self){}}} pub struct W;impl Iterator for W{type Item=p::H;fn next(&mut self)->Option<p::H>{None}}
+'''
+after = '''
+mod p{pub struct H;} pub struct W;impl Iterator for W{type Item=p::H;fn next(&mut self)->Option<p::H>{None}}
+'''
+consumer = '''
+fn main(){lib::W.next().map(|h|h.a());}
+'''
+
+[[pair]]
+id = "alias-to-other-type"
+language = "rust"
+what = "alias to other type"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct A;pub struct B;pub type T=A;
+'''
+after = '''
+pub struct A;pub struct B;pub type T=B;
+'''
+consumer = '''
+fn main(){let _:lib::T=lib::A;}
+'''
+
+[[pair]]
+id = "fn-removed"
+language = "rust"
+what = "fn removed"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f(){} pub fn g(){}
+'''
+after = '''
+pub fn g(){}
+'''
+consumer = '''
+fn main(){lib::f()}
+'''
+
+[[pair]]
+id = "field-removed"
+language = "rust"
+what = "field removed"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W{pub a:u8,pub b:u8}
+'''
+after = '''
+pub struct W{pub a:u8}
+'''
+consumer = '''
+fn g(w:lib::W){let _=w.b;} fn main(){}
+'''
+
+[[pair]]
+id = "field-type-ty"
+language = "rust"
+what = "field type ty"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W{pub a:u8}
+'''
+after = '''
+pub struct W{pub a:Option<u8>}
+'''
+consumer = '''
+fn main(){let _=lib::W{a:1};}
+'''
+
+[[pair]]
+id = "variant-removed"
+language = "rust"
+what = "variant removed"
+breaks = true
+verdict = "known-break"
+before = '''
+pub enum E{A,B}
+'''
+after = '''
+pub enum E{A}
+'''
+consumer = '''
+fn main(){let _=lib::E::B;}
+'''
+
+[[pair]]
+id = "variant-field-type"
+language = "rust"
+what = "variant field type"
+breaks = true
+verdict = "known-break"
+before = '''
+pub enum E{A(u8)}
+'''
+after = '''
+pub enum E{A(u16)}
+'''
+consumer = '''
+fn g(x:u8){let _=lib::E::A(x);} fn main(){}
+'''
+
+[[pair]]
+id = "trait-method-removed"
+language = "rust"
+what = "trait method removed"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait T{fn a(&self);fn b(&self);}
+'''
+after = '''
+pub trait T{fn a(&self);}
+'''
+consumer = '''
+struct S;impl lib::T for S{fn a(&self){}fn b(&self){}} fn main(){}
+'''
+
+[[pair]]
+id = "trait-required"
+language = "rust"
+what = "trait required"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait T{fn a(&self);}
+'''
+after = '''
+pub trait T{fn a(&self);fn b(&self);}
+'''
+consumer = '''
+struct S;impl lib::T for S{fn a(&self){}} fn main(){}
+'''
+
+[[pair]]
+id = "trait-required-assoc"
+language = "rust"
+what = "trait required assoc"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait T:Clone{fn a(&self)->u8;}
+'''
+after = '''
+pub trait T:Clone{type O;fn a(&self)->u8;}
+'''
+consumer = '''
+#[derive(Clone)]struct S;impl lib::T for S{fn a(&self)->u8{1}} fn main(){}
+'''
+
+[[pair]]
+id = "inherent-method-gone"
+language = "rust"
+what = "inherent method gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl W{pub fn a(&self){} pub fn b(&self){}}
+'''
+after = '''
+pub struct W;impl W{pub fn a(&self){}}
+'''
+consumer = '''
+fn main(){lib::W.b()}
+'''
+
+[[pair]]
+id = "fn-gone-impl-added-elsewhere"
+language = "rust"
+what = "fn gone impl added elsewhere"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl W{pub fn b(&self){}} pub struct V;
+'''
+after = '''
+pub struct W; pub struct V;impl Clone for V{fn clone(&self)->V{V}}
+'''
+consumer = '''
+fn main(){lib::W.b()}
+'''
+
+[[pair]]
+id = "from-impl-gone"
+language = "rust"
+what = "from impl gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl From<u8> for W{fn from(_:u8)->W{W}}
+'''
+after = '''
+pub struct W;
+'''
+consumer = '''
+fn main(){let _:lib::W=1u8.into();}
+'''
+
+[[pair]]
+id = "display-gone"
+language = "rust"
+what = "display gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl std::fmt::Display for W{fn fmt(&self,_:&mut std::fmt::Formatter<'_>)->std::fmt::Result{Ok(())}}
+'''
+after = '''
+pub struct W;
+'''
+consumer = '''
+fn main(){println!("{}",lib::W);}
+'''
+
+[[pair]]
+id = "iterator-gone"
+language = "rust"
+what = "iterator gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl Iterator for W{type Item=u8;fn next(&mut self)->Option<u8>{None}}
+'''
+after = '''
+pub struct W;
+'''
+consumer = '''
+fn main(){lib::W.next();}
+'''
+
+[[pair]]
+id = "error-gone"
+language = "rust"
+what = "error gone"
+breaks = true
+verdict = "known-break"
+before = '''
+#[derive(Debug)]pub struct W;impl std::fmt::Display for W{fn fmt(&self,_:&mut std::fmt::Formatter<'_>)->std::fmt::Result{Ok(())}} impl std::error::Error for W{}
+'''
+after = '''
+#[derive(Debug)]pub struct W;impl std::fmt::Display for W{fn fmt(&self,_:&mut std::fmt::Formatter<'_>)->std::fmt::Result{Ok(())}}
+'''
+consumer = '''
+fn main(){let _:Box<dyn std::error::Error>=Box::new(lib::W);}
+'''
+
+[[pair]]
+id = "generic-fn-struct-bound"
+language = "rust"
+what = "generic fn struct bound"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W<T>(pub T);
+'''
+after = '''
+pub struct W<T:Copy>(pub T);
+'''
+consumer = '''
+fn main(){let _=lib::W(String::new());}
+'''
+
+[[pair]]
+id = "static-ret-to-elided"
+language = "rust"
+what = "static ret to elided"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub fn f(_:&u8)->&'static str{""}
+'''
+after = '''
+pub fn f(_:&u8)->&str{""}
+'''
+consumer = '''
+fn g()->&'static str{let x=1;lib::f(&x)} fn main(){}
+'''
+
+[[pair]]
+id = "elided-link-param"
+language = "rust"
+what = "elided link param"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W;impl W{pub fn f(&self,_:&str)->u8{1}}
+'''
+after = '''
+pub struct W;impl W{pub fn f<'a>(&'a mut self,_:&'a str)->u8{1}}
+'''
+consumer = '''
+fn main(){let w=lib::W;w.f("");}
+'''
+
+[[pair]]
+id = "pin-self"
+language = "rust"
+what = "pin self"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct W;impl W{pub fn f(self:std::pin::Pin<&mut Self>){}}
+'''
+after = '''
+pub struct W;impl W{pub fn f(self:std::pin::Pin<&mut W>){}}
+'''
+consumer = '''
+fn main(){}
+'''
+
+[[pair]]
+id = "const-value-type"
+language = "rust"
+what = "const value type"
+breaks = true
+verdict = "known-break"
+before = '''
+pub const A:u8=1;
+'''
+after = '''
+pub const A:u16=1;
+'''
+consumer = '''
+fn main(){let _:u8=lib::A;}
+'''
+
+[[pair]]
+id = "opaque-loses-bound"
+language = "rust"
+what = "opaque loses bound"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub fn f()->impl Clone+Send{1u8}
+'''
+after = '''
+pub fn f()->impl Send{1u8}
+'''
+consumer = '''
+fn main(){let _=lib::f().clone();}
+'''
+
+[[pair]]
+id = "opaque-item-changed"
+language = "rust"
+what = "opaque item changed"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub fn f()->impl Iterator<Item=u8>{[1u8].into_iter()}
+'''
+after = '''
+pub fn f()->impl Iterator<Item=u16>{[1u16].into_iter()}
+'''
+consumer = '''
+fn main(){let _:Option<u8>=lib::f().next();}
+'''
+
+[[pair]]
+id = "module-gone"
+language = "rust"
+what = "module gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub mod m{pub fn a(){}}
+'''
+after = '''
+mod m{pub fn a(){}}
+'''
+consumer = '''
+fn main(){lib::m::a()}
+'''
+
+[[pair]]
+id = "layout-explicit-c"
+language = "rust"
+what = "layout explicit c"
+breaks = false
+verdict = "no-known-break"
+before = '''
+#[repr(C)]#[repr(align(8))]pub struct W(u8);
+'''
+after = '''
+#[repr(align(8),C)]pub struct W(u8);
+'''
+consumer = '''
+fn main(){}
+'''
+
+[[pair]]
+id = "generic-const-arg"
+language = "rust"
+what = "generic const arg"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W<const N:usize>;pub fn f()->W<4>{W}
+'''
+after = '''
+pub struct W<const N:usize>;pub fn f()->W<5>{W}
+'''
+consumer = '''
+fn main(){let _:lib::W<4>=lib::f();}
+'''
+
+[[pair]]
+id = "union-one-field-to-struct"
+language = "rust"
+what = "union one field to struct"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub union U{pub a:u32}
+'''
+after = '''
+pub struct U{pub a:u32}
+'''
+consumer = '''
+fn main(){let u=lib::U{a:1};let _=unsafe{u.a};}
+'''
+
+[[pair]]
+id = "ambiguous-value-only"
+language = "rust"
+what = "ambiguous value only"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+mod a{pub struct S(pub u8);} pub mod b{pub fn t(){}} pub use a::*;pub use b::*;
+'''
+after = '''
+mod a{pub struct S(pub u8);} pub mod b{pub fn t(){} pub fn S(){}} pub use a::*;pub use b::*;
+'''
+consumer = '''
+fn main(){let _=lib::S(1);}
+'''
+
+[[pair]]
+id = "exposes-became-public-field"
+language = "rust"
+what = "exposes became public field"
+breaks = true
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H{pub a:u8}} pub fn f()->p::H{p::H{a:1}}
+'''
+after = '''
+mod p{pub struct H{pub b:u8}} pub mod q{pub use crate::p::H;} pub fn f()->p::H{p::H{b:1}}
+'''
+consumer = '''
+fn main(){let _=lib::f().a;}
+'''
+
+[[pair]]
+id = "exposes-became-public"
+language = "go"
+what = "exposes became public"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type w struct{A int}
+func F() w {return w{}}
+'''
+after = '''
+package lib
+type W struct{B int}
+type w = W
+func F() w {return w{}}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){_=lib.F().A}
+'''
+
+[[pair]]
+id = "exposes-became-exported"
+language = "typescript"
+what = "exposes became exported"
+breaks = true
+verdict = "no-known-break"
+before = '''
+interface O{a:string}
+export function f(x:O):void{}
+'''
+after = '''
+export interface O{a:string;b:string}
+export function f(x:O):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f({a:""});
+'''
+
+[[pair]]
+id = "exposes-was-exported"
+language = "typescript"
+what = "exposes was exported"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface O{a:string}
+export function f():O{return {a:""}}
+'''
+after = '''
+interface O{a:number}
+export function f():O{return {a:1}}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x:string=f().a;
+'''
+
+[[pair]]
+id = "hidden-inferred-member"
+language = "typescript"
+what = "hidden inferred member"
+breaks = true
+verdict = "no-known-break"
+before = '''
+class H{m(){return 1}}
+export function f():H{return new H()}
+'''
+after = '''
+class H{m(){return ""}}
+export function f():H{return new H()}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x:number=f().m();
+'''
+
+[[pair]]
+id = "hidden-order-of-impls"
+language = "rust"
+what = "hidden order of impls"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H;impl H{pub fn a(&self){} pub fn b(&self){}}} pub fn f()->p::H{p::H}
+'''
+after = '''
+mod p{pub struct H;impl H{pub fn b(&self){} pub fn a(&self){}}} pub fn f()->p::H{p::H}
+'''
+consumer = '''
+fn main(){lib::f().a()}
+'''
+
+[[pair]]
+id = "hidden-param-renamed"
+language = "rust"
+what = "hidden param renamed"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H<T>(pub T);impl<T> H<T>{pub fn a(&self,x:u8){}}} pub fn f()->p::H<u8>{p::H(1)}
+'''
+after = '''
+mod p{pub struct H<U>(pub U);impl<U> H<U>{pub fn a(&self,y:u8){}}} pub fn f()->p::H<u8>{p::H(1)}
+'''
+consumer = '''
+fn main(){lib::f().a(1)}
+'''
+
+[[pair]]
+id = "never-in-closure"
+language = "rust"
+what = "never in closure"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f(){}
+'''
+after = '''
+pub fn f()->!{loop{}}
+'''
+consumer = '''
+fn run(g:impl Fn()){g()} fn main(){run(lib::f);}
+'''
+
+[[pair]]
+id = "fn-value-weaker-receiver"
+language = "rust"
+what = "fn value weaker receiver"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+pub struct W;impl W{pub fn go(&mut self){}}
+'''
+after = '''
+pub struct W;impl W{pub fn go(&self){}}
+'''
+consumer = '''
+fn main(){vec![lib::W].iter_mut().for_each(lib::W::go);}
+'''
+
+[[pair]]
+id = "provided-object-safe-named-Self"
+language = "rust"
+what = "provided object safe named Self"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct MySelf;pub trait T{fn a(&self);}
+'''
+after = '''
+pub struct MySelf;pub trait T{fn a(&self);fn b(&self,_:&MySelf){}}
+'''
+consumer = '''
+struct S;impl lib::T for S{fn a(&self){}} fn main(){}
+'''
+
+[[pair]]
+id = "assoc-type-generic-added"
+language = "rust"
+what = "assoc type generic added"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{type O;}
+'''
+after = '''
+pub trait T{type O<'a>;}
+'''
+consumer = '''
+struct S;impl lib::T for S{type O=u8;} fn main(){}
+'''
+
+[[pair]]
+id = "trait-loses-sized-bound-fn"
+language = "rust"
+what = "trait loses sized bound fn"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{fn a() where Self:Sized;fn b(&self);}
+'''
+after = '''
+pub trait T{fn a();fn b(&self);}
+'''
+consumer = '''
+fn g(_:&dyn lib::T){} fn main(){}
+'''
+
+[[pair]]
+id = "method-where-self-sized-removed-generic"
+language = "rust"
+what = "method where self sized removed generic"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{fn a<X>(&self,_:X) where Self:Sized{} fn b(&self);}
+'''
+after = '''
+pub trait T{fn a<X>(&self,_:X){} fn b(&self);}
+'''
+consumer = '''
+fn g(_:&dyn lib::T){} fn main(){}
+'''
+
+[[pair]]
+id = "provided-method-gains-body"
+language = "rust"
+what = "provided method gains body"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait T{fn b(&self)->u8;}
+'''
+after = '''
+pub trait T{fn b(&self)->impl Clone;}
+'''
+consumer = '''
+fn g(_:&dyn lib::T){} fn main(){}
+'''
+
+[[pair]]
+id = "supertrait-sized-added"
+language = "rust"
+what = "supertrait sized added"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait T{}
+'''
+after = '''
+pub trait T:Sized{}
+'''
+consumer = '''
+fn g(_:&dyn lib::T){} fn main(){}
+'''
+
+[[pair]]
+id = "supertrait-dyn-unsafe-named"
+language = "rust"
+what = "supertrait dyn unsafe named"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait B{fn x()->u8 where Self:Sized{1}} pub trait T:B{}
+'''
+after = '''
+pub trait B{fn x()->u8{1}} pub trait T:B{}
+'''
+consumer = '''
+fn g(_:&dyn lib::T){} fn main(){}
+'''
+
+[[pair]]
+id = "assoc-const-removed"
+language = "rust"
+what = "assoc const removed"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait T{const N:u8=1;}
+'''
+after = '''
+pub trait T{}
+'''
+consumer = '''
+struct S;impl lib::T for S{const N:u8=2;} fn main(){}
+'''
+
+[[pair]]
+id = "static-to-static-mut"
+language = "rust"
+what = "static to static mut"
+breaks = true
+verdict = "known-break"
+before = '''
+pub static A:u8=1;
+'''
+after = '''
+pub static mut A:u8=1;
+'''
+consumer = '''
+fn main(){let _=lib::A;}
+'''
+
+[[pair]]
+id = "fn-to-extern-c"
+language = "rust"
+what = "fn to extern c"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f(){}
+'''
+after = '''
+pub extern "C" fn f(){}
+'''
+consumer = '''
+fn main(){lib::f();lib::f();}
+'''
+
+[[pair]]
+id = "struct-pub-crate-field-added"
+language = "rust"
+what = "struct pub crate field added"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W{pub a:u8}
+'''
+after = '''
+pub struct W{pub a:u8,pub(crate) b:u8}
+'''
+consumer = '''
+fn main(){let _=lib::W{a:1};}
+'''
+
+[[pair]]
+id = "enum-repr-added"
+language = "rust"
+what = "enum repr added"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub enum E{A,B}
+'''
+after = '''
+#[repr(u8)]pub enum E{A,B}
+'''
+consumer = '''
+fn main(){let _=lib::E::A as u8;}
+'''
+
+[[pair]]
+id = "hidden-lifetime-kept"
+language = "rust"
+what = "hidden lifetime kept"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod p{pub struct H<'a>(pub &'a u8);} pub fn f(x:&u8)->p::H{p::H(x)}
+'''
+after = '''
+mod p{pub struct H<'a>(pub &'a u8);} pub fn f(x:&u8)->p::H<'_>{p::H(x)}
+'''
+consumer = '''
+fn main(){lib::f(&1);}
+'''
+
+[[pair]]
+id = "nullable-narrowed"
+language = "typescript"
+what = "nullable narrowed"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function f():string|null{return null}
+'''
+after = '''
+export function f():string{return ''}
+'''
+consumer = '''
+import {f} from "./lib.js"; const x=f(); if(x!==null){x.length} f()?.length;
+'''
+
+[[pair]]
+id = "prop-readonly-narrow"
+language = "typescript"
+what = "prop readonly narrow"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export class C{readonly k:'a'|'b'='a'}
+'''
+after = '''
+export class C{readonly k:'a'='a'}
+'''
+consumer = '''
+import {C} from "./lib.js"; const c=new C(); if(c.k==='b'){}
+'''
+
+[[pair]]
+id = "var-narrow"
+language = "typescript"
+what = "var narrow"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+export const k:string|number=1 as string|number;
+'''
+after = '''
+export const k:string='';
+'''
+consumer = '''
+import {k} from "./lib.js"; if(typeof k==='number'){k.toFixed()}
+'''
+
+[[pair]]
+id = "class-optional-added"
+language = "typescript"
+what = "class optional added"
+breaks = true
+verdict = "no-known-break"
+convention = true
+before = '''
+export class C{x:string=''}
+'''
+after = '''
+export class C{x:string='';y?:number}
+'''
+consumer = '''
+import type {C} from "./lib.js"; const o={x:'',y:'z'}; const c:C=o;
+'''
+
+[[pair]]
+id = "class-static-added"
+language = "typescript"
+what = "class static added"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export class C{x:string=''}
+'''
+after = '''
+export class C{x:string='';static y:number=1}
+'''
+consumer = '''
+import type {C} from "./lib.js"; const c:C={x:''};
+'''
+
+[[pair]]
+id = "iface-method-optional-param-added"
+language = "typescript"
+what = "iface method optional param added"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export interface I{m(a:string):void}
+'''
+after = '''
+export interface I{m(a:string,b?:number):void}
+'''
+consumer = '''
+import type {I} from "./lib.js"; const i:I={m(a:string,b?:string){}};
+'''
+
+[[pair]]
+id = "iface-callback-param-widened"
+language = "typescript"
+what = "iface callback param widened"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export interface I{m:(a:string)=>void}
+'''
+after = '''
+export interface I{m:(a:string|number)=>void}
+'''
+consumer = '''
+import type {I} from "./lib.js"; const i:I={m:(a:string)=>{}};
+'''
+
+[[pair]]
+id = "alias-param-optional-callback"
+language = "typescript"
+what = "alias param optional callback"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export type F=(a:string)=>void;
+'''
+after = '''
+export type F=(a:string,b:number)=>void;
+'''
+consumer = '''
+import type {F} from "./lib.js"; export function g(f:F){f("a")}
+'''
+
+[[pair]]
+id = "fn-param-any"
+language = "typescript"
+what = "fn param any"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function f(x:string):void{}
+'''
+after = '''
+export function f(x:any):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f("a");
+'''
+
+[[pair]]
+id = "setter-any-to-string"
+language = "typescript"
+what = "setter any to string"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{set x(v:any){}}
+'''
+after = '''
+export class C{set x(v:string){}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C().x=1;
+'''
+
+[[pair]]
+id = "getter-becomes-any"
+language = "typescript"
+what = "getter becomes any"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export class C{get x():string{return ''}}
+'''
+after = '''
+export class C{get x():any{return ''}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C().x.replace(/a/,m=>m);
+'''
+
+[[pair]]
+id = "enum-param"
+language = "typescript"
+what = "enum param"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export enum E{A} export function f(x:E):void{}
+'''
+after = '''
+export enum E{A} export function f(x:E|string):void{}
+'''
+consumer = '''
+import {f,E} from "./lib.js"; f(E.A);
+'''
+
+[[pair]]
+id = "private-ctor-required-now"
+language = "typescript"
+what = "private ctor required now"
+breaks = true
+verdict = "known-break"
+before = '''
+export class C{}
+'''
+after = '''
+export class C{private constructor(){}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C();
+'''
+
+[[pair]]
+id = "private-ctor-two-overloads"
+language = "typescript"
+what = "private ctor two overloads"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export class C{private constructor(a:string);private constructor(a:number);private constructor(a:any){}}
+'''
+after = '''
+export class C{private constructor(a:string);private constructor(a:boolean);private constructor(a:any){}}
+'''
+consumer = '''
+import type {C} from "./lib.js"; export function g(c:C){}
+'''
+
+[[pair]]
+id = "method-return-void"
+language = "typescript"
+what = "method return void"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export class C{m():void{}}
+'''
+after = '''
+export class C{m():string{return ''}}
+'''
+consumer = '''
+import {C} from "./lib.js"; new C().m();
+'''
+
+[[pair]]
+id = "default-args-shift"
+language = "typescript"
+what = "default args shift"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f(a:string,b=1):void{}
+'''
+after = '''
+export function f(a:string,b:number):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f('a');
+'''
+
+[[pair]]
+id = "type-to-interface-added-member"
+language = "typescript"
+what = "type to interface added member"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export type T={a:string};
+'''
+after = '''
+export type T={a:string;b:string};
+'''
+consumer = '''
+import type {T} from "./lib.js"; const t:T={a:''};
+'''
+
+[[pair]]
+id = "base-removed-with-members"
+language = "typescript"
+what = "base removed with members"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export interface B{x:string}
+export interface D extends B{y:string}
+'''
+after = '''
+export interface B{x:string}
+export interface D{y:string}
+'''
+consumer = '''
+import type {D} from "./lib.js"; export function g(d:D){d.x}
+'''
+
+[[pair]]
+id = "class-base-removed"
+language = "typescript"
+what = "class base removed"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export class B{x:string=''}
+export class D extends B{}
+'''
+after = '''
+export class B{x:string=''}
+export class D{}
+'''
+consumer = '''
+import {D} from "./lib.js"; new D().x;
+'''
+
+[[pair]]
+id = "string-enum-to-union"
+language = "typescript"
+what = "string enum to union"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export enum E{A='a'}
+'''
+after = '''
+export type E='a';
+'''
+consumer = '''
+import {E} from "./lib.js"; E.A;
+'''
+
+[[pair]]
+id = "unknown-param-narrow"
+language = "typescript"
+what = "unknown param narrow"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f(x:unknown):void{}
+'''
+after = '''
+export function f(x:number|string):void{}
+'''
+consumer = '''
+import {f} from "./lib.js"; f(null);
+'''
+
+[[pair]]
+id = "param-hidden-to-visible"
+language = "go"
+what = "param hidden to visible"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type T struct{}
+func F(x *T){}
+'''
+after = '''
+package lib
+type T struct{}
+type P = *T
+func F(x P){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F(&lib.T{})}
+'''
+
+[[pair]]
+id = "iface-return-to-other-iface"
+language = "go"
+what = "iface return to other iface"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type A interface{M()}
+type B interface{N()}
+func F() A {return nil}
+'''
+after = '''
+package lib
+type A interface{M()}
+type B interface{N()}
+func F() B {return nil}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F().M()}
+'''
+
+[[pair]]
+id = "sealed-iface-method-changes"
+language = "go"
+what = "sealed iface method changes"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type I interface{M(a int);x()}
+'''
+after = '''
+package lib
+type I interface{M(a int,b ...int);x()}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){var i lib.I;if i!=nil{i.M(1)}}
+'''
+
+[[pair]]
+id = "sealed-embedded-gains"
+language = "go"
+what = "sealed embedded gains"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type s interface{x()}
+type I interface{s;M()}
+'''
+after = '''
+package lib
+type s interface{x()}
+type I interface{s;M();N()}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){var i lib.I;if i!=nil{i.M()}}
+'''
+
+[[pair]]
+id = "new-embedded-interface-in-iface"
+language = "go"
+what = "new embedded interface in iface"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type J interface{N()}
+type I interface{M()}
+'''
+after = '''
+package lib
+type J interface{N()}
+type I interface{M();J}
+'''
+consumer = '''
+package main
+import "m/lib"
+type t struct{}
+func (t) M(){}
+func main(){var _ lib.I=t{}}
+'''
+
+[[pair]]
+id = "const-type-named"
+language = "go"
+what = "const type named"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type T int
+const A int = 1
+'''
+after = '''
+package lib
+type T int
+const A T = 1
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){var _ int=lib.A}
+'''
+
+[[pair]]
+id = "chan-named-param"
+language = "go"
+what = "chan named param"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C chan int
+func F(c C){}
+'''
+after = '''
+package lib
+type C chan int
+func F(c chan int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){var c lib.C;lib.F(c)}
+'''
+
+[[pair]]
+id = "struct-unnamed-param"
+language = "go"
+what = "struct unnamed param"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type P struct{X int}
+func F(p P){}
+'''
+after = '''
+package lib
+type P struct{X int}
+func F(p struct{X int}){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F(lib.P{1})}
+'''
+
+[[pair]]
+id = "ptr-to-struct-elem-named"
+language = "go"
+what = "ptr to struct elem named"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type P []int
+func F(p []P){}
+'''
+after = '''
+package lib
+type P []int
+func F(p [][]int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F([]lib.P{})}
+'''
+
+[[pair]]
+id = "basic-named-param"
+language = "go"
+what = "basic named param"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+type P int
+func F(p int){}
+'''
+after = '''
+package lib
+type P int
+func F(p P){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){var x int;lib.F(x)}
+'''
+
+[[pair]]
+id = "predeclared-to-chan"
+language = "go"
+what = "predeclared to chan"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func F(p int){}
+'''
+after = '''
+package lib
+func F(p chan int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F(1)}
+'''
+
+[[pair]]
+id = "field-interface-widened"
+language = "go"
+what = "field interface widened"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type A struct{X error}
+'''
+after = '''
+package lib
+type A struct{X any}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){var _ error=lib.A{}.X}
+'''
+
+[[pair]]
+id = "func-param-named-func-elem"
+language = "go"
+what = "func param named func elem"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type H func(int)
+func F(h ...H){}
+'''
+after = '''
+package lib
+type H func(int)
+func F(h ...func(int)){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.F(func(int){})}
 '''

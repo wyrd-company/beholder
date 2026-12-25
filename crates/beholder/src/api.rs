@@ -367,6 +367,24 @@ pub struct Slot {
     pub evidence: Evidence,
 }
 
+impl Slot {
+    /// Every name in the slot's value and in its path.
+    pub(crate) fn names(&self) -> impl Iterator<Item = &NameRef> {
+        let value = match &self.value {
+            Some(Value::Type(text)) => Some(text),
+            _ => None,
+        };
+        let bases = self.path.0.iter().filter_map(|segment| match segment {
+            SlotSegment::Base { base, .. } => Some(base),
+            _ => None,
+        });
+        value
+            .into_iter()
+            .chain(bases)
+            .flat_map(|text| text.0.names())
+    }
+}
+
 /// The facts about a member's declaration that a consumer depends on, as a list of
 /// slots. A slot that is not here has no value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -472,6 +490,8 @@ pub enum GapReason {
     ExternalNames,
     /// A declaration in another file adds to the module.
     Augmentation,
+    /// A block adds names to the global scope, which no module exports.
+    GlobalDeclaration,
     /// Modules that re-export each other give the members more paths than the snapshot
     /// lists.
     TooManyPaths,
@@ -574,6 +594,51 @@ struct Exposed {
     is_unknown: bool,
 }
 
+impl Exposed {
+    fn new(mut parts: Parts, hidden_in: &dyn Fn(&Signature) -> Vec<EntityKey>) -> Self {
+        // The order of items means nothing, and neither does the name of a parameter.
+        parts.sort_by(|a, b| a.0.cmp(&b.0));
+        let write = |text: &TypeText| {
+            text.0.render(
+                &|name| match name {
+                    NameRef::Entity { key, .. } => format!("@{{{key}}}"),
+                    NameRef::Unresolved(written) => format!("@?{{{written}}}"),
+                },
+                &|_, position| format!("#{position}"),
+            )
+        };
+        let mut out = Self {
+            text: String::new(),
+            names: Vec::new(),
+            is_unknown: false,
+        };
+        for (name, signature) in &parts {
+            for slot in &signature.slots {
+                let is_label = slot.path.leaf() == "name"
+                    && matches!(slot.path.0.last(), Some(SlotSegment::Part(_)));
+                if is_label {
+                    continue;
+                }
+                let value = match &slot.value {
+                    Some(Value::Type(text)) => write(text),
+                    Some(Value::Text(text)) => text.clone(),
+                    None => "?".to_owned(),
+                };
+                let path = slot.path.render(&write);
+                out.text.push_str(&format!("{name}\0{path}\0{value}\n"));
+                // Every Rust type has an unknown auto trait slot, and
+                // `Limit::Convention` names it for a hidden type.
+                out.is_unknown |=
+                    slot.evidence == Evidence::Unknown && slot.class != SlotClass::AutoTrait;
+            }
+            out.names.extend(hidden_in(signature));
+        }
+        out.names.sort();
+        out.names.dedup();
+        out
+    }
+}
+
 /// States, for each entity that a signature names and that no consumer can name, a
 /// digest of what it declares.
 ///
@@ -586,105 +651,155 @@ fn expose(distributions: &mut [DistributionApi], describe: &dyn Fn(&EntityKey) -
         .flat_map(|d| &d.members)
         .map(|m| m.entity.clone())
         .collect();
-    // What each hidden entity states, and the hidden entities that it names.
-    let mut known: BTreeMap<EntityKey, Option<Exposed>> = BTreeMap::new();
     let hidden_in = |signature: &Signature| -> Vec<EntityKey> {
-        let mut out = Vec::new();
-        for slot in &signature.slots {
-            let mut texts: Vec<&TypeText> = Vec::new();
-            if let Some(Value::Type(text)) = &slot.value {
-                texts.push(text);
-            }
-            for segment in &slot.path.0 {
-                if let SlotSegment::Base { base, .. } = segment {
-                    texts.push(base);
-                }
-            }
-            for name in texts.into_iter().flat_map(|text| text.0.names()) {
-                if let NameRef::Entity { key, .. } = name {
-                    let is_hidden = key.kind != EntityKind::External
-                        && key.kind != EntityKind::Constant
-                        && !members.contains(key);
-                    if is_hidden {
-                        out.push(key.clone());
-                    }
-                }
-            }
-        }
+        let mut out: Vec<EntityKey> = signature
+            .slots
+            .iter()
+            .flat_map(Slot::names)
+            .filter_map(|name| match name {
+                NameRef::Entity { key, .. } => Some(key),
+                NameRef::Unresolved(_) => None,
+            })
+            .filter(|key| {
+                key.kind != EntityKind::External
+                    && key.kind != EntityKind::Constant
+                    && !members.contains(key)
+            })
+            .cloned()
+            .collect();
         out.sort();
         out.dedup();
         out
     };
-    let mut additions = Vec::new();
-    for (at, distribution) in distributions.iter().enumerate() {
-        for (index, member) in distribution.members.iter().enumerate() {
-            for (nth, signature) in member.signatures.iter().enumerate() {
-                for root in hidden_in(signature) {
-                    // Everything that the entity leads to, in a fixed order.
-                    let mut reached = BTreeSet::new();
-                    let mut open = vec![root.clone()];
-                    while let Some(key) = open.pop() {
-                        if !reached.insert(key.clone()) {
-                            continue;
-                        }
-                        let stated = known.entry(key.clone()).or_insert_with(|| {
-                            let parts = describe(&key)?;
-                            let mut text = String::new();
-                            let mut names = Vec::new();
-                            let mut is_unknown = false;
-                            for (name, signature) in &parts {
-                                for slot in &signature.slots {
-                                    let value = slot
-                                        .value
-                                        .as_ref()
-                                        .map_or("?".to_owned(), ToString::to_string);
-                                    text.push_str(&format!("{name}\0{}\0{value}\n", slot.path));
-                                    // Every Rust type has an unknown auto trait slot, and
-                                    // the member that exposes the type has its own.
-                                    is_unknown |= slot.evidence == Evidence::Unknown
-                                        && slot.class != SlotClass::AutoTrait;
-                                }
-                                names.extend(hidden_in(signature));
-                            }
-                            Some(Exposed {
-                                text,
-                                names,
-                                is_unknown,
-                            })
-                        });
-                        if let Some(exposed) = stated {
-                            open.extend(exposed.names.iter().cloned());
-                        }
-                    }
-                    let mut material = String::new();
-                    let mut is_unknown = false;
-                    for key in &reached {
-                        if let Some(Some(exposed)) = known.get(key) {
-                            material.push_str(&format!("{key}\n{}", exposed.text));
-                            is_unknown |= exposed.is_unknown;
-                        }
-                    }
-                    if !material.is_empty() {
-                        let digest =
-                            (!is_unknown).then(|| crate::hash::hex_sha256(material.as_bytes()));
-                        additions.push((at, index, nth, root.path.clone(), digest));
-                    }
-                }
-            }
+
+    // Every hidden entity that a member leads to.
+    let mut known: BTreeMap<EntityKey, Exposed> = BTreeMap::new();
+    let mut open: Vec<EntityKey> = distributions
+        .iter()
+        .flat_map(|d| &d.members)
+        .flat_map(|m| &m.signatures)
+        .flat_map(&hidden_in)
+        .collect();
+    while let Some(key) = open.pop() {
+        if known.contains_key(&key) {
+            continue;
+        }
+        if let Some(parts) = describe(&key) {
+            let exposed = Exposed::new(parts, &hidden_in);
+            open.extend(exposed.names.iter().cloned());
+            known.insert(key, exposed);
         }
     }
-    for (at, index, nth, path, digest) in additions {
-        let signature = &mut distributions[at].members[index].signatures[nth];
-        let path = SlotPath::part("exposes").element(&path);
-        match digest {
-            Some(digest) => signature.text(path, SlotClass::Library, &digest[..16]),
-            None => signature.unknown(path, SlotClass::Library),
+    let digests = digests(&known);
+
+    for signature in distributions
+        .iter_mut()
+        .flat_map(|d| &mut d.members)
+        .flat_map(|m| &mut m.signatures)
+    {
+        for key in hidden_in(signature) {
+            let path = SlotPath::part("exposes").element(&key.path);
+            match digests.get(&key) {
+                Some(Some(digest)) => signature.text(path, SlotClass::Library, &digest[..16]),
+                Some(None) => signature.unknown(path, SlotClass::Library),
+                None => {}
+            }
         }
     }
 }
 
-/// The consumer paths to list for one distribution.
-const MAX_PATHS: usize = 100_000;
+/// A digest of each entity and of all that it leads to. `None` when some of that is
+/// unknown.
+///
+/// Entities that lead to each other share one digest. This is Tarjan's algorithm with
+/// its own stack, so that a long chain of types does not overflow the thread's.
+fn digests(known: &BTreeMap<EntityKey, Exposed>) -> BTreeMap<&EntityKey, Option<String>> {
+    #[derive(Clone, Copy)]
+    struct Mark {
+        index: usize,
+        low: usize,
+        is_open: bool,
+    }
+    let mut out: BTreeMap<&EntityKey, Option<String>> = BTreeMap::new();
+    let mut marks: BTreeMap<&EntityKey, Mark> = BTreeMap::new();
+    let mut group: Vec<&EntityKey> = Vec::new();
+    for root in known.keys() {
+        if marks.contains_key(root) {
+            continue;
+        }
+        // Each entity with how many of its names it has followed.
+        let mut calls: Vec<(&EntityKey, usize)> = vec![(root, 0)];
+        while let Some((key, at)) = calls.pop() {
+            if at == 0 {
+                let index = marks.len();
+                let mark = Mark {
+                    index,
+                    low: index,
+                    is_open: true,
+                };
+                marks.insert(key, mark);
+                group.push(key);
+            } else {
+                // Back from the name before this one.
+                let low = known[key].names[at - 1].clone();
+                let low = marks.get(&low).filter(|m| m.is_open).map(|m| m.low);
+                if let (Some(low), Some(mark)) = (low, marks.get_mut(key)) {
+                    mark.low = mark.low.min(low);
+                }
+            }
+            if let Some(name) = known[key].names.get(at) {
+                calls.push((key, at + 1));
+                let next = known.get_key_value(name).map(|(name, _)| name);
+                if let Some(name) = next.filter(|name| !marks.contains_key(*name)) {
+                    calls.push((name, 0));
+                }
+                continue;
+            }
+            let mark = marks[key];
+            if mark.low != mark.index {
+                continue;
+            }
+            // Everything above this entity in the group leads back to it.
+            let start = group.iter().rposition(|k| *k == key).unwrap_or(0);
+            let mut together = group.split_off(start);
+            together.sort();
+            let mut material = String::new();
+            let mut is_unknown = false;
+            let mut outside: BTreeSet<&EntityKey> = BTreeSet::new();
+            for one in &together {
+                material.push_str(&format!("{one}\n{}", known[*one].text));
+                is_unknown |= known[*one].is_unknown;
+                outside.extend(
+                    known[*one]
+                        .names
+                        .iter()
+                        .filter(|n| together.binary_search(n).is_err()),
+                );
+            }
+            for name in outside {
+                match out.get(name) {
+                    Some(Some(digest)) => material.push_str(&format!("{name}={digest}\n")),
+                    Some(None) => is_unknown = true,
+                    None => {}
+                }
+            }
+            let digest = (!is_unknown).then(|| crate::hash::hex_sha256(material.as_bytes()));
+            for one in together {
+                if let Some(mark) = marks.get_mut(one) {
+                    mark.is_open = false;
+                }
+                out.insert(one, digest.clone());
+            }
+        }
+    }
+    out
+}
+
+/// Whether to stop listing the consumer paths of a distribution: there are many, and
+/// many for each member. A large package has many members, and that is no reason.
+fn has_too_many_paths(paths: usize, members: usize) -> bool {
+    paths > 50_000 && paths > 8 * members
+}
 
 /// The distributions of which the context has more than one version, so that their
 /// entities need the version in their keys.

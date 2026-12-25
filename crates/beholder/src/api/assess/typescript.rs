@@ -11,11 +11,11 @@ use super::{
 };
 
 pub(super) const CONVENTIONS: &[&str] = &[
-    "A new class member can collide with one that a consumer's subclass declares. TypeScript packages do not count it as a break.",
+    "A new class member or optional member can collide with one that a consumer's subclass or object declares. TypeScript packages do not count it as a break.",
     "A type that the compiler infers is not compared, unless an annotation states it.",
     "The verdicts hold for a consumer that compiles with `strict`.",
     "A call is judged, and not a function that a consumer passes as a value.",
-    "A variable whose type a consumer leaves out can get a narrower one, and then not accept what the consumer assigns to it later.",
+    "A value can get a narrower type. A check for what it no longer is, or a later assignment to a variable whose type the consumer left out, then does not compile.",
 ];
 
 /// Standard library interfaces that are no alias.
@@ -60,8 +60,40 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
         "enum" | "const-enum" => {
             breaking("A record that lists every member of the enum lacks the new one.")
         }
+        "class" if !is_optional && text_of(parent, "private-fields").as_deref() != Some("true") => {
+            unknown("An object that a consumer writes in place of the class lacks the new member.")
+        }
         _ => compatible("A new name takes nothing away."),
     }
+}
+
+/// Whether a type can have a member of a name from what it extends.
+pub(super) fn can_inherit(
+    context: &Context<'_>,
+    owner: &ApiMember,
+    name: &str,
+    depth: usize,
+) -> bool {
+    let bases = super::slots(owner)
+        .filter(|slot| slot.path.root() == "bases" && slot.path.leaf() == "type");
+    bases.into_iter().any(|slot| {
+        let Some(super::NameRef::Entity { key, .. }) = slot.names().next() else {
+            return true;
+        };
+        let Some(base) = context.sides.after.get(key) else {
+            return true;
+        };
+        let path = format!("{}.{name}", base.entity.path);
+        let has_member = context
+            .sides
+            .after
+            .by_entity
+            .contains_key(&(base.entity.distribution.as_str(), path.as_str()));
+        depth > 16
+            || base.kind != EntityKind::Type
+            || has_member
+            || can_inherit(context, base, name, depth + 1)
+    })
 }
 
 /// Whether a consumer writes values of the type that holds a member, reads them, or
@@ -407,6 +439,9 @@ fn produced(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     }
     match relation(context, changed) {
         None => OPEN_TYPE,
+        Some(_) if changed.new.map(ToString::to_string).as_deref() == Some("never") => {
+            unknown("A consumer that uses the value uses none.")
+        }
         Some((_, Fits::Yes)) => compatible("Every value of the new type is one of the old."),
         Some((_, Fits::No)) if changed.new.map(ToString::to_string).as_deref() == Some("any") => {
             unknown("A value of type `any` is accepted everywhere, and nothing checks its use.")

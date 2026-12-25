@@ -407,20 +407,29 @@ impl<'c> Context<'c> {
         }
     }
 
-    /// Whether a macro has the last word on the declaration that a change is about.
+    /// Whether a macro has the last word on the declaration that a change is about: one
+    /// on the declaration, or on what holds it.
     fn can_be_rewritten(&self, change: &ApiChange) -> bool {
-        let is_expanded = |member: Option<&ApiMember>| member.is_some_and(|m| has(m, "expanded"));
+        let is_expanded = |member: Option<&'c ApiMember>, side: Side| {
+            let holders = std::iter::successors(member, |member| self.owner(member, side));
+            holders.take(64).any(|member| has(member, "expanded"))
+        };
         match change {
             ApiChange::SlotChanged { member, .. } => {
                 let after = self.sides.pairing.after_of(member);
                 let after = after.and_then(|key| self.sides.after.get(key));
-                is_expanded(self.sides.before.get(member)) || is_expanded(after)
+                is_expanded(self.sides.before.get(member), Side::Before)
+                    || is_expanded(after, Side::After)
             }
             ApiChange::MemberAdded { member } => {
-                is_expanded(Some(member)) || is_expanded(self.owner(member, Side::After))
+                is_expanded(self.sides.after.get(&member.entity), Side::After)
             }
-            ApiChange::MemberRemoved { member } => is_expanded(Some(member)),
-            ApiChange::PathRemoved { member, .. } => is_expanded(self.sides.before.get(member)),
+            ApiChange::MemberRemoved { member } => {
+                is_expanded(self.sides.before.get(&member.entity), Side::Before)
+            }
+            ApiChange::PathRemoved { member, .. } => {
+                is_expanded(self.sides.before.get(member), Side::Before)
+            }
             _ => false,
         }
     }
@@ -431,7 +440,10 @@ impl<'c> Context<'c> {
         self.delta.gaps_after.iter().any(|gap| {
             matches!(
                 gap.reason,
-                GapReason::Expansion | GapReason::MissingSource | GapReason::ParseError
+                GapReason::Expansion
+                    | GapReason::MissingSource
+                    | GapReason::ParseError
+                    | GapReason::UnsetOption
             )
         })
     }
@@ -520,6 +532,11 @@ impl<'c> Context<'c> {
         if replaced {
             return unknown("Another kind of declaration has the path now.");
         }
+        // A snapshot that stops listing paths can leave this one out.
+        let mut gaps = self.delta.gaps_before.iter().chain(&self.delta.gaps_after);
+        if gaps.any(|gap| gap.reason == GapReason::TooManyPaths) {
+            return unknown("A snapshot does not list every path.");
+        }
         // Whatever still has the longest part of the path is what would hold the
         // member. A gap there can hide it.
         let container =
@@ -534,10 +551,9 @@ impl<'c> Context<'c> {
         let is_inherited = container.is_some_and(|container| {
             container.kind == EntityKind::Type
                 && match self.delta.language.as_str() {
-                    "rust" => rust::gains_implementation(self, container),
-                    "go" => text_of(container, "underlying")
-                        .is_some_and(|text| text.starts_with("interface") && text.contains('@')),
-                    _ => slots(container).any(|slot| slot.path.root() == "bases"),
+                    "rust" => rust::gains_item(self, container, last_segment(path)),
+                    "go" => text_of(container, "underlying").is_some_and(|text| go::embeds(&text)),
+                    _ => typescript::can_inherit(self, container, last_segment(path), 0),
                 }
         });
         if is_inherited {
@@ -548,6 +564,7 @@ impl<'c> Context<'c> {
                 self.delta
                     .gaps_after
                     .iter()
+                    .filter(|gap| gap.reason != GapReason::GlobalDeclaration)
                     .any(|gap| gap.container == container.entity.path)
                     || (container.kind == EntityKind::Type && self.can_hide_implementations())
                     || slots(container).any(|slot| {
@@ -766,6 +783,14 @@ impl Written {
             has_parameters: parameters.get(),
         }
     }
+}
+
+/// The last name of a path.
+fn last_segment(path: &str) -> &str {
+    path.rsplit(['.', '#'])
+        .next()
+        .and_then(|rest| rest.rsplit("::").next())
+        .unwrap_or(path)
 }
 
 /// The paths above a consumer path, the nearest first.

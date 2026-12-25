@@ -113,11 +113,9 @@ fn read_release(root: &Path) -> Option<ApiSnapshot> {
 }
 
 fn is_compatible(before: &[u64], after: &[u64]) -> bool {
-    if before[0] == 0 {
-        before[..2] == after[..2]
-    } else {
-        before[0] == after[0]
-    }
+    // The first number that is not zero decides, as Cargo reads versions.
+    let decisive = before.iter().position(|n| *n != 0).unwrap_or(2);
+    before[..=decisive] == after[..=decisive]
 }
 
 /// Every compatible pair of neighbouring releases.
@@ -179,14 +177,18 @@ fn main() {
     let directory = Path::new(&directory);
     let pairs = pairs(directory, &arguments.collect());
     let next = AtomicUsize::new(0);
-    // The releases with no known break, and those with one.
-    let counts = Mutex::new((0, 0));
+    // The pairs with no known break, those with one, and those that no manifest or
+    // library describes.
+    let counts = Mutex::new((0, 0, 0));
     let work = || {
         while let Some((before, after)) = pairs.get(next.fetch_add(1, Ordering::Relaxed)) {
             let (Some(old), Some(new)) = (
                 read_release(&directory.join(before)),
                 read_release(&directory.join(after)),
             ) else {
+                if let Ok(mut counts) = counts.lock() {
+                    counts.2 += 1;
+                }
                 continue;
             };
             let assessment = assess(&old, &new);
@@ -213,6 +215,6 @@ fn main() {
             scope.spawn(work);
         }
     });
-    let (clean, flagged) = counts.into_inner().unwrap_or_default();
-    println!("{clean} with no known break, {flagged} with one");
+    let (clean, flagged, unread) = counts.into_inner().unwrap_or_default();
+    println!("{clean} with no known break, {flagged} with one, {unread} not read");
 }

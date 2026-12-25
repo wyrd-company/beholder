@@ -37,6 +37,7 @@ impl Meta {
     pub fn unset_options(&self, cfg: &BTreeSet<String>) -> Vec<String> {
         const KNOWN: &[&str] = &[
             "debug_assertions",
+            "docsrs",
             "doc",
             "doctest",
             "false",

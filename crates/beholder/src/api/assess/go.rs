@@ -35,7 +35,7 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
         EntityKind::Callable if is_interface => {
             if is_sealed(&underlying) {
                 compatible("Another package cannot implement the interface.")
-            } else if underlying.contains("@{") {
+            } else if embeds(&underlying) {
                 unknown("An interface that this one embeds can have the method already.")
             } else {
                 breaking("A type that implements the interface lacks the new method.")
@@ -63,61 +63,112 @@ fn is_predeclared(text: &str) -> bool {
         && !matches!(text, "any" | "error" | "comparable")
 }
 
-/// Two settled types that differ.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Assignment {
-    /// A value of one does not convert to the other by itself.
-    Never,
-    /// A value can: one of the two has no name, or the texts do not say.
+/// The parts of a text between separators that no bracket holds.
+fn split<'t>(text: &'t str, separator: &str) -> Vec<&'t str> {
+    let mut depth = 0usize;
+    let mut start = 0;
+    let mut out = Vec::new();
+    for (at, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 && at >= start && text[at..].starts_with(separator) {
+            out.push(&text[start..at]);
+            start = at + separator.len();
+        }
+    }
+    out.push(&text[start..]);
+    out
+}
+
+/// Whether an interface embeds another, which can give it a method.
+pub(super) fn embeds(underlying: &str) -> bool {
+    underlying
+        .strip_prefix("interface { ")
+        .and_then(|body| body.strip_suffix(" }"))
+        .is_some_and(|body| split(body, "; ").iter().any(|e| e.starts_with("@{")))
+}
+
+/// The types that a function returns.
+fn results(text: &str) -> Vec<&str> {
+    match text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) {
+        Some(list) => split(list, ", "),
+        None => vec![text],
+    }
+}
+
+/// What a settled type is.
+enum Shape {
+    Interface,
+    /// A defined or basic type. A defined one has the text beneath it.
+    Named(String),
+    /// A type with no name.
+    Unnamed,
+    /// The library cannot say.
     Open,
 }
 
-/// Whether a value of one type can be assigned to a variable of another.
-fn assignment(old: &str, new: &str) -> Assignment {
-    // A named type and the unnamed type beneath it assign to each other.
-    let is_named = |text: &str| is_predeclared(text) || is_name(text);
+fn shape(context: &Context<'_>, text: &str) -> Shape {
+    if text == "any" || text == "error" || text.starts_with("interface") {
+        return Shape::Interface;
+    }
+    if is_predeclared(text) {
+        return Shape::Named(text.to_owned());
+    }
+    let Some(name) = text.strip_prefix("@{") else {
+        return Shape::Unnamed;
+    };
+    // `@{distribution:path}`, with no type arguments.
+    let key = name.strip_suffix('}').filter(|k| !k.contains('}'));
+    let Some((distribution, path)) = key.and_then(|key| key.split_once(':')) else {
+        return Shape::Open;
+    };
+    let member = [&context.sides.before, &context.sides.after]
+        .into_iter()
+        .find_map(|side| side.by_entity.get(&(distribution, path))?.first());
+    match member.and_then(|member| text_of(member, "underlying")) {
+        None => Shape::Open,
+        Some(text) if text == "any" || text.starts_with("interface") => Shape::Interface,
+        Some(text) => Shape::Named(text),
+    }
+}
+
+/// Whether a value of one settled type is proven not to assign to a variable of
+/// another, different one.
+fn never_assigns(context: &Context<'_>, from: &str, to: &str) -> bool {
     let form = |text: &str| {
-        ["[]", "map[", "func(", "struct", "*"]
+        ["[]", "[", "map[", "func(", "struct", "*", "chan", "<-chan"]
             .into_iter()
             .find(|prefix| text.starts_with(prefix))
     };
-    let is_never = match (is_named(old), is_named(new)) {
-        (true, true) => true,
-        // `chan int` assigns to `<-chan int`, and an array type can be long.
-        (false, false) => form(old).is_some() && form(new).is_some(),
-        // A basic type is not beneath a type with a form of its own.
-        (true, false) => is_predeclared(old) && form(new).is_some(),
-        (false, true) => is_predeclared(new) && form(old).is_some(),
+    let element = |text: &str| {
+        ["<-chan ", "chan<- ", "chan "]
+            .into_iter()
+            .find_map(|prefix| text.strip_prefix(prefix))
+            .map(str::to_owned)
     };
-    if is_never {
-        Assignment::Never
-    } else {
-        Assignment::Open
+    match (shape(context, from), shape(context, to)) {
+        (Shape::Open, _) | (_, Shape::Open | Shape::Interface) => false,
+        // An interface value needs a type assertion.
+        (Shape::Interface, _) => true,
+        (Shape::Named(_), Shape::Named(_)) => from != to,
+        (Shape::Unnamed, Shape::Unnamed) => match (element(from), element(to)) {
+            // `chan int` assigns to `<-chan int`.
+            (Some(from), Some(to)) => from != to,
+            _ => from != to,
+        },
+        // A named type and the unnamed type beneath it assign to each other.
+        (Shape::Named(beneath), Shape::Unnamed) => differs(&beneath, to, form),
+        (Shape::Unnamed, Shape::Named(beneath)) => differs(&beneath, from, form),
     }
 }
 
-/// How many values a function returns.
-fn results(text: &str) -> usize {
-    if !text.starts_with('(') {
-        return 1;
-    }
-    let mut depth = 0usize;
-    1 + text
-        .chars()
-        .filter(|c| {
-            match c {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' | '}' => depth = depth.saturating_sub(1),
-                _ => {}
-            }
-            *c == ',' && depth == 1
-        })
-        .count()
-}
-
-/// Whether a settled type is one name with no arguments.
-fn is_name(text: &str) -> bool {
-    text.starts_with("@{") && text.ends_with('}') && text.matches("@{").count() == 1
+/// Whether the type beneath a named one is another than an unnamed one.
+fn differs(beneath: &str, unnamed: &str, form: impl Fn(&str) -> Option<&'static str>) -> bool {
+    form(beneath) != form(unnamed)
+        || (beneath != unnamed && !beneath.contains('@') && !unnamed.contains('@'))
 }
 
 /// Whether a member is a method of an interface, which a consumer's type can have.
@@ -158,16 +209,19 @@ fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                     Distinct::Same => compatible("Both names are one type."),
                     Distinct::Open => OPEN_TYPE,
                     Distinct::Different(old, new) => {
-                        if old.has_parameters || new.has_parameters {
-                            unknown("The type depends on a type parameter.")
-                        } else if is_interface(context, changed, Side::Before) {
-                            unknown("The new type can implement the interface that was returned.")
-                        } else if results(&old.exact) != results(&new.exact) {
+                        let (from, to) = (results(&new.exact), results(&old.exact));
+                        if from.len() != to.len() {
                             breaking("The function returns another number of values.")
-                        } else if assignment(&old.exact, &new.exact) == Assignment::Open {
-                            unknown("A value of the new type can be assigned to the old one.")
-                        } else {
+                        } else if old.has_parameters || new.has_parameters {
+                            unknown("The type depends on a type parameter.")
+                        } else if from
+                            .iter()
+                            .zip(&to)
+                            .any(|(from, to)| from != to && never_assigns(context, from, to))
+                        {
                             breaking("The function returns another type.")
+                        } else {
+                            unknown("A value of the new type can be assigned to the old one.")
                         }
                     }
                 }
@@ -223,10 +277,13 @@ fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 Distinct::Same => compatible("Both names are one type."),
                 Distinct::Open => OPEN_TYPE,
                 Distinct::Different(old, new) => {
-                    if assignment(&old.exact, &new.exact) == Assignment::Open {
-                        unknown("A value of the new type can be assigned to the old one.")
-                    } else {
+                    // A consumer reads the value, and writes it.
+                    if never_assigns(context, &new.exact, &old.exact)
+                        || never_assigns(context, &old.exact, &new.exact)
+                    {
                         breaking("The type is another one.")
+                    } else {
+                        unknown("A value of the new type can be assigned to the old one.")
                     }
                 }
             }
@@ -235,30 +292,6 @@ fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         "value" => unknown("A consumer that depends on the value sees another one."),
         "language-kind" => unknown("The declaration has another form."),
         _ => unknown("The library has no rule for this part of a signature."),
-    }
-}
-
-/// Whether a changed type is an interface, which a value of another type can satisfy.
-fn is_interface(context: &Context<'_>, changed: &Changed<'_>, side: Side) -> bool {
-    let Some(text) = changed.text(side) else {
-        return false;
-    };
-    let written = text.to_string();
-    if written == "any" || written == "error" || written.starts_with("interface") {
-        return true;
-    }
-    let members = match side {
-        Side::Before => &context.sides.before,
-        Side::After => &context.sides.after,
-    };
-    match text.0.names().as_slice() {
-        [super::NameRef::Entity { key, .. }] => match members.get(key) {
-            Some(member) => text_of(member, "underlying")
-                .is_none_or(|u| u == "any" || u.starts_with("interface")),
-            // A type that is not a member has no stated form.
-            None => written.starts_with("@{"),
-        },
-        _ => false,
     }
 }
 
@@ -290,8 +323,7 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 compatible("A variadic parameter accepts the one value.")
             } else if new.exact.starts_with("...")
                 || old.exact.starts_with("...")
-                || is_interface(context, changed, Side::After)
-                || assignment(&old.exact, &new.exact) == Assignment::Open
+                || !never_assigns(context, &old.exact, &new.exact)
             {
                 unknown("What a caller passes can satisfy the new type.")
             } else {

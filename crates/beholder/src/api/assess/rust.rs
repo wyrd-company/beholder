@@ -2,16 +2,19 @@
 //!
 //! The rules follow the Cargo book's SemVer compatibility chapter.
 
+use std::collections::BTreeMap;
+
 use super::super::{ApiMember, EntityKind, Value};
 use super::{
-    breaking, compatible, has, items, slots, text_of, unknown, Changed, Context, Distinct, Judged,
-    Side, OPEN_TYPE,
+    breaking, compatible, has, items, last_segment, slots, text_of, unknown, Changed, Context,
+    Distinct, Judged, Side, OPEN_TYPE,
 };
 
 pub(super) const CONVENTIONS: &[&str] = &[
     "A new item, method or implementation can collide with a consumer's own name or make inference ambiguous. Rust does not count it as a break.",
     "The arms of an exported macro are not compared.",
-    "A call is judged, and not a use of the function as a value of a function pointer type.",
+    "A call is judged, and not a use of the function as a value, such as an argument or a function pointer.",
+    "The auto traits and the variance that a private field gives a type are not compared, for a type that no path names or for any other.",
     "A new implementation can conflict with one that a consumer wrote for its own type.",
 ];
 
@@ -37,6 +40,26 @@ const PLAIN: &[&str] = &[
     "core::marker::Send",
     "core::marker::Sync",
     "core::marker::Unpin",
+];
+
+/// The standard traits that the standard library implements for every type of some kind.
+const BLANKET: &[&str] = &[
+    "alloc::borrow::ToOwned",
+    "alloc::string::ToString",
+    "core::any::Any",
+    "core::borrow::Borrow",
+    "core::borrow::BorrowMut",
+    "core::convert::Into",
+    "core::convert::TryFrom",
+    "core::convert::TryInto",
+    "core::future::into_future::IntoFuture",
+    "core::iter::traits::collect::IntoIterator",
+    "core::ops::async_function::AsyncFn",
+    "core::ops::async_function::AsyncFnMut",
+    "core::ops::async_function::AsyncFnOnce",
+    "core::ops::function::Fn",
+    "core::ops::function::FnMut",
+    "core::ops::function::FnOnce",
 ];
 
 /// Traits that a standard trait requires, so that a bound on it adds nothing.
@@ -112,21 +135,62 @@ fn has_parameter(term: &super::Term) -> bool {
     }
 }
 
-/// Whether a type has an implementation that it did not have, which can give it an
-/// item that is gone.
-pub(super) fn gains_implementation(context: &Context<'_>, after: &ApiMember) -> bool {
-    let bases = |member: &ApiMember| {
+/// The items of the standard traits that a type often derives.
+const ITEMS: &[(&str, &[&str])] = &[
+    ("core::clone::Clone", &["clone", "clone_from"]),
+    ("core::cmp::Eq", &[]),
+    ("core::cmp::Ord", &["cmp", "max", "min", "clamp"]),
+    ("core::cmp::PartialEq", &["eq", "ne"]),
+    (
+        "core::cmp::PartialOrd",
+        &["partial_cmp", "lt", "le", "gt", "ge"],
+    ),
+    ("core::default::Default", &["default"]),
+    // `Display` gives a type `ToString`.
+    ("core::fmt::Debug", &["fmt"]),
+    ("core::fmt::Display", &["fmt", "to_string"]),
+    ("core::hash::Hash", &["hash", "hash_slice"]),
+    ("core::marker::Copy", &[]),
+];
+
+/// Whether a type has an implementation that it did not have, of a trait that can have
+/// an item of a name.
+pub(super) fn gains_item(context: &Context<'_>, after: &ApiMember, name: &str) -> bool {
+    let bases = |member: &'_ ApiMember| -> BTreeMap<String, Option<super::NameRef>> {
         slots(member)
             .filter(|s| s.path.root() == "bases" && s.path.leaf() == "type")
-            .map(|s| s.path.to_string())
-            .collect::<std::collections::BTreeSet<String>>()
+            .map(|s| (s.path.to_string(), s.names().next().cloned()))
+            .collect()
     };
     let before = context
         .sides
         .pairing
         .before_of(&after.entity)
-        .and_then(|key| context.sides.before.get(key));
-    before.is_none_or(|before| !bases(after).is_subset(&bases(before)))
+        .and_then(|key| context.sides.before.get(key))
+        .map(bases)
+        .unwrap_or_default();
+    bases(after)
+        .into_iter()
+        .filter(|(path, _)| !before.contains_key(path))
+        .any(|(_, base)| {
+            let Some(super::NameRef::Entity { key, .. }) = base else {
+                return true;
+            };
+            if key.kind == EntityKind::External {
+                return ITEMS
+                    .iter()
+                    .find(|(path, _)| *path == key.path)
+                    .is_none_or(|(_, items)| items.contains(&name));
+            }
+            match context.sides.after.get(&key) {
+                Some(base) => context
+                    .sides
+                    .after
+                    .items(base)
+                    .any(|item| last_segment(&item.entity.path) == name),
+                None => true,
+            }
+        })
 }
 
 fn is_trait(member: &ApiMember) -> bool {
@@ -137,25 +201,55 @@ fn is_trait(member: &ApiMember) -> bool {
 /// that they cannot name or an item with a type that they cannot. An implementation of
 /// that trait for every type still lets them.
 fn can_be_sealed(context: &Context<'_>, owner: &ApiMember) -> bool {
-    let requires_hidden = slots(owner)
-        .filter(|slot| slot.path.root() == "bases" && slot.path.leaf() == "type")
-        .filter_map(|slot| match &slot.value {
-            Some(Value::Type(text)) => Some(text),
-            _ => None,
-        })
-        .flat_map(|text| text.0.names())
-        .any(|name| match name {
-            super::NameRef::Entity { key, .. } => {
-                key.kind != EntityKind::External && context.sides.before.get(key).is_none()
-            }
-            super::NameRef::Unresolved(_) => true,
+    let mut seen = std::collections::BTreeSet::new();
+    let mut open = vec![owner];
+    while let Some(owner) = open.pop() {
+        if !seen.insert(&owner.entity) {
+            continue;
+        }
+        // What the trait's own text names, as a supertrait or in `where Self: ..`.
+        let required = slots(owner).filter(|slot| {
+            (slot.path.root() == "bases" && slot.path.leaf() == "type")
+                || slot.path.root() == "where"
         });
-    requires_hidden
-        || context
+        for name in required.flat_map(super::Slot::names) {
+            match name {
+                super::NameRef::Unresolved(_) => return true,
+                super::NameRef::Entity { key, .. } if key.kind == EntityKind::External => {}
+                super::NameRef::Entity { key, .. } => {
+                    let member = context.sides.before.get(key).or_else(|| {
+                        let before = context.sides.pairing.before_of(key)?;
+                        context.sides.before.get(before)
+                    });
+                    match member {
+                        Some(member) => open.push(member),
+                        None => return true,
+                    }
+                }
+            }
+        }
+        let needs_hidden = context
             .sides
             .before
             .items(owner)
-            .any(|item| slots(item).any(|slot| slot.path.root() == "exposes"))
+            .any(|item| slots(item).any(|slot| slot.path.root() == "exposes"));
+        if needs_hidden {
+            return true;
+        }
+    }
+    false
+}
+
+/// The verdict on a change that breaks what implements a trait, and nothing else.
+fn for_implementations(
+    context: &Context<'_>,
+    owner: Option<&ApiMember>,
+    reason: &'static str,
+) -> Judged {
+    match owner {
+        Some(owner) if is_trait(owner) && !can_be_sealed(context, owner) => breaking(reason),
+        _ => unknown("Other crates may not be able to implement the trait."),
+    }
 }
 
 pub(super) fn added(context: &Context<'_>, parent: &ApiMember, member: &ApiMember) -> Judged {
@@ -221,16 +315,19 @@ fn keeps_trait_objects(member: &ApiMember) -> bool {
 }
 
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
-    let in_trait = context
+    let owner = context
         .owner(changed.before, Side::Before)
-        .is_some_and(is_trait);
+        .filter(|owner| is_trait(owner));
+    let in_trait = owner.is_some();
     let leaf = changed.slot.leaf();
     match changed.slot.root() {
         "hidden" => compatible("Only the documentation differs."),
         "form" => {
             let form = |value: Option<&Value>| value.map(ToString::to_string).unwrap_or_default();
             // `S { }` still constructs a unit, and a private field hides the rest.
-            if form(changed.old) == "named"
+            if changed.added()
+                || changed.removed()
+                || form(changed.old) == "named"
                 || text_of(changed.before, "private-fields").as_deref() == Some("true")
                 || has(changed.before, "modifiers[non_exhaustive]")
                 || text_of(changed.before, "non-exhaustive").as_deref() == Some("true")
@@ -251,6 +348,14 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                     || old == "static-mut" =>
             {
                 unknown("The declaration has another form, and most uses stay.")
+            }
+            (Some(Value::Text(old)), Some(Value::Text(new)))
+                if matches!(
+                    (old.as_str(), new.as_str()),
+                    ("struct", "union") | ("union", "struct")
+                ) =>
+            {
+                unknown("A consumer that only constructs the type may not notice.")
             }
             _ => breaking("The declaration is of another kind."),
         },
@@ -279,10 +384,10 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 unknown("A type can satisfy the new predicates without a change.")
             }
         }
-        "parameters" => parameter(context, changed, in_trait),
+        "parameters" => parameter(context, changed, owner),
         "returns" => returned(context, changed),
-        "abi" => breaking("A pointer to the function has another type."),
-        "modifiers" => modifier(changed, in_trait),
+        "abi" => for_implementations(context, owner, "An implementation has another ABI."),
+        "modifiers" => modifier(context, changed, owner),
         "type" => match changed.before.kind {
             EntityKind::TypeAlias
                 if text_of(changed.before, "language-kind").as_deref()
@@ -293,7 +398,10 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             _ => type_changed(context, changed),
         },
         "value" => unknown("A consumer that depends on the value sees another one."),
-        "bounds" => bounds(context, changed, true),
+        "bounds" => match bounds(context, changed, true) {
+            (super::Verdict::Breaking, reason) => for_implementations(context, owner, reason),
+            judged => judged,
+        },
         _ => unknown("The library has no rule for this part of a signature."),
     }
 }
@@ -406,7 +514,8 @@ fn returned(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     }
 }
 
-fn parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) -> Judged {
+fn parameter(context: &Context<'_>, changed: &Changed<'_>, owner: Option<&ApiMember>) -> Judged {
+    let in_trait = owner.is_some();
     let Some((entry, old, new)) = changed.entry("parameters") else {
         return unknown("The parameter has no position.");
     };
@@ -436,6 +545,11 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) -> Ju
                 ("self-mut-ref", "self-ref") if !in_trait => {
                     compatible("A mutable reference serves as a shared one.")
                 }
+                ("self-mut-ref", "self-ref") => for_implementations(
+                    context,
+                    owner,
+                    "An implementation takes `self` another way.",
+                ),
                 (_, "") if copies && !in_trait => unknown("A method call can copy the value."),
                 // A method call borrows the value by itself.
                 ("", _) if !in_trait => unknown("A method call can borrow the value."),
@@ -467,6 +581,10 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) -> Ju
                     unknown("A value can coerce to a trait object.")
                 } else if new.exact.starts_with('*') {
                     unknown("A reference can coerce to a pointer.")
+                } else if old.exact.contains("fn(") && new.exact.contains("fn(") {
+                    unknown("A function pointer can coerce to one with fewer promises.")
+                } else if old.exact.contains('[') && new.exact.contains('[') {
+                    unknown("A pointer to an array can coerce to one to a slice.")
                 } else if can_be_one(&old.exact, &new.exact) {
                     unknown("The two texts can be one type.")
                 } else {
@@ -497,7 +615,7 @@ fn receiver(member: &ApiMember, entry: &super::SlotPath) -> String {
     }
 }
 
-fn modifier(changed: &Changed<'_>, in_trait: bool) -> Judged {
+fn modifier(context: &Context<'_>, changed: &Changed<'_>, owner: Option<&ApiMember>) -> Judged {
     let name = changed
         .old
         .or(changed.new)
@@ -508,11 +626,17 @@ fn modifier(changed: &Changed<'_>, in_trait: bool) -> Judged {
         ("async", _) => breaking("The call returns a future on one side only."),
         ("const", true) => compatible("A constant function is still a function."),
         ("const", false) => breaking("A constant expression cannot call the function."),
-        ("unsafe", _) if is_type => breaking("An implementation says `unsafe` on one side only."),
+        ("unsafe", _) if is_type => for_implementations(
+            context,
+            Some(changed.before),
+            "An implementation says `unsafe` on one side only.",
+        ),
         ("unsafe", true) => breaking("A call needs an `unsafe` block."),
-        ("unsafe", false) if in_trait => {
-            breaking("An implementation says `unsafe`, and the trait does not.")
-        }
+        ("unsafe", false) if owner.is_some() => for_implementations(
+            context,
+            owner,
+            "An implementation says `unsafe`, and the trait does not.",
+        ),
         ("unsafe", false) => compatible("A call needs no `unsafe` block."),
         ("non_exhaustive", true) => {
             if text_of(changed.before, "private-fields").as_deref() == Some("true") {
@@ -523,7 +647,11 @@ fn modifier(changed: &Changed<'_>, in_trait: bool) -> Judged {
         }
         ("non_exhaustive", false) => compatible("A consumer can do more with the type."),
         ("provided", true) => compatible("An implementation can use the default."),
-        ("provided", false) => breaking("An implementation that uses the default lacks the item."),
+        ("provided", false) => for_implementations(
+            context,
+            owner,
+            "An implementation that uses the default lacks the item.",
+        ),
         _ => unknown("The modifier has no rule."),
     }
 }
@@ -727,7 +855,7 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         // A trait that a consumer can name, and that nothing else gives the type.
         let is_provable = of.as_ref().is_some_and(|name| match name {
             super::NameRef::Entity { key, .. } if key.kind == EntityKind::External => {
-                PLAIN.contains(&key.path.as_str())
+                is_nominal(&key.path) && !BLANKET.contains(&key.path.as_str())
             }
             super::NameRef::Entity { key, .. } => context
                 .sides

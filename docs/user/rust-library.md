@@ -167,6 +167,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | variant | `GapReason::ParseError` | The file does not parse. |
 | variant | `GapReason::ExternalNames` | A wildcard re-export or an embedded type adds names of a dependency whose source is not in the analysis. |
 | variant | `GapReason::Augmentation` | A declaration in another file adds to the module. |
+| variant | `GapReason::GlobalDeclaration` | A block adds names to the global scope, which no module exports. |
 | variant | `GapReason::TooManyPaths` | Modules that re-export each other give the members more paths than the snapshot lists. |
 | variant | `GapReason::UnresolvedExport` | A re-export names something that the library did not find. |
 | struct | `pub struct Gap` | A place in a distribution where members can exist that the snapshot does not list. A member that a comparison finds removed under a gap may still exist. |

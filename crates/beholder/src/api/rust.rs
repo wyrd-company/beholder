@@ -222,12 +222,12 @@ fn members(world: &World<'_>, crate_index: usize) -> Vec<ApiMember> {
         walk.module(root, &krate.layout.name, &mut Vec::new());
     }
 
-    if walk.count > MAX_PATHS {
+    if walk.is_full() {
         world.gap(
             crate_index,
             &krate.layout.name,
             super::GapReason::TooManyPaths,
-            &format!("more than {MAX_PATHS}"),
+            "modules that re-export each other",
         );
     }
 
@@ -274,8 +274,6 @@ fn members(world: &World<'_>, crate_index: usize) -> Vec<ApiMember> {
     members
 }
 
-use super::MAX_PATHS;
-
 /// The walk from the crate root through the names a downstream crate can use.
 struct Walk<'w, 'a> {
     world: &'w World<'a>,
@@ -288,6 +286,10 @@ struct Walk<'w, 'a> {
 }
 
 impl Walk<'_, '_> {
+    fn is_full(&self) -> bool {
+        super::has_too_many_paths(self.count, self.paths.len() + self.external.len())
+    }
+
     fn add(&mut self, id: EntityId, path: &str) {
         self.count += 1;
         self.paths.entry(id).or_default().insert(path.to_owned());
@@ -296,7 +298,7 @@ impl Walk<'_, '_> {
     /// Adds a module and what it exports. `open` holds the modules the path has
     /// passed, so that a cycle of re-exports ends.
     fn module(&mut self, id: EntityId, path: &str, open: &mut Vec<EntityId>) {
-        if open.contains(&id) || self.count > MAX_PATHS {
+        if open.contains(&id) || self.is_full() {
             return;
         }
         self.add(id, path);

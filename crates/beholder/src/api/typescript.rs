@@ -17,7 +17,7 @@ use super::source::{child_of, children, directory, is_flawed, join, Source, Sour
 use super::text::{Term, TypeText};
 use super::{
     Access, ApiMember, DistributionApi, DistributionKey, EntityKey, EntityKind, Gap, GapReason,
-    Signature, SlotClass, SlotPath, SlotSegment, MAX_PATHS,
+    Signature, SlotClass, SlotPath, SlotSegment,
 };
 use types::Reader;
 
@@ -446,7 +446,7 @@ impl<'a> World<'a> {
                         self.gap(
                             self.scopes[scope].package,
                             container,
-                            GapReason::Augmentation,
+                            GapReason::GlobalDeclaration,
                             "declare global",
                         );
                     } else {
@@ -1233,12 +1233,12 @@ impl<'a> World<'a> {
                 None => self.gap(package, &key, GapReason::MissingSource, &entry.specifier),
             }
         }
-        if found.count > MAX_PATHS {
+        if found.is_full() {
             self.gap(
                 package,
                 &self.packages[package].name,
                 GapReason::TooManyPaths,
-                &format!("more than {MAX_PATHS}"),
+                "modules that re-export each other",
             );
         }
         let mut out: Vec<ApiMember> = found
@@ -1279,7 +1279,7 @@ impl<'a> World<'a> {
         found: &mut Found,
         open: &mut Vec<ScopeId>,
     ) {
-        if open.contains(&scope) || found.count > MAX_PATHS {
+        if open.contains(&scope) || found.is_full() {
             return;
         }
         found.add(self.scopes[scope].entity, path.to_owned());
@@ -1567,6 +1567,10 @@ struct Found {
 }
 
 impl Found {
+    fn is_full(&self) -> bool {
+        super::has_too_many_paths(self.count, self.entities.len() + self.external.len())
+    }
+
     fn add(&mut self, id: EntityId, path: String) {
         self.count += 1;
         self.entities.entry(id).or_default().insert(path);

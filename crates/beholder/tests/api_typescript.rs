@@ -401,6 +401,6 @@ fn a_destructured_export_and_a_global_block_are_stated() {
     assert_eq!(slot(&snapshot, "p#a", "type"), "?");
     assert_eq!(
         snapshot.distributions[0].gaps[0].reason,
-        GapReason::Augmentation
+        GapReason::GlobalDeclaration
     );
 }
