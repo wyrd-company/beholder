@@ -197,7 +197,14 @@ fn run(command: Command) -> Result<ExitCode> {
                 .with_context(|| format!("read {}", dataset_file.display()))?;
             let dataset =
                 parse_yaml(&text).with_context(|| format!("parse {}", dataset_file.display()))?;
-            let git_project = GitProject::open(&root).ok();
+            let git_project = match GitProject::open(&root) {
+                Ok(project) => Some(project),
+                // Beholder reads every tracked file, and only Git lists them.
+                Err(cause) if beholder => {
+                    return Err(cause.context("--beholder needs a project in a Git repository"))
+                }
+                Err(_) => None,
+            };
             let dir_files = DirProjectFiles(root.clone());
             let files_ref: &dyn ProjectFiles = match git_project.as_ref() {
                 Some(g) => g,

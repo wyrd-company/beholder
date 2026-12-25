@@ -529,3 +529,26 @@ fn evaluate_accepts_scip_and_observations_in_json_and_text() {
     assert!(stderr.contains("wrong-context"), "{stderr}");
     assert!(stderr.contains("default"), "{stderr}");
 }
+
+/// Only Git lists the files that `--beholder` reads, so without it there is no result
+/// to grade.
+#[test]
+fn evaluate_with_beholder_needs_a_git_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    for file in FILES {
+        let to = dir.path().join(file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(Path::new(FIXTURE).join(file), &to).unwrap();
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_semantic-oracle"))
+        .args(["evaluate", ".", "--context", "default", "--beholder"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        message.contains("needs a project in a Git repository"),
+        "{message}"
+    );
+}
