@@ -360,6 +360,9 @@ language = "go"
 what = "an untyped constant becomes typed; the value text is unchanged"
 breaks = true
 compare = "changed"
+changes = [
+    "m/lib.A type: untyped int -> int",
+]
 before = '''
 package lib
 const A = 1
@@ -381,6 +384,11 @@ language = "go"
 what = "an iota value moves when a constant is inserted above it"
 breaks = true
 compare = "changed"
+changes = [
+    "m/lib.A value: 0 -> 1",
+    "m/lib.B value: 1 -> 2",
+    "+ m/lib.Z",
+]
 before = '''
 package lib
 const (
@@ -751,6 +759,9 @@ language = "go"
 what = "a defined array type changes length"
 breaks = true
 compare = "changed"
+changes = [
+    "m/lib.P underlying: [2]int -> [3]int",
+]
 before = '''
 package lib
 type P [2]int
@@ -772,6 +783,9 @@ language = "go"
 what = "a named constraint loses a term"
 breaks = true
 compare = "changed"
+changes = [
+    "m/lib.N underlying: interface { ~int | ~string } -> interface { ~int }",
+]
 before = '''
 package lib
 type N interface{ ~int | ~string }

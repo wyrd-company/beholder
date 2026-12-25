@@ -551,8 +551,11 @@ impl<'w, 'a> Scope<'w, 'a> {
                     .filter_map(|n| scope.trait_target(n))
                     .find_map(|parent| self.owner_of(&parent, item, depth + 1))
             }
-            Target::External { path, .. } => {
-                standard::has_associated(path, item).then(|| bound.clone())
+            Target::External { path, canonical } => {
+                standard::associated(path, item).map(|owner| Target::External {
+                    path: owner.to_owned(),
+                    canonical: *canonical,
+                })
             }
             Target::Primitive(_) => None,
         }

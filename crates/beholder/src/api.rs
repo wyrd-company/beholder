@@ -14,6 +14,7 @@
 //! language has an extractor here. Everything after extraction is one code path.
 
 mod compare;
+mod go;
 mod rust;
 mod source;
 mod text;
@@ -26,12 +27,13 @@ use serde::{Deserialize, Serialize};
 use crate::Analysis;
 
 pub use compare::{compare, ApiChange, ApiDelta, DistributionDelta, Presence};
+pub use go::{go_target_tags, GoModule};
 pub use rust::{rust_target_cfg, Edition, RustCrate};
 pub use text::{NameRef, SetItem, Term, TypeText};
 
 /// The languages, by [`crate::lang::LANGUAGES`] id, whose public API the library can
 /// state.
-pub const SUPPORTED_LANGUAGES: &[&str] = &["rust"];
+pub const SUPPORTED_LANGUAGES: &[&str] = &["go", "rust"];
 
 /// The name a consumer gives one build context, such as `default`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -69,6 +71,12 @@ pub struct DistributionSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Layout {
     Rust(RustCrate),
+    Go(GoModule),
+    /// A distribution in a language whose public API the library cannot state. Its
+    /// snapshot has a gap and no members.
+    Unsupported {
+        language: String,
+    },
 }
 
 /// A distribution: a crate, a Go module or an npm package.
@@ -399,11 +407,13 @@ pub enum GapReason {
     Expansion,
     /// The analysis does not hold the source of a file the distribution needs.
     MissingSource,
+    /// The library has no extractor for the language.
+    UnsupportedLanguage,
     /// The file does not parse.
     ParseError,
-    /// A wildcard re-exports names of a dependency whose source is not in the
-    /// analysis.
-    ExternalWildcard,
+    /// A wildcard re-export or an embedded type adds names of a dependency whose
+    /// source is not in the analysis.
+    ExternalNames,
     /// A re-export names something that the library did not find.
     UnresolvedExport,
 }
@@ -448,19 +458,41 @@ pub struct ApiSnapshot {
 pub fn snapshot(analysis: &Analysis, context: &ContextSpec) -> ApiSnapshot {
     let sources = source::Sources::new(analysis);
     let versions = duplicated_names(&context.distributions);
-    let crates: Vec<(DistributionKey, &RustCrate)> = context
+    // Each language reads its distributions together, because one can name another's.
+    let mut crates = Vec::new();
+    let mut modules = Vec::new();
+    for distribution in &context.distributions {
+        match &distribution.layout {
+            Layout::Rust(layout) => crates.push((distribution.key.clone(), layout)),
+            Layout::Go(layout) => modules.push((distribution.key.clone(), layout)),
+            Layout::Unsupported { .. } => {}
+        }
+    }
+    let mut crates = rust::extract(&sources, &crates, &versions).into_iter();
+    let mut modules = go::extract(&sources, &modules, &versions).into_iter();
+    let distributions = context
         .distributions
         .iter()
-        .map(|distribution| {
-            let Layout::Rust(layout) = &distribution.layout;
-            (distribution.key.clone(), layout)
+        .filter_map(|distribution| match &distribution.layout {
+            Layout::Rust(_) => crates.next(),
+            Layout::Go(_) => modules.next(),
+            Layout::Unsupported { language } => Some(DistributionApi {
+                key: distribution.key.clone(),
+                language: language.clone(),
+                members: Vec::new(),
+                gaps: vec![Gap {
+                    container: distribution.key.name.clone(),
+                    reason: GapReason::UnsupportedLanguage,
+                    detail: language.clone(),
+                }],
+            }),
         })
         .collect();
 
     ApiSnapshot {
         revision: context.revision.clone(),
         context: context.id.clone(),
-        distributions: rust::extract(&sources, &crates, &versions),
+        distributions,
     }
 }
 

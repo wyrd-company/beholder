@@ -350,7 +350,7 @@ fn a_place_that_can_hold_more_members_is_a_gap() {
         [
             (GapReason::Expansion, "demo", "bitflags"),
             (GapReason::Expansion, "demo", "wasm_bindgen"),
-            (GapReason::ExternalWildcard, "demo", "external"),
+            (GapReason::ExternalNames, "demo", "external"),
             (GapReason::UnresolvedExport, "demo", "undeclared::Thing"),
             (GapReason::MissingSource, "demo::missing", "src/missing.rs"),
         ]
@@ -382,6 +382,24 @@ fn an_extern_crate_name_holds_in_every_module() {
         "extern crate other as short;\npub mod m { pub fn f() -> short::Thing { todo!() } }\n";
     let snapshot = snap(&[("src/lib.rs", text)], layout);
     expect(&snapshot, "demo::m::f", &[("returns", "@{other::Thing}")]);
+}
+
+#[test]
+fn the_standard_library_resolves_through_a_local_facade() {
+    let snapshot = lib(
+        "mod lib { mod core { pub use std::*; } pub use self::core::fmt::{self, Debug}; pub use self::core::cell::Cell; }
+use crate::lib::*;
+pub fn f<T: Debug, P: std::ops::DerefMut>(c: Cell<T>, w: &mut fmt::Formatter, p: P::Target) {}
+",
+    );
+    let f = slots(&snapshot, "demo::f");
+    assert_eq!(f["type-parameters[0].bounds"], "@{core::fmt::Debug}");
+    assert_eq!(f["parameters[0].type"], "@{core::cell::Cell}<T>");
+    assert_eq!(f["parameters[1].type"], "&mut @{core::fmt::Formatter}");
+    assert_eq!(
+        f["parameters[2].type"],
+        "<P as @{core::ops::deref::Deref}>::@{core::ops::deref::Deref::Target}"
+    );
 }
 
 #[test]

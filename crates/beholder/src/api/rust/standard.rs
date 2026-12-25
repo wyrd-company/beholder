@@ -237,6 +237,9 @@ const MODULES: &[(&str, &str)] = &[
     ("vec", "alloc"),
 ];
 
+/// The other public modules of `std`, whose items it defines.
+const STD_MODULES: &[&str] = &["backtrace", "env", "fs", "os", "path", "thread"];
+
 /// The preludes' types and traits, by their public path. Each entry has the
 /// edition that added it.
 const PRELUDE: &[(&str, u16)] = &[
@@ -356,8 +359,19 @@ pub(super) fn is_listed(path: &[String]) -> bool {
     {
         return prelude(name, u16::MAX).is_some();
     }
-    MOVED.iter().any(|(public, _)| *public == below)
-        || PRELUDE.iter().any(|(public, _)| *public == below)
+    // A module, such as the `fmt` that `pub use std::*` adds, is listed by its items.
+    let is_module = |public: &str| {
+        public
+            .strip_prefix(&below)
+            .is_some_and(|rest| rest.starts_with("::"))
+    };
+    if STD_MODULES.contains(&below.as_str()) {
+        return true;
+    }
+    let listed = |public: &str| public == below || is_module(public);
+    MOVED.iter().any(|(public, _)| listed(public))
+        || PRELUDE.iter().any(|(public, _)| listed(public))
+        || MODULES.iter().any(|(public, _)| listed(public))
 }
 
 /// The definition of a prelude name in an edition.
@@ -385,11 +399,36 @@ pub(super) fn derive(name: &str) -> Option<String> {
     Some(standard(path))
 }
 
-/// Whether a standard trait has an associated type of a name.
-pub(super) fn has_associated(definition: &str, name: &str) -> bool {
+/// The standard traits that have their associated types from a supertrait.
+const SUPERTRAITS: &[(&str, &str)] = &[
+    (
+        "core::iter::traits::double_ended::DoubleEndedIterator",
+        "core::iter::traits::iterator::Iterator",
+    ),
+    (
+        "core::iter::traits::exact_size::ExactSizeIterator",
+        "core::iter::traits::iterator::Iterator",
+    ),
+    (
+        "core::iter::traits::marker::FusedIterator",
+        "core::iter::traits::iterator::Iterator",
+    ),
+    ("core::ops::deref::DerefMut", "core::ops::deref::Deref"),
+    ("core::ops::function::Fn", "core::ops::function::FnOnce"),
+    ("core::ops::function::FnMut", "core::ops::function::FnOnce"),
+    ("core::ops::index::IndexMut", "core::ops::index::Index"),
+];
+
+/// The standard trait that gives a bound an associated type of a name.
+pub(super) fn associated(bound: &str, name: &str) -> Option<&'static str> {
+    let declaring = SUPERTRAITS
+        .iter()
+        .find(|(trait_, _)| *trait_ == bound)
+        .map_or(bound, |(_, parent)| parent);
     ASSOCIATED
         .iter()
-        .any(|(associated, owner)| *associated == name && *owner == definition)
+        .find(|(associated, owner)| *associated == name && *owner == declaring)
+        .map(|(_, owner)| *owner)
 }
 
 fn standard(below: &str) -> String {

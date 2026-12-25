@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use beholder::api::{
     compare, snapshot, ApiChange, ApiDelta, ApiSnapshot, ContextSpec, DistributionKey,
-    DistributionSpec, Edition, Layout, RustCrate,
+    DistributionSpec, Edition, GoModule, Layout, RustCrate,
 };
 use beholder::walk::SourceFile;
 use serde::Deserialize;
@@ -45,6 +45,10 @@ fn snap(pair: &Pair, text: &str) -> Option<ApiSnapshot> {
                 edition: Edition::E2024,
                 ..RustCrate::new("lib", "lib.rs")
             })
+        }
+        "go" => {
+            files.insert("lib/lib.go", text);
+            Layout::Go(GoModule::new("m", ""))
         }
         _ => return None,
     };

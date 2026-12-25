@@ -438,7 +438,7 @@ impl World<'_> {
                     self.gap(
                         owner.crate_index,
                         &owner.path,
-                        GapReason::ExternalWildcard,
+                        GapReason::ExternalNames,
                         &path,
                     );
                 }

@@ -54,6 +54,10 @@ impl<'a> Sources<'a> {
         )
     }
 
+    pub fn all(&self) -> impl Iterator<Item = &Source<'a>> {
+        self.0.values()
+    }
+
     pub fn get(&self, path: &str) -> Option<&Source<'a>> {
         self.0.get(path)
     }

@@ -92,6 +92,8 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | field | `DistributionSpec.layout: Layout` |  |
 | enum | `pub enum Layout` | What a language needs to find a distribution's public API. |
 | variant | `Layout::Rust(RustCrate)` |  |
+| variant | `Layout::Go(GoModule)` |  |
+| variant | `Layout::Unsupported {language: String,}` | A distribution in a language whose public API the library cannot state. Its snapshot has a gap and no members. |
 | struct | `pub struct DistributionKey` | A distribution: a crate, a Go module or an npm package. |
 | field | `DistributionKey.name: String` |  |
 | field | `DistributionKey.version: Option<String>` |  |
@@ -159,8 +161,9 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | enum | `pub enum GapReason` | Why members can exist that a snapshot does not list. |
 | variant | `GapReason::Expansion` | A macro or an attribute writes declarations when the compiler expands it. |
 | variant | `GapReason::MissingSource` | The analysis does not hold the source of a file the distribution needs. |
+| variant | `GapReason::UnsupportedLanguage` | The library has no extractor for the language. |
 | variant | `GapReason::ParseError` | The file does not parse. |
-| variant | `GapReason::ExternalWildcard` | A wildcard re-exports names of a dependency whose source is not in the analysis. |
+| variant | `GapReason::ExternalNames` | A wildcard re-export or an embedded type adds names of a dependency whose source is not in the analysis. |
 | variant | `GapReason::UnresolvedExport` | A re-export names something that the library did not find. |
 | struct | `pub struct Gap` | A place in a distribution where members can exist that the snapshot does not list. A member that a comparison finds removed under a gap may still exist. |
 | field | `Gap.container: String` | The canonical path of the container. |
@@ -209,6 +212,15 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | field | `ApiDelta.distributions: Vec<DistributionDelta>` |  |
 | method | `ApiDelta::is_unchanged(&self) -> bool` | Whether the comparison found no difference. A slot that it could not compare is not a difference. |
 | fn | `pub fn compare(before: &ApiSnapshot, after: &ApiSnapshot) -> ApiDelta` | Compare two snapshots of one context, distribution by distribution. Members pair by the consumer paths they share, so a declaration that moves behind an unchanged re-export is no change, and neither is a signature that names it. |
+| struct | `pub struct GoModule` | A Go module, as its `go.mod` and the build command configure it. |
+| field | `GoModule.path: String` | The module path, which starts every import path. |
+| field | `GoModule.directory: String` | The repository-relative directory of `go.mod`. Empty for the root. |
+| field | `GoModule.nested: BTreeSet<String>` | The directories below it that are other modules. |
+| field | `GoModule.tags: BTreeSet<String>` | Every build tag that is satisfied, with the operating system and the architecture (`go_target_tags`), and without release tags. |
+| field | `GoModule.release: u32` | The minor version of the Go release, which satisfies `go1.1` to `go1.N`. |
+| field | `GoModule.dependencies: BTreeMap<String, DistributionKey>` | The distribution of each required module, by its module path. |
+| method | `GoModule::new(path: impl Into<String>, directory: impl Into<String>) -> Self` | A module with no dependencies, built by the current release for `linux/amd64`. |
+| fn | `pub fn go_target_tags(goos: &str, goarch: &str) -> BTreeSet<String>` | The build tags that a target sets, with the `gc` compiler and cgo. |
 | enum | `pub enum Edition` | A Rust edition. |
 | variant | `Edition::E2015` |  |
 | variant | `Edition::E2018` |  |

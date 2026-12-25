@@ -19,8 +19,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context as _, Result};
 use beholder::api::{
-    self, rust_target_cfg, ApiObservation, ContextId, ContextSpec, DistributionKey,
-    DistributionSpec, Edition, EntityKey, EntityKind, Layout, NameRef, RustCrate, TypeText,
+    self, go_target_tags, rust_target_cfg, ApiObservation, ContextId, ContextSpec, DistributionKey,
+    DistributionSpec, Edition, EntityKey, EntityKind, GoModule, Layout, NameRef, RustCrate,
+    TypeText,
 };
 use beholder::walk::SourceFile;
 use serde_json::Value;
@@ -65,6 +66,7 @@ pub fn observe(dataset: &Value, context: &str, files: &dyn ProjectFiles) -> Resu
     };
     let distributions = match language {
         "rust" => rust_distributions(dataset, context, files)?,
+        "go" => go_distributions(dataset, context, files)?,
         _ => return Ok(out),
     };
 
@@ -365,6 +367,101 @@ fn rust_distributions(
                     cfg,
                     dependencies: manifests.dependencies(directory, manifest),
                 }),
+            },
+        ));
+    }
+    Ok(out)
+}
+
+/// Each module of a context with its dataset id, for Go.
+fn go_distributions(
+    dataset: &Value,
+    context: &str,
+    files: &dyn ProjectFiles,
+) -> Result<Vec<(String, DistributionSpec)>> {
+    let parameters = array(dataset, "contexts")
+        .find(|c| c.get("id").and_then(Value::as_str) == Some(context))
+        .and_then(|c| c.get("parameters"))
+        .with_context(|| format!("the dataset has no context `{context}`"))?;
+    let parameter = |key: &str| parameters.get(key).and_then(Value::as_str);
+    // Module path, version by required module path, by directory.
+    let mut modules: BTreeMap<String, (String, BTreeMap<String, String>)> = BTreeMap::new();
+    for path in files.tracked()? {
+        let directory = match path.strip_suffix("go.mod") {
+            Some("") => "",
+            Some(directory) if directory.ends_with('/') => directory.trim_end_matches('/'),
+            _ => continue,
+        };
+        let text = files
+            .read(&path)?
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .unwrap_or_default();
+        let mut name = None;
+        let mut required = BTreeMap::new();
+        for line in text.lines() {
+            let line = line.split("//").next().unwrap_or("").trim();
+            if let Some(module) = line.strip_prefix("module ") {
+                name = Some(module.trim().trim_matches('"').to_owned());
+                continue;
+            }
+            let mut words = line.trim_start_matches("require ").split_whitespace();
+            if let (Some(module), Some(version), None) = (words.next(), words.next(), words.next())
+            {
+                if version.starts_with('v') {
+                    required.insert(module.to_owned(), version.to_owned());
+                }
+            }
+        }
+        if let Some(name) = name {
+            modules.insert(directory.to_owned(), (name, required));
+        }
+    }
+
+    let mut tags = go_target_tags(
+        parameter("goos").unwrap_or("linux"),
+        parameter("goarch").unwrap_or("amd64"),
+    );
+    if parameters.get("cgo").and_then(Value::as_bool) == Some(false) {
+        tags.remove("cgo");
+    }
+    tags.extend(
+        array(parameters, "tags")
+            .filter_map(Value::as_str)
+            .map(str::to_owned),
+    );
+    let release = parameter("release")
+        .and_then(|r| r.trim_start_matches("go").strip_prefix("1."))
+        .and_then(|minor| minor.split('.').next()?.parse().ok());
+
+    let mut out = Vec::new();
+    for distribution in array(dataset, "distributions").filter(|d| in_context(d, context)) {
+        let text = |key: &str| distribution.get(key).and_then(Value::as_str);
+        let (Some(id), Some(name)) = (text("id"), text("name")) else {
+            continue;
+        };
+        let Some((directory, (_, required))) = modules.iter().find(|(_, (n, _))| n == name) else {
+            continue;
+        };
+        let mut layout = GoModule::new(name, directory.clone());
+        layout.nested = modules
+            .keys()
+            .filter(|other| {
+                *other != directory
+                    && (directory.is_empty() || other.starts_with(directory.as_str()))
+            })
+            .cloned()
+            .collect();
+        layout.tags = tags.clone();
+        layout.release = release.unwrap_or(layout.release);
+        layout.dependencies = required
+            .iter()
+            .map(|(module, version)| (module.clone(), DistributionKey::new(module, Some(version))))
+            .collect();
+        out.push((
+            id.to_owned(),
+            DistributionSpec {
+                key: DistributionKey::new(name, text("version")),
+                layout: Layout::Go(layout),
             },
         ));
     }
