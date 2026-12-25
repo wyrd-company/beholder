@@ -34,6 +34,30 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
     if is_hidden {
         out.text(SlotPath::part("hidden"), SlotClass::Library, "true");
     }
+    if entity.attributes.macros().next().is_some() {
+        out.text(SlotPath::part("expanded"), SlotClass::Library, "true");
+    }
+    // The attributes that decide how a consumer lays out a value or calls a function.
+    for (slot, attribute) in [("layout", "repr"), ("target-features", "target_feature")] {
+        let mut parts: Vec<String> = entity
+            .attributes
+            .named(attribute)
+            .flat_map(|a| &a.arguments)
+            .map(ToString::to_string)
+            .collect();
+        parts.sort();
+        if !parts.is_empty() {
+            out.text(SlotPath::part(slot), SlotClass::Library, parts.join(", "));
+        }
+    }
+    if matches!(entity.language_kind, "struct" | "variant") {
+        let form = match node.child_by_field_name("body").map(|b| b.kind()) {
+            Some("field_declaration_list") => "named",
+            Some("ordered_field_declaration_list") => "tuple",
+            _ => "unit",
+        };
+        out.text(SlotPath::part("form"), SlotClass::Library, form);
+    }
     let mut scope = Scope::new(world, entity.module, source);
     if let Some(index) = entity.implementation {
         implementation(world, index, &mut scope, &mut out);
@@ -59,8 +83,15 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
             if entity.language_kind == "trait" {
                 if let Some(bounds) = node.child_by_field_name("bounds") {
                     for bound in children(bounds) {
-                        // `trait T: 'static` names no base.
+                        // `trait T: 'static` names no base, and still limits what can
+                        // implement the trait.
                         if bound.kind() == "lifetime" {
+                            let lifetime = source.text_of(bound);
+                            out.text(
+                                SlotPath::part("lifetime-bounds").element(lifetime),
+                                SlotClass::Library,
+                                lifetime,
+                            );
                             continue;
                         }
                         let term = scope.ty(bound);
@@ -648,40 +679,16 @@ fn derived_generics(
 
 /// The trait implementations written for a type.
 fn bases(world: &World<'_>, id: EntityId, out: &mut Signature) {
-    for index in 0..world.implementations.len() {
-        if world.implementations[index]
-            .node
-            .child_by_field_name("trait")
-            .is_some()
-            && world.implementations[index].implemented == Some(id)
-        {
-            trait_implementation(world, index, "bases", out);
-        }
+    for &index in world.bases.get(&id).into_iter().flatten() {
+        trait_implementation(world, index, "bases", out);
     }
 }
 
 /// The implementations of a trait for a type parameter or for a type that the
 /// context does not declare.
 fn foreign_implementations(world: &World<'_>, id: EntityId, out: &mut Signature) {
-    for index in 0..world.implementations.len() {
-        let block = &world.implementations[index];
-        let Some(implemented) = block.node.child_by_field_name("trait") else {
-            continue;
-        };
-        if block.implemented.is_some() {
-            continue;
-        }
-        let head = match implemented.kind() {
-            "generic_type" => implemented
-                .child_by_field_name("type")
-                .unwrap_or(implemented),
-            _ => implemented,
-        };
-        let target = super::types::path_segments(block.source, head)
-            .and_then(|path| world.resolve(block.module, &path, Namespace::Type));
-        if target == Some(Target::Entity(id)) {
-            trait_implementation(world, index, "implementations", out);
-        }
+    for &index in world.foreign.get(&id).into_iter().flatten() {
+        trait_implementation(world, index, "implementations", out);
     }
 }
 

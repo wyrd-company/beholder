@@ -230,6 +230,7 @@ impl<'s> Pairing<'s> {
                 .len()
                 .cmp(&shared.len())
                 .then_with(|| shared.first().cmp(&others.first()))
+                .then_with(|| (a != b).cmp(&(c != d)))
                 .then_with(|| (&a.path, &b.path).cmp(&(&c.path, &d.path)))
                 .then_with(|| (a, b).cmp(&(c, d)))
         });
@@ -403,6 +404,11 @@ impl<'s> Pairing<'s> {
         for path in paths {
             let (old, new) = (old.get(path).copied(), new.get(path).copied());
             let Some(slot) = old.or(new) else { continue };
+            // What a signature exposes is compared where both sides expose it. The
+            // text that names it states the rest.
+            if slot.path.root() == "exposes" && (old.is_none() || new.is_none()) {
+                continue;
+            }
             // A type parameter compares by position.
             if slot.path.leaf() == "name"
                 && path.contains("type-parameters[")

@@ -167,6 +167,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | variant | `GapReason::ParseError` | The file does not parse. |
 | variant | `GapReason::ExternalNames` | A wildcard re-export or an embedded type adds names of a dependency whose source is not in the analysis. |
 | variant | `GapReason::Augmentation` | A declaration in another file adds to the module. |
+| variant | `GapReason::TooManyPaths` | Modules that re-export each other give the members more paths than the snapshot lists. |
 | variant | `GapReason::UnresolvedExport` | A re-export names something that the library did not find. |
 | struct | `pub struct Gap` | A place in a distribution where members can exist that the snapshot does not list. A member that a comparison finds removed under a gap may still exist. |
 | field | `Gap.container: String` | The canonical path of the container. |
@@ -212,6 +213,7 @@ Reading a declaration's type needs the language's own type grammar, so each lang
 | struct | `pub struct Assessment` | A comparison with the verdict on each change. |
 | field | `Assessment.delta: ApiDelta` |  |
 | field | `Assessment.distributions: Vec<DistributionAssessment>` |  |
+| field | `Assessment.limits: Vec<Limit>` | Why there is nothing to judge, when the snapshots are of different contexts. |
 | method | `Assessment::is_known_break(&self) -> bool` | Whether any distribution has a change that breaks a consumer. |
 | fn | `pub fn assess(before: &ApiSnapshot, after: &ApiSnapshot) -> Assessment` | Compare two snapshots of one context, and judge each change by the rules of its language. |
 | enum | `pub enum ApiChange` | One difference between two snapshots. It states a fact and does not judge it. `member` is the entity's key in the snapshot before, except for a member that only the snapshot after has. |

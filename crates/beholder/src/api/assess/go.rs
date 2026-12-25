@@ -35,6 +35,8 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
         EntityKind::Callable if is_interface => {
             if is_sealed(&underlying) {
                 compatible("Another package cannot implement the interface.")
+            } else if underlying.contains("@{") {
+                unknown("An interface that this one embeds can have the method already.")
             } else {
                 breaking("A type that implements the interface lacks the new method.")
             }
@@ -42,18 +44,109 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
         EntityKind::Field => {
             let ty = text_of(member, "type").unwrap_or_default();
             // `==` and a map key need a type whose every field compares.
-            if ["[]", "map[", "func("].iter().any(|p| ty.starts_with(p)) {
-                unknown("A consumer that compares two values needs a type that compares.")
-            } else {
+            if ty.starts_with('*') || is_predeclared(&ty) {
                 compatible("A new field takes nothing away.")
+            } else {
+                unknown("A consumer that compares two values needs a type that compares.")
             }
         }
         _ => compatible("A new name takes nothing away."),
     }
 }
 
+/// A basic type, which has no name but its own.
+fn is_predeclared(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && !matches!(text, "any" | "error" | "comparable")
+}
+
+/// Two settled types that differ.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Assignment {
+    /// A value of one does not convert to the other by itself.
+    Never,
+    /// A value can: one of the two has no name, or the texts do not say.
+    Open,
+}
+
+/// Whether a value of one type can be assigned to a variable of another.
+fn assignment(old: &str, new: &str) -> Assignment {
+    // A named type and the unnamed type beneath it assign to each other.
+    let is_named = |text: &str| is_predeclared(text) || is_name(text);
+    let form = |text: &str| {
+        ["[]", "map[", "func(", "struct", "*"]
+            .into_iter()
+            .find(|prefix| text.starts_with(prefix))
+    };
+    let is_never = match (is_named(old), is_named(new)) {
+        (true, true) => true,
+        // `chan int` assigns to `<-chan int`, and an array type can be long.
+        (false, false) => form(old).is_some() && form(new).is_some(),
+        // A basic type is not beneath a type with a form of its own.
+        (true, false) => is_predeclared(old) && form(new).is_some(),
+        (false, true) => is_predeclared(new) && form(old).is_some(),
+    };
+    if is_never {
+        Assignment::Never
+    } else {
+        Assignment::Open
+    }
+}
+
+/// How many values a function returns.
+fn results(text: &str) -> usize {
+    if !text.starts_with('(') {
+        return 1;
+    }
+    let mut depth = 0usize;
+    1 + text
+        .chars()
+        .filter(|c| {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            *c == ',' && depth == 1
+        })
+        .count()
+}
+
+/// Whether a settled type is one name with no arguments.
+fn is_name(text: &str) -> bool {
+    text.starts_with("@{") && text.ends_with('}') && text.matches("@{").count() == 1
+}
+
+/// Whether a member is a method of an interface, which a consumer's type can have.
+fn is_interface_method(context: &Context<'_>, member: &ApiMember) -> bool {
+    context
+        .owner(member, Side::Before)
+        .and_then(|owner| text_of(owner, "underlying"))
+        .is_some_and(|text| text.starts_with("interface") && !is_sealed(&text))
+}
+
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    let judged = call(context, changed);
+    // What a caller does not notice, an implementation can.
+    let is_signature =
+        matches!(changed.slot.root(), "parameters" | "returns") && changed.slot.leaf() != "name";
+    if is_signature
+        && judged.0 == super::Verdict::Compatible
+        && is_interface_method(context, changed.before)
+    {
+        return unknown("A type that implements the interface has the old signature.");
+    }
+    judged
+}
+
+fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     match changed.slot.root() {
+        "package-name" => {
+            breaking("A consumer names the package by its old name, unless the import states one.")
+        }
         "parameters" => parameter(context, changed),
         "returns" => {
             if changed.added() {
@@ -69,6 +162,10 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                             unknown("The type depends on a type parameter.")
                         } else if is_interface(context, changed, Side::Before) {
                             unknown("The new type can implement the interface that was returned.")
+                        } else if results(&old.exact) != results(&new.exact) {
+                            breaking("The function returns another number of values.")
+                        } else if assignment(&old.exact, &new.exact) == Assignment::Open {
+                            unknown("A value of the new type can be assigned to the old one.")
                         } else {
                             breaking("The function returns another type.")
                         }
@@ -80,7 +177,31 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         "type-parameters" => type_parameter(changed),
         "bases" => {
             if changed.removed() {
-                breaking("The type does not implement the interface.")
+                let is_visible = changed
+                    .slot
+                    .0
+                    .get(1)
+                    .and_then(|segment| match segment {
+                        super::SlotSegment::Base { base, .. } => base.0.names().first().copied(),
+                        _ => None,
+                    })
+                    .is_some_and(|name| match name {
+                        super::NameRef::Entity { key, .. } => context
+                            .sides
+                            .pairing
+                            .after_of(key)
+                            .is_some_and(|key| context.sides.after.get(key).is_some()),
+                        super::NameRef::Unresolved(_) => false,
+                    });
+                let is_embedding = text_of(changed.before, "underlying")
+                    .is_some_and(|text| text.starts_with("interface"));
+                if is_embedding {
+                    unknown("The interface can have the methods by itself.")
+                } else if is_visible {
+                    breaking("The type does not implement the interface.")
+                } else {
+                    unknown("No consumer can name the interface.")
+                }
             } else {
                 compatible("The type implements one more interface.")
             }
@@ -101,7 +222,13 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             match context.distinct(changed) {
                 Distinct::Same => compatible("Both names are one type."),
                 Distinct::Open => OPEN_TYPE,
-                Distinct::Different(..) => breaking("The type is another one."),
+                Distinct::Different(old, new) => {
+                    if assignment(&old.exact, &new.exact) == Assignment::Open {
+                        unknown("A value of the new type can be assigned to the old one.")
+                    } else {
+                        breaking("The type is another one.")
+                    }
+                }
             }
         }
         "tag" => unknown("A package that reads tags, such as `encoding/json`, sees another one."),
@@ -164,6 +291,7 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             } else if new.exact.starts_with("...")
                 || old.exact.starts_with("...")
                 || is_interface(context, changed, Side::After)
+                || assignment(&old.exact, &new.exact) == Assignment::Open
             {
                 unknown("What a caller passes can satisfy the new type.")
             } else {

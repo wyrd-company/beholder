@@ -17,7 +17,7 @@ use super::source::{child_of, children, directory, is_flawed, join, Source, Sour
 use super::text::{Term, TypeText};
 use super::{
     Access, ApiMember, DistributionApi, DistributionKey, EntityKey, EntityKind, Gap, GapReason,
-    Signature, SlotClass, SlotPath, SlotSegment,
+    Signature, SlotClass, SlotPath, SlotSegment, MAX_PATHS,
 };
 use types::Reader;
 
@@ -68,6 +68,8 @@ impl TypeScriptPackage {
 
 type EntityId = usize;
 type ScopeId = usize;
+/// Exported names, each with what it denotes.
+type Names = BTreeMap<String, BTreeSet<Target>>;
 
 /// A declaration, or the declarations that merge into one entity.
 struct Entity<'a> {
@@ -160,6 +162,8 @@ struct World<'a> {
     scopes: Vec<Scope<'a>>,
     /// Scopes by file, and by `ambient:` and the module's name.
     modules: BTreeMap<String, ScopeId>,
+    /// The enum members with a known value.
+    values: RefCell<BTreeMap<EntityId, values::Constant>>,
 }
 
 pub(super) fn extract(
@@ -184,13 +188,14 @@ pub(super) fn extract(
         entities: Vec::new(),
         scopes: Vec::new(),
         modules: BTreeMap::new(),
+        values: RefCell::default(),
     };
     for (index, (_, layout)) in packages.iter().enumerate() {
         for entry in &layout.entries {
             world.load(index, &entry.file);
         }
     }
-    packages
+    let mut out: Vec<DistributionApi> = packages
         .iter()
         .enumerate()
         .map(|(index, (key, _))| {
@@ -205,7 +210,23 @@ pub(super) fn extract(
                 gaps,
             }
         })
-        .collect()
+        .collect();
+    let ids: BTreeMap<EntityKey, EntityId> = (0..world.entities.len())
+        .rev()
+        .map(|id| (world.key(id), id))
+        .collect();
+    super::expose(&mut out, &|key| {
+        let &id = ids.get(key)?;
+        let mut parts = vec![(String::new(), world.signature(id))];
+        for &child in &world.entities[id].children {
+            let entity = &world.entities[child];
+            if entity.access.is_some() {
+                parts.push((entity.path.clone(), world.signature(child)));
+            }
+        }
+        Some(parts)
+    });
+    out
 }
 
 /// A module's or a namespace's place, for [`World::open_scope`].
@@ -417,10 +438,18 @@ impl<'a> World<'a> {
         match node.kind() {
             "export_statement" => self.read_export(scope, node),
             "import_statement" => self.read_import(scope, node),
-            // `declare global { }` adds to no module, and has a block here.
             "ambient_declaration" => {
                 for child in children(node) {
-                    if child.kind() != "statement_block" {
+                    if child.kind() == "statement_block" {
+                        // `declare global { }` adds names that no module exports.
+                        let container = &self.entities[self.scopes[scope].entity].path;
+                        self.gap(
+                            self.scopes[scope].package,
+                            container,
+                            GapReason::Augmentation,
+                            "declare global",
+                        );
+                    } else {
                         self.read_statement(scope, child, exported);
                     }
                 }
@@ -449,14 +478,15 @@ impl<'a> World<'a> {
                     _ => "var",
                 };
                 for declarator in children(node) {
-                    let name = declarator
-                        .child_by_field_name("name")
-                        .filter(|n| n.kind() == "identifier");
-                    let Some(name) = name else { continue };
-                    let name = source.text_of(name);
-                    let id = self.declare(scope, name, EntityKind::Variable, kind, declarator);
-                    if exported {
-                        self.export(scope, name, Export::Entity(id));
+                    let Some(pattern) = declarator.child_by_field_name("name") else {
+                        continue;
+                    };
+                    for name in bound_names(pattern) {
+                        let name = source.text_of(name);
+                        let id = self.declare(scope, name, EntityKind::Variable, kind, declarator);
+                        if exported {
+                            self.export(scope, name, Export::Entity(id));
+                        }
                     }
                 }
             }
@@ -1086,13 +1116,31 @@ impl<'a> World<'a> {
         if name == "default" || name == "export=" {
             return Vec::new();
         }
-        self.scopes[scope]
-            .stars
-            .iter()
-            .filter_map(|star| self.module(scope, star))
-            .map(|module| self.exported(module, name, depth + 1))
-            .find(|found| !found.is_empty())
-            .unwrap_or_default()
+        // The nearest module that exports the name by itself has it.
+        let mut seen = BTreeSet::from([scope]);
+        let mut level = vec![scope];
+        while !level.is_empty() {
+            let mut next = Vec::new();
+            for at in level {
+                for star in &self.scopes[at].stars {
+                    let Some(module) = self.module(at, star).filter(|m| seen.insert(*m)) else {
+                        continue;
+                    };
+                    if let Some(exports) = self.scopes[module].exports.get(name) {
+                        let found: Vec<Target> = exports
+                            .iter()
+                            .flat_map(|export| self.export_target(module, export, depth + 1))
+                            .collect();
+                        if !found.is_empty() {
+                            return found;
+                        }
+                    }
+                    next.push(module);
+                }
+            }
+            level = next;
+        }
+        Vec::new()
     }
 
     fn export_target(&self, scope: ScopeId, export: &Export, depth: usize) -> Vec<Target> {
@@ -1103,43 +1151,64 @@ impl<'a> World<'a> {
     }
 
     /// Every name that a module or a namespace exports.
-    fn all_exports(
-        &self,
-        scope: ScopeId,
-        package: usize,
-        open: &mut Vec<ScopeId>,
-    ) -> BTreeMap<String, BTreeSet<Target>> {
-        let mut out: BTreeMap<String, BTreeSet<Target>> = BTreeMap::new();
-        if open.contains(&scope) {
-            return out;
-        }
-        open.push(scope);
-        let at = &self.scopes[scope];
-        let container = &self.entities[at.entity].path;
-        for (name, exports) in &at.exports {
-            let targets: BTreeSet<Target> = exports
-                .iter()
-                .flat_map(|export| self.export_target(scope, export, 0))
-                .collect();
-            if targets.is_empty() {
-                self.gap(package, container, GapReason::UnresolvedExport, name);
-            } else {
-                out.insert(name.clone(), targets);
-            }
-        }
-        for star in &at.stars {
-            let Some(module) = self.module(scope, star) else {
-                self.gap(package, container, GapReason::ExternalNames, star);
+    fn all_exports(&self, scope: ScopeId, package: usize) -> Names {
+        // `export *` can lead back, so each module that it reaches starts with its own
+        // names and takes the others' until nothing changes.
+        let mut reached: BTreeMap<ScopeId, (Names, Vec<ScopeId>)> = BTreeMap::new();
+        let mut open = vec![scope];
+        while let Some(at) = open.pop() {
+            if reached.contains_key(&at) {
                 continue;
-            };
-            for (name, targets) in self.all_exports(module, package, open) {
-                if name != "default" && name != "export=" && !at.exports.contains_key(&name) {
-                    out.entry(name).or_default().extend(targets);
+            }
+            let container = &self.entities[self.scopes[at].entity].path;
+            let mut names = Names::new();
+            for (name, exports) in &self.scopes[at].exports {
+                let targets: BTreeSet<Target> = exports
+                    .iter()
+                    .flat_map(|export| self.export_target(at, export, 0))
+                    .collect();
+                if targets.is_empty() {
+                    self.gap(package, container, GapReason::UnresolvedExport, name);
+                } else {
+                    names.insert(name.clone(), targets);
+                }
+            }
+            let mut stars = Vec::new();
+            for star in &self.scopes[at].stars {
+                match self.module(at, star) {
+                    Some(module) => stars.push(module),
+                    None => self.gap(package, container, GapReason::ExternalNames, star),
+                }
+            }
+            open.extend(&stars);
+            reached.insert(at, (names, stars));
+        }
+        loop {
+            let mut additions: Vec<(ScopeId, String, BTreeSet<Target>)> = Vec::new();
+            for (&at, (names, stars)) in &reached {
+                for from in stars {
+                    for (name, targets) in &reached[from].0 {
+                        let is_own = self.scopes[at].exports.contains_key(name);
+                        let is_known = names.get(name).is_some_and(|t| t.is_superset(targets));
+                        if name != "default" && name != "export=" && !is_own && !is_known {
+                            additions.push((at, name.clone(), targets.clone()));
+                        }
+                    }
+                }
+            }
+            if additions.is_empty() {
+                break;
+            }
+            for (at, name, targets) in additions {
+                if let Some((names, _)) = reached.get_mut(&at) {
+                    names.entry(name).or_default().extend(targets);
                 }
             }
         }
-        open.pop();
-        out
+        reached
+            .remove(&scope)
+            .map(|(names, _)| names)
+            .unwrap_or_default()
     }
 
     // --- Members ---
@@ -1163,6 +1232,14 @@ impl<'a> World<'a> {
                 }
                 None => self.gap(package, &key, GapReason::MissingSource, &entry.specifier),
             }
+        }
+        if found.count > MAX_PATHS {
+            self.gap(
+                package,
+                &self.packages[package].name,
+                GapReason::TooManyPaths,
+                &format!("more than {MAX_PATHS}"),
+            );
         }
         let mut out: Vec<ApiMember> = found
             .entities
@@ -1202,12 +1279,12 @@ impl<'a> World<'a> {
         found: &mut Found,
         open: &mut Vec<ScopeId>,
     ) {
-        if open.contains(&scope) {
+        if open.contains(&scope) || found.count > MAX_PATHS {
             return;
         }
         found.add(self.scopes[scope].entity, path.to_owned());
         open.push(scope);
-        for (name, targets) in self.all_exports(scope, package, &mut Vec::new()) {
+        for (name, targets) in self.all_exports(scope, package) {
             let path = format!("{path}{separator}{name}");
             for target in targets {
                 match target {
@@ -1308,11 +1385,16 @@ impl<'a> World<'a> {
             }
             EntityKind::Field | EntityKind::Variable => {
                 let path = SlotPath::part("type");
-                match node.child_by_field_name("type") {
+                // The annotation of a pattern is the whole value's.
+                let is_pattern = node
+                    .child_by_field_name("name")
+                    .is_some_and(|n| n.kind().ends_with("_pattern"));
+                match node.child_by_field_name("type").filter(|_| !is_pattern) {
                     Some(ty) => {
                         out.typed(path, SlotClass::DeclaredType, reader.annotation(ty));
                     }
-                    None if (reader.is_ambient() || node.kind() == "property_signature")
+                    None if !is_pattern
+                        && (reader.is_ambient() || node.kind() == "property_signature")
                         && node.child_by_field_name("value").is_none() =>
                     {
                         out.typed(path, SlotClass::DeclaredType, Term::text("any"));
@@ -1479,12 +1561,14 @@ impl<'a> World<'a> {
 /// The consumer paths of every member.
 #[derive(Default)]
 struct Found {
+    count: usize,
     entities: BTreeMap<EntityId, BTreeSet<String>>,
     external: BTreeMap<EntityKey, BTreeSet<String>>,
 }
 
 impl Found {
     fn add(&mut self, id: EntityId, path: String) {
+        self.count += 1;
         self.entities.entry(id).or_default().insert(path);
     }
 }
@@ -1517,6 +1601,25 @@ fn modifiers(nodes: &[(usize, Node<'_>)]) -> BTreeSet<String> {
         }
     }
     out
+}
+
+/// The names that a variable's pattern binds: `a`, or the ones in `{ a, b: [c] }`.
+fn bound_names(pattern: Node<'_>) -> Vec<Node<'_>> {
+    match pattern.kind() {
+        "identifier" | "shorthand_property_identifier_pattern" => vec![pattern],
+        "pair_pattern" => pattern
+            .child_by_field_name("value")
+            .map(bound_names)
+            .unwrap_or_default(),
+        "assignment_pattern" | "object_assignment_pattern" => pattern
+            .child_by_field_name("left")
+            .map(bound_names)
+            .unwrap_or_default(),
+        _ => children(pattern)
+            .into_iter()
+            .flat_map(bound_names)
+            .collect(),
+    }
 }
 
 fn is_accessor(node: Node<'_>) -> bool {

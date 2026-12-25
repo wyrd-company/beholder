@@ -65,6 +65,25 @@ jobs:
       - run: git -c submodule.fixtures.update=checkout submodule update --init --depth 1 -- fixtures
       - run: cargo build --locked -p beholder-semantic-oracle-cli
       - run: python3 scripts/semantic-oracle/corpus.py --fixtures fixtures --binary target/debug/semantic-oracle
+  api-pairs:
+    name: API change pairs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1  # stable
+        with:
+          toolchain: stable
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
+        with:
+          node-version: 26
+          check-latest: false
+      - run: npm install --global --ignore-scripts typescript@5.9.3
+      # The Rust tests hold the library's verdicts to what this confirms.
+      - run: python3 scripts/check-api-pairs.py
   platforms:
     name: Rust 1.90 (${{ matrix.os }})
     strategy:

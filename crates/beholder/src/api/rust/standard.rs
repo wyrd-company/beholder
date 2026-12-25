@@ -350,6 +350,59 @@ pub(super) fn definition(path: &[String]) -> (String, bool) {
     (format!("std::{below}"), path[0] == "std")
 }
 
+/// Whether a path is the one definition of a type or a trait that the tables know.
+pub(super) fn is_definition(path: &str) -> bool {
+    // An alias has the definition of another type.
+    if path == "std::io::error::Result" || path.starts_with("core::num::nonzero::NonZeroU") {
+        return false;
+    }
+    MOVED.iter().any(|(_, moved)| *moved == path)
+        || PRELUDE.iter().any(|(public, _)| standard(public) == path)
+        || DEFINITIONS.contains(&path)
+}
+
+/// Definitions at their public path that no prelude has.
+const DEFINITIONS: &[&str] = &[
+    "alloc::borrow::Cow",
+    "core::any::Any",
+    "core::any::TypeId",
+    "core::cell::Cell",
+    "core::cell::OnceCell",
+    "core::cell::Ref",
+    "core::cell::RefCell",
+    "core::cell::RefMut",
+    "core::cell::UnsafeCell",
+    "core::cmp::Ordering",
+    "core::convert::Infallible",
+    "core::fmt::Arguments",
+    "core::fmt::Debug",
+    "core::fmt::Display",
+    "core::fmt::Error",
+    "core::fmt::Formatter",
+    "core::fmt::Write",
+    "core::hash::BuildHasher",
+    "core::hash::Hash",
+    "core::hash::Hasher",
+    "core::marker::PhantomData",
+    "core::marker::PhantomPinned",
+    "core::mem::ManuallyDrop",
+    "core::mem::MaybeUninit",
+    "core::num::Wrapping",
+    "core::pin::Pin",
+    "core::time::Duration",
+    "std::fs::File",
+    "std::fs::Metadata",
+    "std::io::BufRead",
+    "std::io::Read",
+    "std::io::Seek",
+    "std::io::Write",
+    "std::path::Path",
+    "std::path::PathBuf",
+    "std::thread::JoinHandle",
+    "std::time::Instant",
+    "std::time::SystemTime",
+];
+
 /// Whether the table lists an item by this public path.
 pub(super) fn is_listed(path: &[String]) -> bool {
     let below = path[1..].join("::");

@@ -472,6 +472,9 @@ pub enum GapReason {
     ExternalNames,
     /// A declaration in another file adds to the module.
     Augmentation,
+    /// Modules that re-export each other give the members more paths than the snapshot
+    /// lists.
+    TooManyPaths,
     /// A re-export names something that the library did not find.
     UnresolvedExport,
 }
@@ -557,6 +560,131 @@ pub fn snapshot(analysis: &Analysis, context: &ContextSpec) -> ApiSnapshot {
         distributions,
     }
 }
+
+/// The parts of an entity: its own signature, by an empty name, and that of each item
+/// that a consumer can use.
+type Parts = Vec<(String, Signature)>;
+
+/// What an entity that no consumer can name declares.
+struct Exposed {
+    text: String,
+    /// The hidden entities that it names.
+    names: Vec<EntityKey>,
+    /// Whether the library cannot state some of it.
+    is_unknown: bool,
+}
+
+/// States, for each entity that a signature names and that no consumer can name, a
+/// digest of what it declares.
+///
+/// A consumer uses such an entity through the value it has, so a change to it can
+/// break a signature whose own text stays. `describe` gives the parts of an entity of
+/// these distributions.
+fn expose(distributions: &mut [DistributionApi], describe: &dyn Fn(&EntityKey) -> Option<Parts>) {
+    let members: BTreeSet<EntityKey> = distributions
+        .iter()
+        .flat_map(|d| &d.members)
+        .map(|m| m.entity.clone())
+        .collect();
+    // What each hidden entity states, and the hidden entities that it names.
+    let mut known: BTreeMap<EntityKey, Option<Exposed>> = BTreeMap::new();
+    let hidden_in = |signature: &Signature| -> Vec<EntityKey> {
+        let mut out = Vec::new();
+        for slot in &signature.slots {
+            let mut texts: Vec<&TypeText> = Vec::new();
+            if let Some(Value::Type(text)) = &slot.value {
+                texts.push(text);
+            }
+            for segment in &slot.path.0 {
+                if let SlotSegment::Base { base, .. } = segment {
+                    texts.push(base);
+                }
+            }
+            for name in texts.into_iter().flat_map(|text| text.0.names()) {
+                if let NameRef::Entity { key, .. } = name {
+                    let is_hidden = key.kind != EntityKind::External
+                        && key.kind != EntityKind::Constant
+                        && !members.contains(key);
+                    if is_hidden {
+                        out.push(key.clone());
+                    }
+                }
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    };
+    let mut additions = Vec::new();
+    for (at, distribution) in distributions.iter().enumerate() {
+        for (index, member) in distribution.members.iter().enumerate() {
+            for (nth, signature) in member.signatures.iter().enumerate() {
+                for root in hidden_in(signature) {
+                    // Everything that the entity leads to, in a fixed order.
+                    let mut reached = BTreeSet::new();
+                    let mut open = vec![root.clone()];
+                    while let Some(key) = open.pop() {
+                        if !reached.insert(key.clone()) {
+                            continue;
+                        }
+                        let stated = known.entry(key.clone()).or_insert_with(|| {
+                            let parts = describe(&key)?;
+                            let mut text = String::new();
+                            let mut names = Vec::new();
+                            let mut is_unknown = false;
+                            for (name, signature) in &parts {
+                                for slot in &signature.slots {
+                                    let value = slot
+                                        .value
+                                        .as_ref()
+                                        .map_or("?".to_owned(), ToString::to_string);
+                                    text.push_str(&format!("{name}\0{}\0{value}\n", slot.path));
+                                    // Every Rust type has an unknown auto trait slot, and
+                                    // the member that exposes the type has its own.
+                                    is_unknown |= slot.evidence == Evidence::Unknown
+                                        && slot.class != SlotClass::AutoTrait;
+                                }
+                                names.extend(hidden_in(signature));
+                            }
+                            Some(Exposed {
+                                text,
+                                names,
+                                is_unknown,
+                            })
+                        });
+                        if let Some(exposed) = stated {
+                            open.extend(exposed.names.iter().cloned());
+                        }
+                    }
+                    let mut material = String::new();
+                    let mut is_unknown = false;
+                    for key in &reached {
+                        if let Some(Some(exposed)) = known.get(key) {
+                            material.push_str(&format!("{key}\n{}", exposed.text));
+                            is_unknown |= exposed.is_unknown;
+                        }
+                    }
+                    if !material.is_empty() {
+                        let digest =
+                            (!is_unknown).then(|| crate::hash::hex_sha256(material.as_bytes()));
+                        additions.push((at, index, nth, root.path.clone(), digest));
+                    }
+                }
+            }
+        }
+    }
+    for (at, index, nth, path, digest) in additions {
+        let signature = &mut distributions[at].members[index].signatures[nth];
+        let path = SlotPath::part("exposes").element(&path);
+        match digest {
+            Some(digest) => signature.text(path, SlotClass::Library, &digest[..16]),
+            None => signature.unknown(path, SlotClass::Library),
+        }
+    }
+}
+
+/// The consumer paths to list for one distribution.
+const MAX_PATHS: usize = 100_000;
 
 /// The distributions of which the context has more than one version, so that their
 /// entities need the version in their keys.

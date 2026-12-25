@@ -410,6 +410,21 @@ tasks:
     cmds:
       - task: check
 
+  audit:api-releases:
+    desc: Assess neighbouring releases of the crates in a registry directory
+    summary: |
+      Reports each pair of releases that SemVer calls compatible and that
+      `beholder::api::assess` calls breaking. Each one is a break that its
+      authors shipped or a wrong verdict. DIRECTORY holds one directory per
+      release, such as ~/.cargo/registry/src/<registry>. CRATES names the
+      crates to read, and all of them by default.
+    dir: '{{.USER_WORKING_DIR}}'
+    requires:
+      vars: [DIRECTORY]
+    cmds:
+      - >-
+          cargo run -q --release --locked --manifest-path {{shellQuote (joinPath .ROOT_DIR "Cargo.toml")}} -p beholder --example api_releases -- {{shellQuote .DIRECTORY}} {{.CRATES}}
+
   audit:identity:
     desc: Run the symbol identity gate against a repository
     summary: |

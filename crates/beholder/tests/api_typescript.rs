@@ -357,3 +357,50 @@ fn what_other_modules_can_add_is_a_gap() {
         ]
     );
 }
+
+#[test]
+fn modules_that_export_each_other_are_followed_once() {
+    let files: Vec<(String, String)> = (0..40)
+        .map(|n| {
+            let stars: String = (0..40)
+                .map(|m| format!("export * from './m{m}.js';\n"))
+                .collect();
+            (
+                format!("m{n}.ts"),
+                format!("{stars}export const c{n}: number = 1;\n"),
+            )
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let snapshot = snap(&files, TypeScriptPackage::new("p", "m0.ts"));
+    assert_eq!(paths(&snapshot).len(), 41);
+}
+
+#[test]
+fn an_enum_member_far_from_an_initializer_has_its_value() {
+    let members: String = (0..200).map(|n| format!("M{n}, ")).collect();
+    let twice: String = (1..60)
+        .map(|n| format!("T{n} = T{0} | T{0}, ", n - 1))
+        .collect();
+    let snapshot = module(&format!(
+        "export enum E {{ {members} }}\nexport enum F {{ T0 = 1, {twice} }}\n"
+    ));
+    assert_eq!(slot(&snapshot, "p#E.M199", "value"), "199");
+    assert_eq!(slot(&snapshot, "p#F.T20", "value"), "1");
+}
+
+#[test]
+fn a_destructured_export_and_a_global_block_are_stated() {
+    let snapshot = module(
+        "const o = { a: 1, b: [2] };\nexport const { a, b: [c] } = o;\ndeclare global { interface G {} }\n",
+    );
+    assert_eq!(paths(&snapshot), ["p", "p#a", "p#c"]);
+    assert_eq!(slot(&snapshot, "p#a", "type"), "?");
+    assert_eq!(
+        snapshot.distributions[0].gaps[0].reason,
+        GapReason::Augmentation
+    );
+}

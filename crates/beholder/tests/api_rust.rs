@@ -606,3 +606,96 @@ fn an_analysis_without_source_has_a_gap_and_no_members() {
     let assessment = assess(&lib("pub fn f() {}\n"), &without);
     assert!(!assessment.is_known_break());
 }
+
+/// Each of these takes hours when a path or a constant is followed again on every way
+/// that leads to it.
+#[test]
+fn names_and_constants_that_many_ways_lead_to_are_followed_once() {
+    let modules: String = (0..40)
+        .map(|n| {
+            let imports: String = (0..40)
+                .map(|m| format!("pub(crate) use super::m{m}::*; "))
+                .collect();
+            format!("mod m{n} {{ {imports} pub struct S{n}; }}\n")
+        })
+        .collect();
+    let constants: String = (1..60)
+        .map(|n| format!("const A{n}: u64 = A{0} + A{0};\n", n - 1))
+        .collect();
+    let snapshot = lib(&format!(
+        "{modules}pub fn f() -> m0::S39 {{ todo!() }}\npub fn g() -> m0::Missing {{ todo!() }}\nconst A0: u64 = 1;\n{constants}pub const LAST: u64 = A59;\n"
+    ));
+    assert_eq!(slots(&snapshot, "demo::f")["returns"], "@{demo::m39::S39}");
+    assert_eq!(
+        slots(&snapshot, "demo::LAST")["value"],
+        (1u64 << 59).to_string()
+    );
+    assert_eq!(slots(&snapshot, "demo::g")["returns"], "@?{m0::Missing}");
+}
+
+/// Forty modules that re-export each other have more paths than there is room for.
+#[test]
+fn more_paths_than_a_snapshot_lists_is_a_gap() {
+    let modules: String = (0..40)
+        .map(|n| format!("pub mod m{n} {{ pub use super::*; }}\n"))
+        .collect();
+    let snapshot = lib(&modules);
+    assert!(snapshot.distributions[0]
+        .gaps
+        .iter()
+        .any(|g| g.reason == GapReason::TooManyPaths));
+}
+
+#[test]
+fn a_bound_list_keeps_its_keyword_first() {
+    let snapshot = lib(
+        "pub fn f<'a>(b: &(dyn Fn(u8) + Send + 'a)) -> impl Iterator<Item = u8> + Clone + use<'a> { [].into_iter() }\n",
+    );
+    let f = slots(&snapshot, "demo::f");
+    assert_eq!(
+        f["parameters[0].type"],
+        "&dyn 'a + @{core::marker::Send} + @{core::ops::function::Fn}(u8)"
+    );
+    assert_eq!(
+        f["returns"],
+        "impl @{core::clone::Clone} + @{core::iter::traits::iterator::Iterator}<Item = u8> + use<'a>"
+    );
+}
+
+#[test]
+fn a_name_that_two_wildcards_add_is_no_path() {
+    let snapshot = lib(
+        "mod a { pub struct S; pub fn only() {} }\nmod b { pub struct S; }\npub use a::*;\npub use b::*;\n",
+    );
+    assert_eq!(paths(&snapshot), ["demo", "demo::only"]);
+}
+
+#[test]
+fn a_declaration_that_a_macro_rewrites_proves_no_break() {
+    let before = lib("#[rewrite::it]\npub fn f(a: u8) {}\n");
+    let after = lib("#[rewrite::it]\npub fn f(a: u16) {}\n");
+    assert!(!compare(&before, &after).is_unchanged());
+    assert!(!assess(&before, &after).is_known_break());
+}
+
+/// A consumer uses a type that it cannot name through the value that it has.
+#[test]
+fn a_change_to_a_type_that_only_a_signature_exposes_is_undecided() {
+    let at = |field: &str| {
+        lib(&format!(
+            "mod m {{ pub struct Hidden {{ pub inner: Inner }} pub struct Inner {{ pub {field}: u8 }} }}\npub fn f() -> m::Hidden {{ todo!() }}\n"
+        ))
+    };
+    let delta = compare(&at("a"), &at("b"));
+    let changed: Vec<String> = delta.distributions[0]
+        .changes
+        .iter()
+        .filter_map(|c| match c {
+            ApiChange::SlotChanged { slot, .. } => Some(slot.to_string()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(changed, ["exposes[demo::m::Hidden]"]);
+    assert!(!assess(&at("a"), &at("b")).is_known_break());
+    assert!(compare(&at("a"), &at("a")).is_unchanged());
+}

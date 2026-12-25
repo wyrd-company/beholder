@@ -26,32 +26,49 @@ impl fmt::Display for Constant {
 
 const MAX_DEPTH: usize = 32;
 
+/// The longest string value to state. Doubling a string a few times makes a huge one.
+const MAX_TEXT: usize = 1 << 16;
+
 /// An enum member's value: its initializer's, or one more than the member before it.
 pub(super) fn enum_member(world: &World<'_>, id: EntityId, depth: usize) -> Option<Constant> {
+    // Two members can each use a third one twice, and so on.
+    if let Some(known) = world.values.borrow().get(&id) {
+        return Some(known.clone());
+    }
     if depth > MAX_DEPTH {
         return None;
     }
+    let value = own_value(world, id, depth)?;
+    world.values.borrow_mut().insert(id, value.clone());
+    Some(value)
+}
+
+fn own_value(world: &World<'_>, id: EntityId, depth: usize) -> Option<Constant> {
     let entity = &world.entities[id];
     let &(block, node) = entity.nodes.first()?;
     if let Some(value) = node.child_by_field_name("value") {
         return evaluate(world, entity.scope, id, value, depth);
     }
     // Members of one declaration are in order, and each declaration starts at 0.
-    let mut previous = None;
-    for &sibling in &world.entities[entity.owner?].children {
-        if sibling == id {
-            break;
-        }
-        if world.entities[sibling].nodes.first().map(|(b, _)| *b) == Some(block) {
-            previous = Some(sibling);
-        }
-    }
-    match previous {
-        None => Some(Constant::Number(0.0)),
-        Some(previous) => match enum_member(world, previous, depth + 1)? {
-            Constant::Number(value) => Some(Constant::Number(value + 1.0)),
-            Constant::Text(_) => None,
-        },
+    let siblings: Vec<EntityId> = world.entities[entity.owner?]
+        .children
+        .iter()
+        .copied()
+        .filter(|&s| world.entities[s].nodes.first().map(|(b, _)| *b) == Some(block))
+        .collect();
+    let at = siblings.iter().position(|&s| s == id)?;
+    let states_value = |s: &EntityId| {
+        world.entities[*s]
+            .nodes
+            .first()
+            .is_some_and(|(_, node)| node.child_by_field_name("value").is_some())
+    };
+    let Some(last) = siblings[..at].iter().rposition(states_value) else {
+        return Some(Constant::Number(at as f64));
+    };
+    match enum_member(world, siblings[last], depth + 1)? {
+        Constant::Number(value) => Some(Constant::Number(value + (at - last) as f64)),
+        Constant::Text(_) => None,
     }
 }
 
@@ -94,7 +111,9 @@ fn evaluate(
                         Constant::Text(text) => text,
                         number => number.to_string(),
                     };
-                    return Some(Constant::Text(plain(left) + &plain(right)));
+                    let (left, right) = (plain(left), plain(right));
+                    return (left.len() + right.len() < MAX_TEXT)
+                        .then(|| Constant::Text(left + &right));
                 }
                 _ => return None,
             };

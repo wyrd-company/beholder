@@ -11,19 +11,33 @@ use super::{
 pub(super) const CONVENTIONS: &[&str] = &[
     "A new item, method or implementation can collide with a consumer's own name or make inference ambiguous. Rust does not count it as a break.",
     "The arms of an exported macro are not compared.",
-    "A change to a type that no path names is reported only where a signature names another type.",
+    "A call is judged, and not a use of the function as a value of a function pointer type.",
+    "A new implementation can conflict with one that a consumer wrote for its own type.",
 ];
 
-/// Standard library types and traits that are no alias.
+/// Whether a standard library path is the one definition of a type or a trait, and no
+/// alias or re-export of another.
 pub(super) fn is_nominal(path: &str) -> bool {
-    // `std::io::Result` and `std::fmt::Result` are aliases of one type.
-    let is_alias = path.ends_with("::Result") && path != "core::result::Result";
-    ["core::", "alloc::", "std::"]
-        .iter()
-        .any(|krate| path.starts_with(krate))
-        && !is_alias
-        && path.matches("::").count() >= 2
+    super::super::rust::is_standard_definition(path)
 }
+
+/// The standard traits whose supertraits are all in [`IMPLIED`], and that no other
+/// implementation gives a type.
+const PLAIN: &[&str] = &[
+    "core::clone::Clone",
+    "core::cmp::Eq",
+    "core::cmp::Ord",
+    "core::cmp::PartialEq",
+    "core::cmp::PartialOrd",
+    "core::default::Default",
+    "core::fmt::Debug",
+    "core::fmt::Display",
+    "core::hash::Hash",
+    "core::marker::Copy",
+    "core::marker::Send",
+    "core::marker::Sync",
+    "core::marker::Unpin",
+];
 
 /// Traits that a standard trait requires, so that a bound on it adds nothing.
 const IMPLIED: &[(&str, &[&str])] = &[
@@ -38,36 +52,92 @@ const IMPLIED: &[(&str, &[&str])] = &[
             "core::cmp::PartialOrd",
         ],
     ),
-    (
-        "core::error::Error",
-        &["core::fmt::Debug", "core::fmt::Display"],
-    ),
-    ("core::ops::deref::DerefMut", &["core::ops::deref::Deref"]),
-    ("core::ops::index::IndexMut", &["core::ops::index::Index"]),
 ];
 
-/// Standard traits that another implementation can give a type.
-const DERIVED: &[&str] = &[
-    "alloc::borrow::ToOwned",
-    "alloc::string::ToString",
-    "core::any::Any",
-    "core::borrow::Borrow",
-    "core::borrow::BorrowMut",
-    "core::convert::Into",
-    "core::convert::TryFrom",
-    "core::convert::TryInto",
-    "core::future::into_future::IntoFuture",
-    "core::iter::traits::collect::IntoIterator",
-];
+/// The trait of a bound that is one standard trait with no arguments.
+fn standard(bound: &str) -> Option<&str> {
+    let path = bound
+        .strip_prefix("@{")?
+        .split_once(':')?
+        .1
+        .strip_suffix('}')?;
+    is_nominal(path).then_some(path)
+}
+
+/// Whether some type has every bound in a list and lacks another one.
+fn is_independent(context: &Context<'_>, bound: &str, others: &[String]) -> bool {
+    let is_plain = |bound: &str| standard(bound).is_some_and(|path| PLAIN.contains(&path));
+    let others: Vec<&String> = others
+        .iter()
+        .filter(|b| !b.starts_with('?') && !b.starts_with('\''))
+        .collect();
+    if !others.iter().all(|b| is_plain(b)) {
+        return false;
+    }
+    if is_plain(bound) {
+        return !others.iter().filter_map(|b| standard(b)).any(|other| {
+            standard(bound) == Some(other)
+                || IMPLIED.iter().any(|(name, implied)| {
+                    *name == other && standard(bound).is_some_and(|b| implied.contains(&b))
+                })
+        });
+    }
+    // A trait of the crate that a consumer can see, and that no implementation gives
+    // every type.
+    context
+        .sides
+        .after
+        .by_key
+        .values()
+        .filter(|member| bound.contains(&format!(":{}}}", member.entity.path)))
+        .any(|member| is_trait(member) && !has_broad_implementation(member))
+}
+
+/// Whether a trait has an implementation for a type parameter, or for a type built
+/// from one.
+fn has_broad_implementation(member: &ApiMember) -> bool {
+    slots(member).any(|slot| {
+        slot.path.root() == "implementations"
+            && slot.path.leaf() == "self-type"
+            && matches!(&slot.value, Some(Value::Type(text)) if has_parameter(&text.0))
+    })
+}
+
+fn has_parameter(term: &super::Term) -> bool {
+    match term {
+        super::Term::Parameter { name, .. } => !name.starts_with('\''),
+        super::Term::Sequence(items) => items.iter().any(has_parameter),
+        super::Term::Set { items, .. } => items.iter().any(|item| has_parameter(&item.term)),
+        super::Term::Text(_) | super::Term::Name(_) => false,
+    }
+}
+
+/// Whether a type has an implementation that it did not have, which can give it an
+/// item that is gone.
+pub(super) fn gains_implementation(context: &Context<'_>, after: &ApiMember) -> bool {
+    let bases = |member: &ApiMember| {
+        slots(member)
+            .filter(|s| s.path.root() == "bases" && s.path.leaf() == "type")
+            .map(|s| s.path.to_string())
+            .collect::<std::collections::BTreeSet<String>>()
+    };
+    let before = context
+        .sides
+        .pairing
+        .before_of(&after.entity)
+        .and_then(|key| context.sides.before.get(key));
+    before.is_none_or(|before| !bases(after).is_subset(&bases(before)))
+}
 
 fn is_trait(member: &ApiMember) -> bool {
     text_of(member, "language-kind").as_deref() == Some("trait")
 }
 
-/// Whether other crates cannot implement a trait, because it requires one that they
-/// cannot name.
-fn is_sealed(context: &Context<'_>, owner: &ApiMember) -> bool {
-    slots(owner)
+/// Whether other crates can be unable to implement a trait, because it requires a trait
+/// that they cannot name or an item with a type that they cannot. An implementation of
+/// that trait for every type still lets them.
+fn can_be_sealed(context: &Context<'_>, owner: &ApiMember) -> bool {
+    let requires_hidden = slots(owner)
         .filter(|slot| slot.path.root() == "bases" && slot.path.leaf() == "type")
         .filter_map(|slot| match &slot.value {
             Some(Value::Type(text)) => Some(text),
@@ -76,10 +146,16 @@ fn is_sealed(context: &Context<'_>, owner: &ApiMember) -> bool {
         .flat_map(|text| text.0.names())
         .any(|name| match name {
             super::NameRef::Entity { key, .. } => {
-                key.kind != EntityKind::External && !context.sides.before.contains_key(key)
+                key.kind != EntityKind::External && context.sides.before.get(key).is_none()
             }
             super::NameRef::Unresolved(_) => true,
-        })
+        });
+    requires_hidden
+        || context
+            .sides
+            .before
+            .items(owner)
+            .any(|item| slots(item).any(|slot| slot.path.root() == "exposes"))
 }
 
 pub(super) fn added(context: &Context<'_>, parent: &ApiMember, member: &ApiMember) -> Judged {
@@ -88,10 +164,12 @@ pub(super) fn added(context: &Context<'_>, parent: &ApiMember, member: &ApiMembe
         ("trait", _) => {
             let has_default = has(member, "modifiers[provided]")
                 || (member.kind == EntityKind::TypeAlias && has(member, "type"));
-            if has_default {
+            if has_default && keeps_trait_objects(member) {
                 compatible("An implementation can use the default.")
-            } else if is_sealed(context, parent) {
-                compatible("Other crates cannot implement the trait.")
+            } else if has_default {
+                unknown("A trait object of the trait may not compile with the new item.")
+            } else if can_be_sealed(context, parent) {
+                unknown("Other crates may not be able to implement the trait.")
             } else {
                 breaking("An implementation of the trait lacks the new item.")
             }
@@ -123,13 +201,49 @@ pub(super) fn added(context: &Context<'_>, parent: &ApiMember, member: &ApiMembe
     }
 }
 
+/// Whether a trait with a new item can still be a trait object: the item is a method on
+/// a reference to `self`, with no type parameter and no `Self` or opaque type in it.
+fn keeps_trait_objects(member: &ApiMember) -> bool {
+    let is_method = matches!(
+        text_of(member, "parameters[0].mode").as_deref(),
+        Some("self-ref" | "self-mut-ref")
+    );
+    let is_plain = slots(member).all(|slot| {
+        let text = slot.value.as_ref().map(ToString::to_string);
+        let text = text.unwrap_or_default();
+        !(text.contains("Self")
+            || text.contains("impl ")
+            || text == "async"
+            || (slot.path.root() == "type-parameters" && slot.path.leaf() == "kind")
+                && text != "lifetime")
+    });
+    member.kind == EntityKind::Callable && is_method && is_plain
+}
+
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     let in_trait = context
         .owner(changed.before, Side::Before)
-        .is_some_and(|owner| is_trait(owner) && !is_sealed(context, owner));
+        .is_some_and(is_trait);
     let leaf = changed.slot.leaf();
     match changed.slot.root() {
         "hidden" => compatible("Only the documentation differs."),
+        "form" => {
+            let form = |value: Option<&Value>| value.map(ToString::to_string).unwrap_or_default();
+            // `S { }` still constructs a unit, and a private field hides the rest.
+            if form(changed.old) == "named"
+                || text_of(changed.before, "private-fields").as_deref() == Some("true")
+                || has(changed.before, "modifiers[non_exhaustive]")
+                || text_of(changed.before, "non-exhaustive").as_deref() == Some("true")
+            {
+                unknown("A consumer may not depend on how the type is written.")
+            } else {
+                breaking("The name is no value, or is constructed another way.")
+            }
+        }
+        "expanded" => unknown("An attribute macro can write the declaration in another way."),
+        "layout" => unknown("The representation of the type changed."),
+        "target-features" => unknown("A call can need other target features."),
+        "lifetime-bounds" => unknown("What can implement the trait changed."),
         "language-kind" => match (changed.old, changed.new) {
             (Some(Value::Text(old)), Some(Value::Text(new)))
                 if old.starts_with("foreign")
@@ -157,9 +271,9 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 unknown("The block that holds the item applies to other types.")
             }
         }
-        "type-parameters" => type_parameter(context, changed, in_trait),
+        "type-parameters" => type_parameter(context, changed, in_trait || is_trait(changed.before)),
         "where" => {
-            if changed.removed() && !in_trait {
+            if changed.removed() && !in_trait && changed.before.kind == EntityKind::Callable {
                 compatible("The item needs less.")
             } else {
                 unknown("A type can satisfy the new predicates without a change.")
@@ -194,8 +308,37 @@ fn type_changed(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         Distinct::Different(old, new) if old.has_parameters != new.has_parameters => {
             unknown("The type depends on a type parameter on one side only.")
         }
+        Distinct::Different(old, new) if can_be_one(&old.exact, &new.exact) => {
+            unknown("The two texts can be one type.")
+        }
         Distinct::Different(..) => breaking("The type is another one."),
     }
+}
+
+/// Whether two settled types that are written differently can be one: a default
+/// argument can be left out, and a projection stands for a type.
+fn can_be_one(old: &str, new: &str) -> bool {
+    let without_arguments = |text: &str| {
+        let mut depth = 0usize;
+        text.chars()
+            .filter(|c| {
+                match c {
+                    '<' => depth += 1,
+                    '>' => {
+                        depth = depth.saturating_sub(1);
+                        return false;
+                    }
+                    _ => {}
+                }
+                depth == 0
+            })
+            .collect::<String>()
+    };
+    let count = |text: &str| text.matches(['<', ',']).count();
+    let is_projection = |text: &str| text.contains(" as ") || text.contains(">::");
+    is_projection(old)
+        || is_projection(new)
+        || (without_arguments(old) == without_arguments(new) && count(old) != count(new))
 }
 
 /// Whether two texts are one without their lifetimes.
@@ -217,14 +360,32 @@ fn is_lifetime_only(old: &str, new: &str) -> bool {
                 out.push(c);
             }
         }
-        out.replace(", >", ">").replace("<>", "")
+        out.replace(", >", ">")
+            .replace("<>", "")
+            .replace("dyn + ", "dyn ")
+            .replace("impl + ", "impl ")
     };
     plain(old) == plain(new)
 }
 
 fn returned(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     if changed.added() || changed.removed() {
-        return breaking("One side returns nothing, and `()` is another type.");
+        // An alias can name `()`.
+        let side = if changed.added() {
+            Side::After
+        } else {
+            Side::Before
+        };
+        let settled = changed
+            .text(side)
+            .and_then(|text| context.settled(text, side));
+        return match settled {
+            None => OPEN_TYPE,
+            Some(term) if super::Written::new(&term).exact == "()" => {
+                compatible("Both sides return nothing.")
+            }
+            Some(_) => breaking("One side returns nothing, and `()` is another type."),
+        };
     }
     match context.distinct(changed) {
         Distinct::Same => compatible("Both names are one type."),
@@ -236,6 +397,8 @@ fn returned(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
                 unknown("The consumer knew only the bounds of the type that was returned.")
             } else if old.has_parameters || new.has_parameters {
                 unknown("The type depends on a type parameter.")
+            } else if can_be_one(&old.exact, &new.exact) {
+                unknown("The two texts can be one type.")
             } else {
                 breaking("The function returns another type.")
             }
@@ -267,7 +430,9 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) -> Ju
                 receiver(changed.before, &entry).as_str(),
                 receiver(changed.after, &entry).as_str(),
             ) {
-                (old, new) if old == new => compatible("Only a lifetime is written out."),
+                (old, new) if old == new => unknown(
+                    "The receiver has a lifetime that another part of the signature can use.",
+                ),
                 ("self-mut-ref", "self-ref") if !in_trait => {
                     compatible("A mutable reference serves as a shared one.")
                 }
@@ -282,7 +447,9 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) -> Ju
         }
         "type" if changed.added() || changed.removed() => {
             if receiver(changed.before, &entry) == receiver(changed.after, &entry) {
-                return compatible("Only a lifetime is written out.");
+                return unknown(
+                    "The receiver has a lifetime that another part of the signature can use.",
+                );
             }
             unknown("The receiver has another form.")
         }
@@ -296,6 +463,12 @@ fn parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) -> Ju
                     unknown("The function can accept what a caller passes.")
                 } else if old.exact.starts_with('&') && new.exact.starts_with('&') {
                     unknown("A reference can coerce to the new type.")
+                } else if new.exact.contains("dyn ") {
+                    unknown("A value can coerce to a trait object.")
+                } else if new.exact.starts_with('*') {
+                    unknown("A reference can coerce to a pointer.")
+                } else if can_be_one(&old.exact, &new.exact) {
+                    unknown("The two texts can be one type.")
                 } else {
                     breaking("A caller passes a value of another type.")
                 }
@@ -362,7 +535,7 @@ fn type_parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) 
     let part = |member: &ApiMember, name: &str| text_of(member, &format!("{entry}.{name}"));
     let is_function = changed.before.kind == EntityKind::Callable;
     if !old {
-        return if part(changed.after, "default").is_some() {
+        return if part(changed.after, "default").is_some() && !is_function {
             compatible("The type parameter has a default.")
         } else if is_function || part(changed.after, "kind").as_deref() == Some("lifetime") {
             unknown("The compiler can infer the new parameter.")
@@ -385,6 +558,50 @@ fn type_parameter(context: &Context<'_>, changed: &Changed<'_>, in_trait: bool) 
         "default" if changed.added() => compatible("The argument can be left out."),
         "default" if changed.removed() => breaking("A consumer that uses the default lacks it."),
         _ => unknown("The type parameter has another form."),
+    }
+}
+
+/// A changed supertrait.
+fn supertrait(
+    context: &Context<'_>,
+    changed: &Changed<'_>,
+    base: &super::TypeText,
+    is_new: bool,
+) -> Judged {
+    let list = |member: &ApiMember, side: Side| -> Option<Vec<String>> {
+        slots(member)
+            .filter(|s| s.path.root() == "bases" && s.path.leaf() == "type")
+            .map(|slot| match &slot.value {
+                Some(Value::Type(text)) => {
+                    Some(super::Written::new(&context.settled(text, side)?).exact)
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let side = if is_new { Side::After } else { Side::Before };
+    let bound = context
+        .settled(base, side)
+        .map(|term| super::Written::new(&term).exact);
+    let (Some(bound), Some(old), Some(new)) = (
+        bound,
+        list(changed.before, Side::Before),
+        list(changed.after, Side::After),
+    ) else {
+        return unknown("The library cannot see what the supertraits require.");
+    };
+    if is_new {
+        if can_be_sealed(context, changed.before) {
+            unknown("Other crates may not be able to implement the trait.")
+        } else if is_independent(context, &bound, &old) {
+            breaking("An implementation of the trait can lack the new supertrait.")
+        } else {
+            unknown("What implements the trait can have the new supertrait.")
+        }
+    } else if is_independent(context, &bound, &new) {
+        breaking("A consumer that uses the supertrait through the trait lacks it.")
+    } else {
+        unknown("Another supertrait can require the one that is gone.")
     }
 }
 
@@ -439,50 +656,16 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
             compatible("The item needs less.")
         };
     }
-    let standard = |bound: &str| {
-        bound
-            .strip_prefix("@{")
-            .and_then(|b| b.split_once(':'))
-            .and_then(|(_, path)| path.strip_suffix('}'))
-            .filter(|path| is_nominal(path))
-            .map(str::to_owned)
-    };
-    // A bound of another crate can require the new one already.
-    let known = old.iter().map(|b| standard(b)).collect::<Option<Vec<_>>>();
-    let Some(known) = known else {
-        return unknown("A bound that was there can require the new one.");
-    };
-    // A trait of the crate that every type implements takes nothing away.
-    let is_blanket = gained.iter().any(|bound| {
-        context.sides.after.values().any(|member| {
-            bound.contains(&format!(":{}}}", member.entity.path)) && slots(member).any(|slot| {
-                slot.path.root() == "implementations"
-                    && slot.path.leaf() == "self-type"
-                    && matches!(
-                        &slot.value,
-                        Some(Value::Type(text)) if matches!(text.0, super::Term::Parameter { .. })
-                    )
-            })
-        })
-    });
-    if is_blanket {
-        return unknown("The library implements the new bound for every type of some kind.");
+    if !lost.is_empty() {
+        return unknown("The bound that is gone can require the new one.");
     }
-    let is_new = gained.iter().any(|bound| match standard(bound) {
-        Some(path) => {
-            path != "core::marker::Sized"
-                && !known.iter().any(|k| {
-                    IMPLIED
-                        .iter()
-                        .any(|(name, implied)| name == k && implied.contains(&path.as_str()))
-                })
-        }
-        None => !bound.starts_with('\''),
-    });
-    if is_new {
+    if gained
+        .iter()
+        .any(|bound| is_independent(context, bound, &old))
+    {
         breaking("A type that a consumer uses can lack the new bound.")
     } else {
-        compatible("The bounds that were there require the new one.")
+        unknown("Every type that a consumer uses can have the new bound.")
     }
 }
 
@@ -524,37 +707,7 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         })
     };
     if is_trait(changed.before) && list == "bases" {
-        let changes_only = |added: bool| {
-            context.delta.changes.iter().any(|c| match c {
-                super::ApiChange::SlotChanged {
-                    member,
-                    slot,
-                    before,
-                    ..
-                } => {
-                    *member == changed.before.entity
-                        && slot.root() == "bases"
-                        && before.is_none() == added
-                }
-                _ => false,
-            })
-        };
-        let is_sized = base.to_string() == "@{core::marker::Sized}";
-        return if new && !old {
-            if is_sized {
-                unknown("Almost every type that implements the trait has a fixed size.")
-            } else if is_sealed(context, changed.before) {
-                compatible("Other crates cannot implement the trait.")
-            } else if changes_only(false) {
-                unknown("The trait requires other traits.")
-            } else {
-                breaking("An implementation of the trait can lack the new supertrait.")
-            }
-        } else if changes_only(true) {
-            unknown("A new supertrait can require the one that is gone.")
-        } else {
-            breaking("A consumer that uses the supertrait through the trait lacks it.")
-        };
+        return supertrait(context, changed, base, new && !old);
     }
     if !new {
         if others(changed.after) {
@@ -571,32 +724,40 @@ fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         if is_drop {
             return compatible("A consumer does not use the implementation of `Drop`.");
         }
-        let blanket = of.as_ref().is_some_and(|name| match name {
-            super::NameRef::Entity { key, .. } => {
-                DERIVED.contains(&key.path.as_str())
-                    || context
-                        .sides
-                        .pairing
-                        .after_of(key)
-                        .and_then(|key| context.sides.after.get(key))
-                        .is_some_and(|m| slots(m).any(|s| s.path.root() == "implementations"))
+        // A trait that a consumer can name, and that nothing else gives the type.
+        let is_provable = of.as_ref().is_some_and(|name| match name {
+            super::NameRef::Entity { key, .. } if key.kind == EntityKind::External => {
+                PLAIN.contains(&key.path.as_str())
             }
-            super::NameRef::Unresolved(_) => true,
+            super::NameRef::Entity { key, .. } => context
+                .sides
+                .pairing
+                .after_of(key)
+                .and_then(|key| context.sides.after.get(key))
+                .is_some_and(|member| !has_broad_implementation(member)),
+            super::NameRef::Unresolved(_) => false,
         });
-        if blanket {
-            return unknown("An implementation for every type can take its place.");
+        if !is_provable {
+            return unknown(
+                "Another implementation can give the type the trait, or no consumer can name it.",
+            );
         }
         return breaking("The type does not implement the trait.");
     }
     if !old {
-        let is_blanket = self_type
-            .as_ref()
-            .is_some_and(|t| matches!(t.0, super::Term::Parameter { .. }));
-        if is_blanket && is_sealed(context, changed.before) {
-            return compatible("Other crates cannot implement the trait.");
-        }
-        if is_blanket {
+        let self_type = self_type.as_ref().map(|t| &t.0);
+        let is_blanket = matches!(self_type, Some(super::Term::Parameter { .. }));
+        // With a bound, it can be that no type of a consumer meets it.
+        let is_bounded = slots(changed.after).any(|slot| {
+            slot.path.0.starts_with(&entry.0) && matches!(slot.path.leaf(), "bounds" | "where")
+        });
+        if is_blanket && !is_bounded && !can_be_sealed(context, changed.before) {
             return breaking("An implementation that a consumer wrote conflicts with the new one.");
+        }
+        if list == "implementations" && self_type.is_some_and(has_parameter) {
+            return unknown(
+                "An implementation that a consumer wrote can conflict with the new one.",
+            );
         }
         let is_drop = of.as_ref().is_some_and(|name| {
             matches!(name, super::NameRef::Entity { key, .. } if key.path == "core::ops::drop::Drop")

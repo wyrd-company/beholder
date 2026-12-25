@@ -74,11 +74,18 @@ impl Constant {
     }
 }
 
-const MAX_DEPTH: usize = 32;
+const MAX_DEPTH: usize = 200;
+
+/// The longest string constant to state. Doubling a string a few times makes a huge one.
+const MAX_TEXT: usize = 1 << 16;
 
 /// A constant's type and value. `None` when either depends on what the analysis does
 /// not hold or on arithmetic beyond this evaluator.
 pub(super) fn constant(world: &World<'_>, id: EntityId, depth: usize) -> Option<Constant> {
+    // Two constants can each use a third one twice, and so on.
+    if let Some(known) = world.constants.borrow().get(&id) {
+        return Some(known.clone());
+    }
     let entity = &world.entities[id];
     let place = entity.constant.as_ref().filter(|_| depth < MAX_DEPTH)?;
     let values = place.specification.child_by_field_name("value")?;
@@ -89,10 +96,12 @@ pub(super) fn constant(world: &World<'_>, id: EntityId, depth: usize) -> Option<
         depth,
     };
     let value = evaluator.value(*children(values).get(place.index)?)?;
-    match place.specification.child_by_field_name("type") {
-        Some(ty) => evaluator.convert(value, ty),
-        None => Some(value),
-    }
+    let value = match place.specification.child_by_field_name("type") {
+        Some(ty) => evaluator.convert(value, ty)?,
+        None => value,
+    };
+    world.constants.borrow_mut().insert(id, value.clone());
+    Some(value)
 }
 
 /// The value of an integer expression, such as an array length.
@@ -346,6 +355,7 @@ impl Evaluator<'_, '_> {
         };
         let value = match (left.value, right.value) {
             (Exact::Text(a), Exact::Text(b)) => match operator {
+                "+" if a.len() + b.len() > MAX_TEXT => return None,
                 "+" => Exact::Text(a + &b),
                 "==" => return boolean(a == b),
                 "!=" => return boolean(a != b),

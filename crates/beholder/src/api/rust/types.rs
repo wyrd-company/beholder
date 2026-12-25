@@ -249,9 +249,16 @@ impl<'w, 'a> Scope<'w, 'a> {
             ]),
             "dynamic_type" => Term::Sequence(vec![Term::text("dyn "), self.field(node, "trait")]),
             "bounded_type" => {
+                // The grammar reads `dyn A + B` as `(dyn A) + B`. The keyword is
+                // the whole type's.
                 let mut bounds = Vec::new();
-                self.flatten_bounds(node, &mut bounds);
-                Term::set(bounds, " + ")
+                let mut keyword = None;
+                self.flatten_bounds(node, &mut keyword, &mut bounds);
+                let bounds = Term::set(bounds, " + ");
+                match keyword {
+                    Some(keyword) => Term::Sequence(vec![Term::text(keyword), bounds]),
+                    None => bounds,
+                }
             }
             "higher_ranked_trait_bound" => {
                 self.with_lifetimes(node, |scope| scope.field(node, "type"))
@@ -298,12 +305,24 @@ impl<'w, 'a> Scope<'w, 'a> {
             .map_or_else(|| self.unreadable(node), |n| self.ty(n))
     }
 
-    fn flatten_bounds(&self, node: Node<'_>, out: &mut Vec<Term>) {
+    fn flatten_bounds(
+        &self,
+        node: Node<'_>,
+        keyword: &mut Option<&'static str>,
+        out: &mut Vec<Term>,
+    ) {
         for child in children(node) {
-            if child.kind() == "bounded_type" {
-                self.flatten_bounds(child, out);
-            } else {
-                out.push(self.ty(child));
+            match child.kind() {
+                "bounded_type" => self.flatten_bounds(child, keyword, out),
+                "dynamic_type" | "abstract_type" => {
+                    *keyword = Some(if child.kind() == "dynamic_type" {
+                        "dyn "
+                    } else {
+                        "impl "
+                    });
+                    out.push(self.with_lifetimes(child, |scope| scope.field(child, "trait")));
+                }
+                _ => out.push(self.ty(child)),
             }
         }
     }

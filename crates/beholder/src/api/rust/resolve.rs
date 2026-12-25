@@ -34,8 +34,31 @@ pub(super) const PRIMITIVES: &[&str] = &[
     "u128", "u16", "u32", "u64", "u8", "usize",
 ];
 
-/// The lookups in progress, so that an import that leads to itself ends.
-type Stack = Vec<(ModuleId, Namespace, String)>;
+/// How many lookups can wait for each other. A name that needs more stays unresolved.
+const MAX_DEPTH: usize = 128;
+
+/// One lookup, by the module that asks.
+type Lookup = (ModuleId, Namespace, String, ModuleId);
+
+/// The lookups of one question.
+#[derive(Default)]
+struct Search {
+    /// The ones in progress, so that an import that leads to itself ends.
+    active: Vec<Lookup>,
+    /// The answers. Wildcards that lead to each other reach one module on many ways,
+    /// and each way has the same answer.
+    known: BTreeMap<Lookup, Option<Target>>,
+}
+
+/// The names that a module exports.
+#[derive(Default)]
+struct Exports {
+    names: BTreeMap<String, BTreeSet<Target>>,
+    /// The names, by namespace, that a wildcard does not add.
+    explicit: BTreeSet<(Namespace, String)>,
+    /// The modules whose names a wildcard adds.
+    wildcards: Vec<ModuleId>,
+}
 
 impl World<'_> {
     /// What a path written in a module denotes.
@@ -45,7 +68,13 @@ impl World<'_> {
         path: &[String],
         namespace: Namespace,
     ) -> Option<Target> {
-        self.resolve_path(module, path, namespace, false, &mut Vec::new())
+        let key = (module, path.to_vec(), namespace);
+        if let Some(known) = self.resolved.borrow().get(&key) {
+            return known.clone();
+        }
+        let found = self.resolve_path(module, path, namespace, false, &mut Search::default());
+        self.resolved.borrow_mut().insert(key, found.clone());
+        found
     }
 
     fn resolve_path(
@@ -54,7 +83,7 @@ impl World<'_> {
         path: &[String],
         namespace: Namespace,
         import: bool,
-        stack: &mut Stack,
+        search: &mut Search,
     ) -> Option<Target> {
         let crate_index = self.modules[module].crate_index;
         let edition = self.crates[crate_index].layout.edition;
@@ -105,19 +134,33 @@ impl World<'_> {
             let root = self.entities[self.crates[crate_index].root?].module;
             let name = path.get(index)?;
             target = self
-                .in_module(root, name, at(index), module, stack)
+                .in_module(root, name, at(index), module, search)
                 .or_else(|| self.external_crate(crate_index, name));
             index += 1;
         } else if index == 0 {
-            target = self.lexical(module, &path[0], at(0), stack);
+            // An import that names a crate needs no other module's wildcards. A
+            // wildcard that adds the same name would be an error.
+            target = (import && last > 0 && !self.declares(module, &path[0]))
+                .then(|| self.external_crate(crate_index, &path[0]))
+                .flatten()
+                .or_else(|| self.lexical(module, &path[0], at(0), search));
             index = 1;
         }
 
         let mut target = target?;
         for (index, name) in path.iter().enumerate().skip(index) {
-            target = self.step(&target, name, at(index), module, stack)?;
+            target = self.step(&target, name, at(index), module, search)?;
         }
         Some(target)
+    }
+
+    /// Whether a module declares or imports a name by itself.
+    fn declares(&self, module: ModuleId, name: &str) -> bool {
+        let scope = &self.modules[module];
+        scope.imports.iter().any(|import| import.name == name)
+            || scope
+                .items
+                .contains_key(&(Namespace::Type, name.to_owned()))
     }
 
     /// A name with no path before it.
@@ -126,9 +169,9 @@ impl World<'_> {
         module: ModuleId,
         name: &str,
         namespace: Namespace,
-        stack: &mut Stack,
+        search: &mut Search,
     ) -> Option<Target> {
-        if let Some(found) = self.in_module(module, name, namespace, module, stack) {
+        if let Some(found) = self.in_module(module, name, namespace, module, search) {
             return Some(found);
         }
         let crate_index = self.modules[module].crate_index;
@@ -153,7 +196,7 @@ impl World<'_> {
     fn has_external_glob(&self, module: ModuleId) -> bool {
         self.modules[module].globs.iter().any(|glob| {
             matches!(
-                self.resolve_path(module, &glob.path, Namespace::Type, true, &mut Vec::new()),
+                self.resolve_path(module, &glob.path, Namespace::Type, true, &mut Search::default()),
                 Some(Target::External { path, .. })
                     if !standard::CRATES.contains(&path.split("::").next().unwrap_or(""))
             )
@@ -200,7 +243,7 @@ impl World<'_> {
         name: &str,
         namespace: Namespace,
         from: ModuleId,
-        stack: &mut Stack,
+        search: &mut Search,
     ) -> Option<Target> {
         match target {
             Target::External { path, .. } => {
@@ -226,7 +269,7 @@ impl World<'_> {
             Target::Entity(id) => {
                 let entity = &self.entities[*id];
                 if let Some(module) = entity.module_of_itself {
-                    return self.in_module(module, name, namespace, from, stack);
+                    return self.in_module(module, name, namespace, from, search);
                 }
                 let owner = if entity.language_kind == "type" {
                     self.aliased(*id)?
@@ -253,15 +296,19 @@ impl World<'_> {
         name: &str,
         namespace: Namespace,
         from: ModuleId,
-        stack: &mut Stack,
+        search: &mut Search,
     ) -> Option<Target> {
-        let key = (module, namespace, name.to_owned());
-        if stack.contains(&key) {
+        let key = (module, namespace, name.to_owned(), from);
+        if search.active.contains(&key) || search.active.len() > MAX_DEPTH {
             return None;
         }
-        stack.push(key);
-        let found = self.lookup(module, name, namespace, from, stack);
-        stack.pop();
+        if let Some(known) = search.known.get(&key) {
+            return known.clone();
+        }
+        search.active.push(key.clone());
+        let found = self.lookup(module, name, namespace, from, search);
+        search.active.pop();
+        search.known.insert(key, found.clone());
         found
     }
 
@@ -271,30 +318,37 @@ impl World<'_> {
         name: &str,
         namespace: Namespace,
         from: ModuleId,
-        stack: &mut Stack,
+        search: &mut Search,
     ) -> Option<Target> {
         let scope = &self.modules[module];
         if let Some(items) = scope.items.get(&(namespace, name.to_owned())) {
             return items.first().copied().map(Target::Entity);
         }
         for import in scope.imports.iter().filter(|i| i.name == name) {
-            if let Some(found) = self.imported(module, import, namespace, stack) {
+            if let Some(found) = self.imported(module, import, namespace, search) {
                 return Some(found);
             }
         }
-        for glob in &scope.globs {
-            let Some(target) = self.resolve_path(module, &glob.path, Namespace::Type, true, stack)
-            else {
+        for (index, glob) in scope.globs.iter().enumerate() {
+            let known = self.wildcards.borrow().get(&(module, index)).cloned();
+            let target = known.or_else(|| {
+                let found = self.resolve_path(module, &glob.path, Namespace::Type, true, search)?;
+                self.wildcards
+                    .borrow_mut()
+                    .insert((module, index), found.clone());
+                Some(found)
+            });
+            let Some(target) = target else {
                 continue;
             };
             match &target {
                 Target::Entity(id) => {
                     if let Some(source) = self.entities[*id].module_of_itself {
-                        let found = self.in_module(source, name, namespace, from, stack);
+                        let found = self.in_module(source, name, namespace, from, search);
                         if found.is_some() && self.is_visible(source, name, namespace, from) {
                             return found;
                         }
-                    } else if let Some(found) = self.step(&target, name, namespace, from, stack) {
+                    } else if let Some(found) = self.step(&target, name, namespace, from, search) {
                         return Some(found);
                     }
                 }
@@ -354,33 +408,82 @@ impl World<'_> {
         module: ModuleId,
         import: &Import,
         namespace: Namespace,
-        stack: &mut Stack,
+        search: &mut Search,
     ) -> Option<Target> {
-        self.resolve_path(module, &import.path, namespace, true, stack)
+        self.resolve_path(module, &import.path, namespace, true, search)
     }
 
-    /// Every name of a module with what it denotes. `exported` takes only what
-    /// other crates can name.
-    pub fn names(
-        &self,
-        module: ModuleId,
-        exported: bool,
-        open: &mut Vec<ModuleId>,
-    ) -> BTreeMap<String, BTreeSet<Target>> {
-        let mut out: BTreeMap<String, BTreeSet<Target>> = BTreeMap::new();
-        // The names, by namespace, that a wildcard does not add.
-        let mut explicit: BTreeSet<(Namespace, String)> = BTreeSet::new();
-        if open.contains(&module) {
-            return out;
+    /// Every name that a module exports to other crates, with what it denotes.
+    pub fn exported_names(&self, module: ModuleId) -> BTreeMap<String, BTreeSet<Target>> {
+        // Wildcards can lead to each other, so each module that they reach starts with
+        // its own names and takes the others' until nothing changes.
+        let mut reached: BTreeMap<ModuleId, Exports> = BTreeMap::new();
+        let mut open = vec![module];
+        while let Some(at) = open.pop() {
+            if reached.contains_key(&at) {
+                continue;
+            }
+            let exports = self.own_exports(at);
+            open.extend(&exports.wildcards);
+            reached.insert(at, exports);
         }
-        open.push(module);
+        loop {
+            let mut additions: Vec<(ModuleId, String, Target)> = Vec::new();
+            for (&at, exports) in &reached {
+                for from in &exports.wildcards {
+                    for (name, targets) in &reached[from].names {
+                        for target in targets {
+                            let hides = exports
+                                .explicit
+                                .contains(&(self.namespace(target), name.clone()));
+                            let known = exports.names.get(name).is_some_and(|t| t.contains(target));
+                            if !hides && !known {
+                                additions.push((at, name.clone(), target.clone()));
+                            }
+                        }
+                    }
+                }
+            }
+            if additions.is_empty() {
+                break;
+            }
+            for (at, name, target) in additions {
+                if let Some(exports) = reached.get_mut(&at) {
+                    exports.names.entry(name).or_default().insert(target);
+                }
+            }
+        }
+        let Some(mut exports) = reached.remove(&module) else {
+            return BTreeMap::new();
+        };
+        // A name that two wildcards give two items is an error where it is used.
+        for (name, targets) in &mut exports.names {
+            for namespace in NAMESPACES {
+                let is_wildcard = !exports.explicit.contains(&(namespace, name.clone()));
+                let count = targets
+                    .iter()
+                    .filter(|t| self.namespace(t) == namespace)
+                    .count();
+                if is_wildcard && count > 1 {
+                    targets.retain(|t| self.namespace(t) != namespace);
+                }
+            }
+        }
+        exports.names.retain(|_, targets| !targets.is_empty());
+        exports.names
+    }
+
+    /// What a module's own items, imports and wildcards of an enum export.
+    fn own_exports(&self, module: ModuleId) -> Exports {
+        let mut out = Exports::default();
         let scope = &self.modules[module];
-        let shown = |visibility: Visibility| !exported || visibility == Visibility::Public;
+        let is_public = |visibility: Visibility| visibility == Visibility::Public;
         for ((namespace, name), ids) in &scope.items {
-            explicit.insert((*namespace, name.clone()));
+            out.explicit.insert((*namespace, name.clone()));
             if let Some(&id) = ids.first() {
-                if shown(self.entities[id].visibility) {
-                    out.entry(name.clone())
+                if is_public(self.entities[id].visibility) {
+                    out.names
+                        .entry(name.clone())
                         .or_default()
                         .insert(Target::Entity(id));
                 }
@@ -390,17 +493,21 @@ impl World<'_> {
         for import in &scope.imports {
             let mut found = false;
             for namespace in NAMESPACES {
-                let Some(target) = self.imported(module, import, namespace, &mut Vec::new()) else {
+                let target = self.imported(module, import, namespace, &mut Search::default());
+                let Some(target) = target else {
                     continue;
                 };
                 found = true;
-                explicit.insert((namespace, import.name.clone()));
+                out.explicit.insert((namespace, import.name.clone()));
                 // An external path resolves in every namespace.
-                if shown(import.visibility) && self.is_importable(&target) {
-                    out.entry(import.name.clone()).or_default().insert(target);
+                if is_public(import.visibility) && self.is_importable(&target) {
+                    out.names
+                        .entry(import.name.clone())
+                        .or_default()
+                        .insert(target);
                 }
             }
-            if !found && exported && shown(import.visibility) {
+            if !found && is_public(import.visibility) {
                 self.gap(
                     owner.crate_index,
                     &owner.path,
@@ -409,34 +516,35 @@ impl World<'_> {
                 );
             }
         }
-        for glob in scope.globs.iter().filter(|g| shown(g.visibility)) {
-            let target =
-                self.resolve_path(module, &glob.path, Namespace::Type, true, &mut Vec::new());
+        for glob in scope.globs.iter().filter(|g| is_public(g.visibility)) {
+            let target = self.resolve_path(
+                module,
+                &glob.path,
+                Namespace::Type,
+                true,
+                &mut Search::default(),
+            );
             match target {
                 Some(Target::Entity(id)) => {
                     let entity = &self.entities[id];
-                    let added: Vec<(String, Target)> = match entity.module_of_itself {
-                        Some(source) => self
-                            .names(source, exported, open)
-                            .into_iter()
-                            .flat_map(|(name, targets)| {
-                                targets.into_iter().map(move |t| (name.clone(), t))
-                            })
-                            .collect(),
-                        None => entity
-                            .children
-                            .iter()
-                            .filter(|&&c| self.entities[c].kind == EntityKind::EnumMember)
-                            .map(|&c| (self.entities[c].name.clone(), Target::Entity(c)))
-                            .collect(),
-                    };
-                    for (name, target) in added {
-                        if !explicit.contains(&(self.namespace(&target), name.clone())) {
-                            out.entry(name).or_default().insert(target);
+                    if let Some(source) = entity.module_of_itself {
+                        out.wildcards.push(source);
+                        continue;
+                    }
+                    for &child in &entity.children {
+                        let child_entity = &self.entities[child];
+                        let key = (Namespace::Type, child_entity.name.clone());
+                        if child_entity.kind == EntityKind::EnumMember
+                            && !out.explicit.contains(&key)
+                        {
+                            out.names
+                                .entry(child_entity.name.clone())
+                                .or_default()
+                                .insert(Target::Entity(child));
                         }
                     }
                 }
-                Some(Target::External { path, .. }) if exported => {
+                Some(Target::External { path, .. }) => {
                     self.gap(
                         owner.crate_index,
                         &owner.path,
@@ -444,16 +552,15 @@ impl World<'_> {
                         &path,
                     );
                 }
-                None if exported => self.gap(
+                Some(Target::Primitive(_)) => {}
+                None => self.gap(
                     owner.crate_index,
                     &owner.path,
                     GapReason::UnresolvedExport,
                     &format!("{}::*", glob.path.join("::")),
                 ),
-                _ => {}
             }
         }
-        open.pop();
         out
     }
 

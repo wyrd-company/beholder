@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use tree_sitter::Node;
 
 use super::attributes::{Attributes, Meta};
-use super::resolve::Namespace;
+use super::resolve::{Namespace, Target};
+use super::types::path_segments;
+use super::values::Constant;
 use super::RustCrate;
 use crate::api::source::{child_of, children, directory, join, Source, Sources};
 use crate::api::{DistributionKey, EntityKey, EntityKind, Gap, GapReason};
@@ -93,6 +95,9 @@ pub(super) struct Crate<'a> {
     pub gaps: RefCell<Vec<Gap>>,
 }
 
+/// A path in a module, and the namespace that it is looked up in.
+type Question = (ModuleId, Vec<String>, Namespace);
+
 /// Every crate of a context.
 pub(super) struct World<'a> {
     pub crates: Vec<Crate<'a>>,
@@ -100,6 +105,18 @@ pub(super) struct World<'a> {
     pub modules: Vec<Module>,
     pub implementations: Vec<Implementation<'a>>,
     pub by_distribution: BTreeMap<DistributionKey, usize>,
+    /// The trait implementations written for each type.
+    pub bases: BTreeMap<EntityId, Vec<usize>>,
+    /// The implementations of each trait for a type parameter or for a type that the
+    /// context does not declare.
+    pub foreign: BTreeMap<EntityId, Vec<usize>>,
+    pub ids: BTreeMap<EntityKey, EntityId>,
+    /// What each path in a module denotes, once every item is known.
+    pub resolved: RefCell<BTreeMap<Question, Option<Target>>>,
+    /// The module or enum that each wildcard import names.
+    pub wildcards: RefCell<BTreeMap<(ModuleId, usize), Target>>,
+    /// The constants with a known value.
+    pub constants: RefCell<BTreeMap<EntityId, Constant>>,
     versioned: BTreeSet<String>,
 }
 
@@ -126,6 +143,12 @@ impl<'a> World<'a> {
             modules: Vec::new(),
             implementations: Vec::new(),
             by_distribution: BTreeMap::new(),
+            bases: BTreeMap::new(),
+            foreign: BTreeMap::new(),
+            ids: BTreeMap::new(),
+            resolved: RefCell::default(),
+            wildcards: RefCell::default(),
+            constants: RefCell::default(),
             versioned: versioned.clone(),
         };
         for (index, (key, layout)) in crates.iter().enumerate() {
@@ -143,6 +166,14 @@ impl<'a> World<'a> {
             world.read_crate(sources, index);
         }
         world.attach_implementations();
+        // Implementations give a type items, so an earlier answer can be incomplete.
+        world.resolved.borrow_mut().clear();
+        world.constants.borrow_mut().clear();
+        world.index_implementations();
+        world.ids = (0..world.entities.len())
+            .rev()
+            .map(|id| (world.key(id), id))
+            .collect();
         world
     }
 
@@ -245,10 +276,17 @@ impl<'a> World<'a> {
         let crate_index = self.modules[module].crate_index;
         let named = node.child_by_field_name("name");
         let name = named.map(|n| identifier(source.text_of(n)));
-        if named.is_some() {
+        if !matches!(node.kind(), "use_declaration" | "extern_crate_declaration") {
             for path in attributes.macros().map(str::to_owned).collect::<Vec<_>>() {
                 self.gap(crate_index, owner, GapReason::Expansion, &path);
             }
+        }
+        // A body can hold implementations: a function's, a method's or a constant's.
+        if matches!(
+            node.kind(),
+            "function_item" | "impl_item" | "trait_item" | "const_item" | "static_item"
+        ) {
+            self.read_bodies(module, source, node);
         }
         let item = |kind, language_kind| Declaration {
             source,
@@ -268,7 +306,6 @@ impl<'a> World<'a> {
                 }
                 let id = self.item(module, item(EntityKind::Callable, "fn"));
                 self.name(module, Namespace::Value, id);
-                self.read_body(module, source, node);
             }
             "struct_item" | "union_item" => {
                 let kind = if node.kind() == "union_item" {
@@ -310,6 +347,14 @@ impl<'a> World<'a> {
                 self.name(module, Namespace::Value, id);
             }
             "foreign_mod_item" => {
+                let rewriting: Vec<Meta> = attributes
+                    .macros()
+                    .map(|path| Meta {
+                        path: path.to_owned(),
+                        arguments: Vec::new(),
+                        value: None,
+                    })
+                    .collect();
                 let cfg = &self.crates[crate_index].layout.cfg;
                 let Some(body) = node.child_by_field_name("body") else {
                     return;
@@ -329,6 +374,9 @@ impl<'a> World<'a> {
                         }
                         _ => continue,
                     };
+                    // A macro on the block can rewrite what is in it.
+                    let mut attributes = attributes;
+                    attributes.0.extend(rewriting.iter().cloned());
                     let id = self.item(
                         module,
                         Declaration {
@@ -665,26 +713,30 @@ impl<'a> World<'a> {
         }
     }
 
-    /// Finds the implementations in a function's body. One for a type or a trait of
+    /// Finds the implementations in an item's bodies. One for a type or a trait of
     /// the module holds outside the body too.
-    fn read_body(&mut self, module: ModuleId, source: &'a Source<'a>, function: Node<'a>) {
-        let Some(body) = function.child_by_field_name("body") else {
-            return;
-        };
-        if !source.text_of(body).contains("impl") {
+    fn read_bodies(&mut self, module: ModuleId, source: &'a Source<'a>, item: Node<'a>) {
+        if !source.text_of(item).contains("impl") {
             return;
         }
         let mut found = Vec::new();
         let mut declared = BTreeSet::new();
-        let mut open = vec![body];
-        while let Some(node) = open.pop() {
+        // Each node with whether a block holds it.
+        let mut open: Vec<(Node<'a>, bool)> =
+            children(item).into_iter().map(|n| (n, false)).collect();
+        while let Some((node, inside)) = open.pop() {
             match node.kind() {
-                "impl_item" => found.push(node),
-                "struct_item" | "enum_item" | "union_item" | "trait_item" | "type_item" => {
+                "impl_item" if inside => found.push(node),
+                "struct_item" | "enum_item" | "union_item" | "trait_item" | "type_item"
+                    if inside =>
+                {
                     let name = node.child_by_field_name("name");
                     declared.extend(name.map(|n| identifier(source.text_of(n))));
                 }
-                _ => open.extend(children(node)),
+                kind => {
+                    let inside = inside || kind == "block";
+                    open.extend(children(node).into_iter().map(|n| (n, inside)));
+                }
             }
         }
         found.sort_by_key(Node::start_byte);
@@ -703,6 +755,27 @@ impl<'a> World<'a> {
                     node,
                     implemented: None,
                 });
+            }
+        }
+    }
+
+    fn index_implementations(&mut self) {
+        for (index, block) in self.implementations.iter().enumerate() {
+            let Some(implemented) = block.node.child_by_field_name("trait") else {
+                continue;
+            };
+            if let Some(id) = block.implemented {
+                self.bases.entry(id).or_default().push(index);
+                continue;
+            }
+            let head = implemented
+                .child_by_field_name("type")
+                .filter(|_| implemented.kind() == "generic_type")
+                .unwrap_or(implemented);
+            let target = path_segments(block.source, head)
+                .and_then(|path| self.resolve(block.module, &path, Namespace::Type));
+            if let Some(Target::Entity(id)) = target {
+                self.foreign.entry(id).or_default().push(index);
             }
         }
     }

@@ -35,7 +35,7 @@ impl fmt::Display for Constant {
     }
 }
 
-const MAX_DEPTH: usize = 32;
+const MAX_DEPTH: usize = 200;
 
 /// The value of a constant item.
 pub(super) fn constant(world: &World<'_>, id: EntityId) -> Option<String> {
@@ -46,6 +46,10 @@ fn item(world: &World<'_>, id: EntityId, depth: usize) -> Option<Constant> {
     let entity = &world.entities[id];
     if entity.kind != EntityKind::Constant || depth > MAX_DEPTH {
         return None;
+    }
+    // Two constants can each use a third one twice, and so on.
+    if let Some(known) = world.constants.borrow().get(&id) {
+        return Some(known.clone());
     }
     let source = entity.source?;
     let node = entity.node?;
@@ -63,7 +67,9 @@ fn item(world: &World<'_>, id: EntityId, depth: usize) -> Option<Constant> {
     }
     .value(node.child_by_field_name("value")?, ty.as_deref())?;
     // An overflow is a compile error in the source, or a rule not modelled here.
-    in_range(value, ty.as_deref()?)
+    let value = in_range(value, ty.as_deref()?)?;
+    world.constants.borrow_mut().insert(id, value.clone());
+    Some(value)
 }
 
 /// The value of an expression.

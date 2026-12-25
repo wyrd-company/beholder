@@ -156,13 +156,18 @@ pub fn rust_target_cfg(triple: &str) -> BTreeSet<String> {
     out
 }
 
+/// Whether a standard library path is the one definition of a type or a trait.
+pub(super) fn is_standard_definition(path: &str) -> bool {
+    standard::is_definition(path)
+}
+
 pub(super) fn extract(
     sources: &Sources<'_>,
     crates: &[(DistributionKey, &RustCrate)],
     versioned: &BTreeSet<String>,
 ) -> Vec<DistributionApi> {
     let world = World::build(sources, crates, versioned);
-    crates
+    let mut out: Vec<DistributionApi> = crates
         .iter()
         .enumerate()
         .map(|(index, (key, _))| DistributionApi {
@@ -176,7 +181,19 @@ pub(super) fn extract(
                 gaps
             },
         })
-        .collect()
+        .collect();
+    super::expose(&mut out, &|key| {
+        let &id = world.ids.get(key)?;
+        let mut parts = vec![(String::new(), signature::of(&world, id))];
+        for &child in &world.entities[id].children {
+            let entity = &world.entities[child];
+            if entity.is_exported() {
+                parts.push((entity.name.clone(), signature::of(&world, child)));
+            }
+        }
+        Some(parts)
+    });
+    out
 }
 
 /// Every entity a downstream crate can name, with its paths.
@@ -190,6 +207,8 @@ fn members(world: &World<'_>, crate_index: usize) -> Vec<ApiMember> {
         crate_index,
         paths: BTreeMap::new(),
         external: BTreeMap::new(),
+        count: 0,
+        exports: BTreeMap::new(),
     };
     if krate.layout.proc_macro {
         // A procedural macro crate exports its macros and nothing else.
@@ -201,6 +220,15 @@ fn members(world: &World<'_>, crate_index: usize) -> Vec<ApiMember> {
         }
     } else {
         walk.module(root, &krate.layout.name, &mut Vec::new());
+    }
+
+    if walk.count > MAX_PATHS {
+        world.gap(
+            crate_index,
+            &krate.layout.name,
+            super::GapReason::TooManyPaths,
+            &format!("more than {MAX_PATHS}"),
+        );
     }
 
     let mut members: Vec<ApiMember> = walk
@@ -246,23 +274,29 @@ fn members(world: &World<'_>, crate_index: usize) -> Vec<ApiMember> {
     members
 }
 
+use super::MAX_PATHS;
+
 /// The walk from the crate root through the names a downstream crate can use.
 struct Walk<'w, 'a> {
     world: &'w World<'a>,
     crate_index: usize,
     paths: BTreeMap<EntityId, BTreeSet<String>>,
     external: BTreeMap<super::EntityKey, BTreeSet<String>>,
+    /// How many paths the walk has found.
+    count: usize,
+    exports: BTreeMap<usize, Vec<(String, Target)>>,
 }
 
 impl Walk<'_, '_> {
     fn add(&mut self, id: EntityId, path: &str) {
+        self.count += 1;
         self.paths.entry(id).or_default().insert(path.to_owned());
     }
 
     /// Adds a module and what it exports. `open` holds the modules the path has
     /// passed, so that a cycle of re-exports ends.
     fn module(&mut self, id: EntityId, path: &str, open: &mut Vec<EntityId>) {
-        if open.contains(&id) {
+        if open.contains(&id) || self.count > MAX_PATHS {
             return;
         }
         self.add(id, path);
@@ -270,7 +304,12 @@ impl Walk<'_, '_> {
             return;
         };
         open.push(id);
-        for (name, target) in self.world.exports(module) {
+        let exports = self
+            .exports
+            .entry(module)
+            .or_insert_with(|| self.world.exports(module))
+            .clone();
+        for (name, target) in exports {
             self.target(target, &format!("{path}::{name}"), open);
         }
         open.pop();
@@ -327,7 +366,7 @@ impl World<'_> {
     /// The names a module exports to other crates, each with what it denotes.
     fn exports(&self, module: usize) -> Vec<(String, Target)> {
         let mut out = Vec::new();
-        for (name, targets) in self.names(module, true, &mut Vec::new()) {
+        for (name, targets) in self.exported_names(module) {
             for target in targets {
                 out.push((name.clone(), target));
             }

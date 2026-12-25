@@ -267,3 +267,18 @@ func (Square) name() string { return \"\" }
     assert_eq!(slot(&snapshot, "m.Circle", base), "@{example.com/m.Shape}");
     assert_eq!(slot(&snapshot, "m.Square", base), "none");
 }
+
+#[test]
+fn a_constant_that_many_ways_lead_to_is_followed_once() {
+    let numbers: String = (1..60)
+        .map(|n| format!("const a{n} = a{0} + a{0}\n", n - 1))
+        .collect();
+    let texts: String = (1..60)
+        .map(|n| format!("const s{n} = s{0} + s{0}\n", n - 1))
+        .collect();
+    let snapshot = module(&format!(
+        "package m\nconst a0 = 1\n{numbers}const s0 = \"x\"\n{texts}const Few = a20\nconst Long = s59\n"
+    ));
+    assert_eq!(slot(&snapshot, "m.Few", "value"), "1048576");
+    assert_eq!(slot(&snapshot, "m.Long", "value"), "?");
+}

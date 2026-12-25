@@ -12,8 +12,10 @@
 //!
 //! The library takes a context's configuration from its caller, so the adapter binds
 //! it: from the project's manifests, and from the dataset's contexts and units for what a build
-//! command decides. Those are inputs to the library and no result of it. No entity, reference,
-//! membership or signature of the dataset reaches the library.
+//! command decides. Those are inputs to the library and no result of it. A TypeScript
+//! package's entry modules come from the dataset's `typescript:entry` facts, because
+//! module resolution selects them. No other entity, and no reference, membership or
+//! signature of the dataset reaches the library.
 
 use std::collections::{BTreeMap, BTreeSet};
 

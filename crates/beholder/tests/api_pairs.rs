@@ -9,7 +9,8 @@ use std::collections::BTreeMap;
 
 use beholder::api::{
     assess, compare, snapshot, ApiChange, ApiDelta, ApiSnapshot, ContextSpec, DistributionKey,
-    DistributionSpec, Edition, GoModule, Layout, Outcome, RustCrate, TypeScriptPackage, Verdict,
+    DistributionSpec, Edition, GoModule, Layout, Limit, Outcome, RustCrate, TypeScriptPackage,
+    Verdict,
 };
 use beholder::walk::SourceFile;
 use serde::Deserialize;
@@ -27,6 +28,10 @@ struct Pair {
     after: String,
     /// Whether the change breaks the consumer.
     breaks: bool,
+    /// Whether the ecosystem does not count such a break, as a `Limit::Convention`
+    /// says.
+    #[serde(default)]
+    convention: bool,
     /// Whether the library proves a break.
     verdict: Option<Outcome>,
     /// Whether the signature contract states a different fact, with a source for
@@ -146,8 +151,16 @@ fn compare_reports_what_changed() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
 }
 
+/// Every Rust type has an unknown `auto-traits` slot, and no pair but the ones about
+/// auto traits may count on it.
+fn is_expected_limit(pair: &Pair, change: &ApiChange) -> bool {
+    let is_about_auto_traits = pair.compare.is_some();
+    matches!(change, ApiChange::SlotUnknown { slot, .. } if slot.root() == "auto-traits")
+        && !is_about_auto_traits
+}
+
 /// The library says "breaking" only for a change that breaks the consumer, and a
-/// comparison that it decides in full only for one that does not.
+/// comparison that it decides in full, with no gap, only for one that does not.
 #[test]
 fn a_verdict_agrees_with_the_consumer() {
     let pairs: Pairs = toml::from_str(include_str!("fixtures/api-pairs.toml")).unwrap();
@@ -166,10 +179,15 @@ fn a_verdict_agrees_with_the_consumer() {
         let undecided = distribution
             .judgements
             .iter()
-            .any(|j| j.verdict == Verdict::Unknown);
+            .any(|j| j.verdict == Verdict::Unknown && !is_expected_limit(pair, &j.change));
         let is_known_break = distribution.outcome == Outcome::KnownBreak;
         let false_break = is_known_break && !pair.breaks;
-        let false_clear = !is_known_break && !undecided && pair.breaks;
+        let has_gap = distribution
+            .limits
+            .iter()
+            .any(|limit| matches!(limit, Limit::Gap { .. }));
+        let false_clear =
+            !is_known_break && !undecided && !has_gap && pair.breaks && !pair.convention;
         if false_break || false_clear || pair.verdict != Some(distribution.outcome) {
             let judgements: Vec<String> = distribution
                 .judgements

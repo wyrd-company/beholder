@@ -90,6 +90,8 @@ pub struct DistributionAssessment {
 pub struct Assessment {
     pub delta: ApiDelta,
     pub distributions: Vec<DistributionAssessment>,
+    /// Why there is nothing to judge, when the snapshots are of different contexts.
+    pub limits: Vec<Limit>,
 }
 
 impl Assessment {
@@ -108,17 +110,25 @@ pub fn assess(before: &ApiSnapshot, after: &ApiSnapshot) -> Assessment {
     let pairing = Pairing::new(before, after);
     let sides = Sides {
         pairing: &pairing,
-        before: index(before),
-        after: index(after),
+        before: Index::new(before),
+        after: Index::new(after),
     };
     let distributions = delta
         .distributions
         .iter()
         .map(|d| distribution(&sides, d))
         .collect();
+    let limits = if delta.unpaired_contexts.is_empty() {
+        Vec::new()
+    } else {
+        vec![Limit::NotCompared {
+            reason: "The snapshots are of two contexts.".to_owned(),
+        }]
+    };
     Assessment {
         distributions,
         delta,
+        limits,
     }
 }
 
@@ -143,6 +153,9 @@ fn distribution(sides: &Sides<'_>, delta: &DistributionDelta) -> DistributionAss
             let (verdict, reason) = match context.judge(change) {
                 (Verdict::Breaking, _) if context.is_hidden(change) => {
                     unknown("The documentation hides the item, which says that it is not public.")
+                }
+                (Verdict::Breaking, _) if context.can_be_rewritten(change) => {
+                    unknown("An attribute macro can write the declaration in another way.")
                 }
                 judged => judged,
             };
@@ -229,8 +242,72 @@ const OPEN_TYPE: Judged =
 
 struct Sides<'s> {
     pairing: &'s Pairing<'s>,
-    before: BTreeMap<&'s EntityKey, &'s ApiMember>,
-    after: BTreeMap<&'s EntityKey, &'s ApiMember>,
+    before: Index<'s>,
+    after: Index<'s>,
+}
+
+/// A snapshot's members by what the rules look them up by.
+struct Index<'s> {
+    by_key: BTreeMap<&'s EntityKey, &'s ApiMember>,
+    by_path: BTreeMap<&'s str, Vec<&'s ApiMember>>,
+    /// By distribution and canonical path.
+    by_entity: BTreeMap<(&'s str, &'s str), Vec<&'s ApiMember>>,
+}
+
+impl<'s> Index<'s> {
+    fn new(snapshot: &'s ApiSnapshot) -> Self {
+        let mut out = Self {
+            by_key: index(snapshot),
+            by_path: BTreeMap::new(),
+            by_entity: BTreeMap::new(),
+        };
+        for &member in out.by_key.values() {
+            let key = (
+                member.entity.distribution.as_str(),
+                member.entity.path.as_str(),
+            );
+            out.by_entity.entry(key).or_default().push(member);
+        }
+        for member in snapshot.distributions.iter().flat_map(|d| &d.members) {
+            for path in &member.paths {
+                out.by_path.entry(path).or_default().push(member);
+            }
+        }
+        out
+    }
+
+    fn get(&self, key: &EntityKey) -> Option<&'s ApiMember> {
+        self.by_key.get(key).copied()
+    }
+
+    /// The members with a consumer path.
+    fn at(&self, path: &str) -> &[&'s ApiMember] {
+        self.by_path.get(path).map_or(&[], Vec::as_slice)
+    }
+
+    /// The items that a member holds, by their canonical paths in Rust.
+    fn items(&self, member: &'s ApiMember) -> impl Iterator<Item = &'s ApiMember> + '_ {
+        let distribution = member.entity.distribution.as_str();
+        let prefix = format!("{}::", member.entity.path);
+        self.by_entity
+            .range((distribution, member.entity.path.as_str())..)
+            .skip(1)
+            .take_while(move |((of, path), _)| *of == distribution && path.starts_with(&prefix))
+            .flat_map(|(_, members)| members.iter().copied())
+    }
+
+    /// The member that holds another one, by its canonical path.
+    fn holder(&self, member: &ApiMember, language: &str) -> Option<&'s ApiMember> {
+        let separator = if language == "rust" { "::" } else { "." };
+        let (path, _) = member.entity.path.rsplit_once(separator)?;
+        let key = (member.entity.distribution.as_str(), path);
+        self.by_entity.get(&key)?.iter().copied().find(|m| {
+            matches!(
+                m.kind,
+                EntityKind::Type | EntityKind::EnumMember | EntityKind::Module
+            )
+        })
+    }
 }
 
 /// What the rules of a language read.
@@ -314,14 +391,12 @@ impl<'c> Context<'c> {
             | ApiChange::PathRemoved { member, .. }
             | ApiChange::AccessChanged { member, .. }
             | ApiChange::SlotChanged { member, .. }
-            | ApiChange::SlotUnknown { member, .. } => self.sides.before.get(member).copied(),
+            | ApiChange::SlotUnknown { member, .. } => self.sides.before.get(member),
         };
         let is_in_hidden_module = |path: &String| {
             ancestors(path).any(|ancestor| {
-                self.sides
-                    .before
-                    .values()
-                    .any(|m| has(m, "hidden") && m.paths.iter().any(|p| p == ancestor))
+                let at = self.sides.before.at(ancestor);
+                at.iter().any(|m| has(m, "hidden"))
             })
         };
         match change {
@@ -329,6 +404,24 @@ impl<'c> Context<'c> {
             _ => member.is_some_and(|member| {
                 has(member, "hidden") || member.paths.iter().all(is_in_hidden_module)
             }),
+        }
+    }
+
+    /// Whether a macro has the last word on the declaration that a change is about.
+    fn can_be_rewritten(&self, change: &ApiChange) -> bool {
+        let is_expanded = |member: Option<&ApiMember>| member.is_some_and(|m| has(m, "expanded"));
+        match change {
+            ApiChange::SlotChanged { member, .. } => {
+                let after = self.sides.pairing.after_of(member);
+                let after = after.and_then(|key| self.sides.after.get(key));
+                is_expanded(self.sides.before.get(member)) || is_expanded(after)
+            }
+            ApiChange::MemberAdded { member } => {
+                is_expanded(Some(member)) || is_expanded(self.owner(member, Side::After))
+            }
+            ApiChange::MemberRemoved { member } => is_expanded(Some(member)),
+            ApiChange::PathRemoved { member, .. } => is_expanded(self.sides.before.get(member)),
+            _ => false,
         }
     }
 
@@ -352,6 +445,8 @@ impl<'c> Context<'c> {
             ApiChange::AccessChanged { before, .. } => {
                 if *before == Access::All {
                     breaking("Only a derived type can use the member now.")
+                } else if self.delta.language == "typescript" {
+                    unknown("A subclass that overrides the member must open it too.")
                 } else {
                     compatible("Every consumer can use the member now.")
                 }
@@ -390,6 +485,9 @@ impl<'c> Context<'c> {
                     new: after.as_ref(),
                 };
                 match self.delta.language.as_str() {
+                    _ if slot.root() == "exposes" => unknown(
+                        "A declaration that the signature exposes and that no path names changed.",
+                    ),
                     _ if slot.root() == "alternatives" => {
                         unknown("Another declaration of the name can serve the consumer.")
                     }
@@ -414,28 +512,36 @@ impl<'c> Context<'c> {
                     | EntityKind::Macro
             )
         };
-        let replaced = self.sides.after.values().any(|other| {
-            other.paths.iter().any(|p| p == path)
-                && (is_name(other.kind) == is_name(member.kind)
-                    || other.kind == EntityKind::External
-                    || member.kind == EntityKind::External)
+        let replaced = self.sides.after.at(path).iter().any(|other| {
+            is_name(other.kind) == is_name(member.kind)
+                || other.kind == EntityKind::External
+                || member.kind == EntityKind::External
         });
         if replaced {
             return unknown("Another kind of declaration has the path now.");
         }
         // Whatever still has the longest part of the path is what would hold the
         // member. A gap there can hide it.
-        let container = ancestors(path).find_map(|ancestor| {
-            self.sides
-                .after
-                .values()
-                .find(|m| m.paths.iter().any(|p| p == ancestor))
-        });
+        let container =
+            ancestors(path).find_map(|ancestor| self.sides.after.at(ancestor).first().copied());
         let is_indirect = container.is_some_and(|container| {
             matches!(container.kind, EntityKind::TypeAlias | EntityKind::External)
         });
         if is_indirect {
             return unknown("What holds the member is another name for a type that can have it.");
+        }
+        // The type can have the item from somewhere else now.
+        let is_inherited = container.is_some_and(|container| {
+            container.kind == EntityKind::Type
+                && match self.delta.language.as_str() {
+                    "rust" => rust::gains_implementation(self, container),
+                    "go" => text_of(container, "underlying")
+                        .is_some_and(|text| text.starts_with("interface") && text.contains('@')),
+                    _ => slots(container).any(|slot| slot.path.root() == "bases"),
+                }
+        });
+        if is_inherited {
+            return unknown("The type can have the item from a trait, an interface or a base.");
         }
         let hidden = match container {
             Some(container) => {
@@ -473,37 +579,22 @@ impl<'c> Context<'c> {
 
     /// The type that a new member is part of, as the snapshot before has it.
     fn parent(&self, member: &ApiMember) -> Option<&'c ApiMember> {
-        let separator = if self.delta.language == "rust" {
-            "::"
-        } else {
-            "."
-        };
-        let (path, _) = member.entity.path.rsplit_once(separator)?;
-        let (_, after) = self.sides.after.iter().find(|(key, _)| {
-            key.path == path
-                && key.distribution == member.entity.distribution
-                && matches!(key.kind, EntityKind::Type | EntityKind::EnumMember)
-        })?;
-        let before = self.sides.pairing.before_of(&after.entity)?;
-        self.sides.before.get(before).copied()
+        let after = self.sides.after.holder(member, &self.delta.language)?;
+        self.sides
+            .before
+            .get(self.sides.pairing.before_of(&after.entity)?)
     }
 
     /// The member that holds another one, on either side.
     fn owner(&self, member: &ApiMember, side: Side) -> Option<&'c ApiMember> {
-        let separator = if self.delta.language == "rust" {
-            "::"
-        } else {
-            "."
-        };
-        let (path, _) = member.entity.path.rsplit_once(separator)?;
-        let members = match side {
+        self.side(side).holder(member, &self.delta.language)
+    }
+
+    fn side(&self, side: Side) -> &'c Index<'c> {
+        match side {
             Side::Before => &self.sides.before,
             Side::After => &self.sides.after,
-        };
-        members
-            .iter()
-            .find(|(key, _)| key.path == path && key.distribution == member.entity.distribution)
-            .map(|(_, member)| *member)
+        }
     }
 
     /// A type's text with its aliases replaced by what they name, in the terms of
@@ -538,11 +629,7 @@ impl<'c> Context<'c> {
                         return nominal.then(|| term.clone());
                     }
                     EntityKind::TypeAlias => {
-                        let members = match side {
-                            Side::Before => &self.sides.before,
-                            Side::After => &self.sides.after,
-                        };
-                        let alias = members.get(key)?;
+                        let alias = self.side(side).get(key)?;
                         // A generic alias needs its arguments, and an associated
                         // type its implementation.
                         if slots(alias).any(|s| {
@@ -558,29 +645,27 @@ impl<'c> Context<'c> {
                         self.expand(&ty.0, side, depth + 1)?
                     }
                     _ => {
-                        let members = match side {
-                            Side::Before => &self.sides.before,
-                            Side::After => &self.sides.after,
-                        };
-                        // A consumer cannot name a constant that is no member, so
-                        // only its value counts.
-                        if key.kind == EntityKind::Constant && !members.contains_key(key) {
+                        // Only the value of a constant counts in a type.
+                        if key.kind == EntityKind::Constant {
                             return Some(Term::Text(value.clone()?));
                         }
                         // A consumer cannot name the type, and what it can do with a
                         // value of it is not stated.
-                        if matches!(key.kind, EntityKind::Type) && !members.contains_key(key) {
+                        let member = self.side(side).get(key);
+                        if key.kind == EntityKind::Type && member.is_none() {
                             return None;
                         }
                         // A type that another name replaced can still be that one.
                         let is_replaced = side == Side::Before
                             && self.sides.pairing.after_of(key).is_none()
-                            && members.get(key).is_some_and(|member| {
-                                self.sides.after.values().any(|other| {
-                                    matches!(
-                                        other.kind,
-                                        EntityKind::TypeAlias | EntityKind::External
-                                    ) && other.paths.iter().any(|p| member.paths.contains(p))
+                            && member.is_some_and(|member| {
+                                member.paths.iter().any(|path| {
+                                    self.sides.after.at(path).iter().any(|other| {
+                                        matches!(
+                                            other.kind,
+                                            EntityKind::TypeAlias | EntityKind::External
+                                        )
+                                    })
                                 })
                             });
                         if is_replaced {

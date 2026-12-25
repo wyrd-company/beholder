@@ -37,7 +37,7 @@ Open a pull request targeting the branch you started from. Describe why the chan
 
 ## Checking a change
 
-Run the main CI gate locally before pushing (the cross-platform Rust 1.90 matrix and optional semantic-oracle corpus submodule run in separate CI jobs):
+Run the main CI gate locally before pushing (the cross-platform Rust 1.90 matrix, the API change pairs and the optional semantic-oracle corpus submodule run in separate CI jobs):
 
 ```sh
 task check

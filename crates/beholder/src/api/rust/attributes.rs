@@ -1,6 +1,7 @@
 //! Attributes: conditional compilation, derives and the few that change an API.
 
 use std::collections::BTreeSet;
+use std::fmt;
 
 /// One parsed attribute, such as `cfg(all(unix, feature = "x"))`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -8,6 +9,20 @@ pub(super) struct Meta {
     pub path: String,
     pub arguments: Vec<Meta>,
     pub value: Option<String>,
+}
+
+impl fmt::Display for Meta {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.path)?;
+        if let Some(value) = &self.value {
+            write!(f, " = \"{value}\"")?;
+        }
+        if !self.arguments.is_empty() {
+            let arguments: Vec<String> = self.arguments.iter().map(ToString::to_string).collect();
+            write!(f, "({})", arguments.join(", "))?;
+        }
+        Ok(())
+    }
 }
 
 impl Meta {

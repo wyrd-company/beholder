@@ -7,6 +7,7 @@
 mod constants;
 mod types;
 
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
 use tree_sitter::Node;
@@ -139,7 +140,7 @@ struct Module<'a> {
     layout: &'a GoModule,
     distribution: String,
     version: Option<String>,
-    gaps: std::cell::RefCell<Vec<Gap>>,
+    gaps: RefCell<Vec<Gap>>,
 }
 
 struct World<'a> {
@@ -150,6 +151,21 @@ struct World<'a> {
     /// Packages by import path.
     by_path: BTreeMap<String, PackageId>,
     versioned: &'a BTreeSet<String>,
+    ids: BTreeMap<EntityKey, EntityId>,
+    /// The constants with a known value.
+    constants: RefCell<BTreeMap<EntityId, constants::Constant>>,
+    interfaces: OnceCell<Interfaces>,
+}
+
+/// The interfaces of a context that a type can implement.
+#[derive(Default)]
+struct Interfaces {
+    all: Vec<(EntityId, Methods)>,
+    /// Indexes into `all` by the first method that an interface needs, so that a type
+    /// is held only against interfaces that share a method with it.
+    by_method: BTreeMap<String, Vec<usize>>,
+    /// The interfaces that need no method.
+    empty: Vec<usize>,
 }
 
 pub(super) fn extract(
@@ -158,7 +174,7 @@ pub(super) fn extract(
     versioned: &BTreeSet<String>,
 ) -> Vec<DistributionApi> {
     let world = World::build(sources, modules, versioned);
-    modules
+    let mut out: Vec<DistributionApi> = modules
         .iter()
         .enumerate()
         .map(|(index, (key, _))| {
@@ -173,7 +189,23 @@ pub(super) fn extract(
                 gaps,
             }
         })
-        .collect()
+        .collect();
+    super::expose(&mut out, &|key| {
+        let &id = world.ids.get(key)?;
+        let entity = &world.entities[id];
+        let promoted = world.promoted(id);
+        let mut parts = vec![(String::new(), world.signature(id))];
+        parts.extend(
+            entity
+                .children
+                .iter()
+                .chain(&promoted)
+                .filter(|&&c| is_exported(&world.entities[c].name))
+                .map(|&c| (world.entities[c].name.clone(), world.signature(c))),
+        );
+        Some(parts)
+    });
+    out
 }
 
 pub(super) fn is_exported(name: &str) -> bool {
@@ -201,7 +233,7 @@ impl<'a> World<'a> {
                         .contains(&key.name)
                         .then(|| key.version.clone())
                         .flatten(),
-                    gaps: std::cell::RefCell::default(),
+                    gaps: RefCell::default(),
                 })
                 .collect(),
             packages: Vec::new(),
@@ -209,6 +241,9 @@ impl<'a> World<'a> {
             entities: Vec::new(),
             by_path: BTreeMap::new(),
             versioned,
+            ids: BTreeMap::new(),
+            constants: RefCell::default(),
+            interfaces: OnceCell::new(),
         };
         let mut found = Vec::new();
         for index in 0..modules.len() {
@@ -230,6 +265,10 @@ impl<'a> World<'a> {
             world.read_functions(package, file);
         }
         world.name_imports();
+        world.ids = (0..world.entities.len())
+            .rev()
+            .map(|id| (world.key(id), id))
+            .collect();
         world
     }
 
@@ -656,7 +695,15 @@ impl<'a> World<'a> {
                 kind: EntityKind::Module,
                 paths: vec![package.path.clone()],
                 access: Access::All,
-                signatures: Vec::new(),
+                signatures: vec![{
+                    let mut signature = Signature::default();
+                    signature.text(
+                        SlotPath::part("package-name"),
+                        SlotClass::Library,
+                        package.name.clone(),
+                    );
+                    signature
+                }],
             });
             for (&id, entity) in package
                 .names
@@ -1071,13 +1118,20 @@ impl<'a> World<'a> {
             return;
         }
         let methods = self.methods(id);
-        for (other, interface) in self.entities.iter().enumerate() {
-            if interface.language_kind != "interface" {
-                continue;
-            }
-            let Some(needed) = self.interface_methods(other, 0) else {
-                continue;
-            };
+        let interfaces = self.interfaces();
+        let mut candidates: Vec<usize> = methods
+            .methods
+            .keys()
+            .filter_map(|name| interfaces.by_method.get(name))
+            .flatten()
+            .chain(&interfaces.empty)
+            .copied()
+            .collect();
+        candidates.sort_unstable();
+        for candidate in candidates {
+            let (other, needed) = &interfaces.all[candidate];
+            let other = *other;
+            let interface = &self.entities[other];
             let same_package = interface.package == entity.package;
             let has = |name: &str| {
                 methods
@@ -1109,6 +1163,27 @@ impl<'a> World<'a> {
                 out.typed(path(&term), SlotClass::DeclaredType, term.clone());
             }
         }
+    }
+
+    fn interfaces(&self) -> &Interfaces {
+        self.interfaces.get_or_init(|| {
+            let mut out = Interfaces::default();
+            for (id, entity) in self.entities.iter().enumerate() {
+                if entity.language_kind != "interface" {
+                    continue;
+                }
+                let Some(needed) = self.interface_methods(id, 0) else {
+                    continue;
+                };
+                let index = out.all.len();
+                match needed.methods.keys().next() {
+                    Some(name) => out.by_method.entry(name.clone()).or_default().push(index),
+                    None => out.empty.push(index),
+                }
+                out.all.push((id, needed));
+            }
+            out
+        })
     }
 
     /// The method set of a pointer to a type.

@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::super::{ApiMember, EntityKind, Term, TypeText, Value};
+use super::super::{ApiMember, EntityKind, Term, Value};
 use super::{
     breaking, compatible, items, text_of, unknown, Changed, Context, Judged, Side, OPEN_TYPE,
 };
@@ -14,6 +14,8 @@ pub(super) const CONVENTIONS: &[&str] = &[
     "A new class member can collide with one that a consumer's subclass declares. TypeScript packages do not count it as a break.",
     "A type that the compiler infers is not compared, unless an annotation states it.",
     "The verdicts hold for a consumer that compiles with `strict`.",
+    "A call is judged, and not a function that a consumer passes as a value.",
+    "A variable whose type a consumer leaves out can get a narrower one, and then not accept what the consumer assigns to it later.",
 ];
 
 /// Standard library interfaces that are no alias.
@@ -73,6 +75,33 @@ fn is_interface_member(context: &Context<'_>, member: &ApiMember) -> bool {
 }
 
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    let kind = |member: &ApiMember| text_of(member, "language-kind");
+    if changed.slot.root() != "language-kind" && kind(changed.before) != kind(changed.after) {
+        return unknown("The declaration has another form.");
+    }
+    let judged = use_of(context, changed);
+    // What a caller does not notice, a class that a consumer writes can.
+    let is_signature = changed.slot.leaf() != "name"
+        && matches!(
+            changed.slot.root(),
+            "parameters"
+                | "returns"
+                | "type-parameters"
+                | "get"
+                | "set"
+                | "type"
+                | "call-signatures"
+        );
+    let is_member = context
+        .owner(changed.before, Side::Before)
+        .is_some_and(|owner| owner.kind == EntityKind::Type);
+    if judged.0 == super::Verdict::Compatible && is_signature && is_member {
+        return unknown("A type that a consumer derives has the old declaration.");
+    }
+    judged
+}
+
+fn use_of(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     let root = changed.slot.root();
     // With several signatures, a change to one can be another overload's.
     let is_overloaded = |list: &str| {
@@ -88,6 +117,13 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             unknown("Another signature can accept the call.")
         }
         "constructors" | "call-signatures" | "parameters" | "returns" => {
+            // No consumer calls a private constructor.
+            if root == "constructors"
+                && changed.slot.leaf() != "access"
+                && text_of(changed.before, "constructors[0].access").as_deref() == Some("private")
+            {
+                return compatible("A consumer could not call the constructor.");
+            }
             // Every slot of one side can be absent when the function has overloads
             // on the other.
             if root != "constructors" && is_overloaded("overloads") {
@@ -96,7 +132,6 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             signature(context, changed)
         }
         "type-parameters" => type_parameter(changed),
-        "bases" if changed.added() => compatible("The type has one more base."),
         "bases" => unknown("The type has another structure only where a member changes."),
         "modifiers" => modifier(context, changed),
         "get" | "set" => {
@@ -154,14 +189,22 @@ fn signature(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     };
     if !old {
         let mode = text_of(changed.after, &format!("{entry}.mode"));
-        return if matches!(mode.as_deref(), Some("optional" | "rest")) {
+        let ty = text_of(changed.after, &format!("{entry}.type")).unwrap_or_default();
+        return if mode.as_deref() == Some("rest") && !ty.ends_with("[]") {
+            // `...a: [string]` needs an argument.
+            unknown("A rest parameter can need arguments.")
+        } else if matches!(mode.as_deref(), Some("optional" | "rest")) {
             compatible("A call can leave the new parameter out.")
         } else {
             breaking("A call lacks the new parameter.")
         };
     }
     if !new {
-        return if text_of(changed.after, "parameters[0].mode").as_deref() == Some("rest") {
+        let has_rest = super::slots(changed.after).any(|slot| {
+            slot.path.leaf() == "mode"
+                && slot.value.as_ref().map(ToString::to_string).as_deref() == Some("rest")
+        });
+        return if has_rest {
             unknown("A rest parameter can take the argument.")
         } else {
             breaking("A call passes a parameter that the function does not take.")
@@ -190,7 +233,8 @@ fn type_parameter(changed: &Changed<'_>) -> Judged {
     };
     let is_function = changed.before.kind == EntityKind::Callable;
     if !old {
-        return if text_of(changed.after, &format!("{entry}.default")).is_some() {
+        let has_default = text_of(changed.after, &format!("{entry}.default")).is_some();
+        return if has_default && !is_function {
             compatible("The type parameter has a default.")
         } else if is_function {
             unknown("The compiler can infer the new parameter.")
@@ -210,7 +254,9 @@ fn type_parameter(changed: &Changed<'_>) -> Judged {
                 breaking("A type that a consumer uses does not satisfy the constraint.")
             }
         }
-        "bounds" if changed.removed() => compatible("Every type satisfies the constraint."),
+        "bounds" if changed.removed() => {
+            unknown("Every type satisfies the constraint, and the compiler can infer another one.")
+        }
         "default" if changed.added() => compatible("The argument can be left out."),
         "default" if changed.removed() => breaking("A consumer that uses the default lacks it."),
         _ => unknown("The type parameter has another form."),
@@ -263,8 +309,24 @@ fn is_atom(text: &str) -> bool {
 }
 
 fn fits(from: &BTreeSet<String>, to: &BTreeSet<String>) -> Fits {
-    if to.contains("any") || to.contains("unknown") || from.contains("any") {
-        return Fits::Yes;
+    let is_any = |set: &BTreeSet<String>| set.contains("any") || set.contains("unknown");
+    if is_any(from) {
+        return if from == to {
+            Fits::Yes
+        } else if !is_any(to) && to.iter().all(|t| is_atom(t)) {
+            Fits::No
+        } else {
+            Fits::Open
+        };
+    }
+    if is_any(to) {
+        // A callback gets the types of its parameters from the type that it is passed
+        // for.
+        return if from.iter().all(|t| is_atom(t)) {
+            Fits::Yes
+        } else {
+            Fits::Open
+        };
     }
     let one = |item: &String| -> Fits {
         let general = if item.starts_with('"') {
@@ -307,12 +369,24 @@ fn relation(context: &Context<'_>, changed: &Changed<'_>) -> Option<(Fits, Fits)
         for item in items(&term, " | ") {
             // An alias in a union can be a union.
             for item in items(item, " | ") {
-                out.insert(TypeText(item.clone()).to_string());
+                out.insert(super::Written::new(item).exact);
             }
         }
         Some(out)
     };
-    let (old, new) = (union(Side::Before)?, union(Side::After)?);
+    let (mut old, mut new) = (union(Side::Before)?, union(Side::After)?);
+    // An optional member can be `undefined`, whether or not its type says so.
+    for (member, set) in [(changed.before, &mut old), (changed.after, &mut new)] {
+        let is_optional = text_of(member, "modifiers[optional]").is_some()
+            || changed
+                .entry("parameters")
+                .and_then(|(entry, ..)| text_of(member, &format!("{entry}.mode")))
+                .as_deref()
+                == Some("optional");
+        if is_optional && changed.slot.root() != "returns" {
+            set.insert("undefined".to_owned());
+        }
+    }
     Some((fits(&old, &new), fits(&new, &old)))
 }
 
@@ -334,6 +408,9 @@ fn produced(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     match relation(context, changed) {
         None => OPEN_TYPE,
         Some((_, Fits::Yes)) => compatible("Every value of the new type is one of the old."),
+        Some((_, Fits::No)) if changed.new.map(ToString::to_string).as_deref() == Some("any") => {
+            unknown("A value of type `any` is accepted everywhere, and nothing checks its use.")
+        }
         Some((_, Fits::No)) => breaking("A consumer receives a value that the old type excludes."),
         Some((_, Fits::Open)) => unknown("The new type can have the structure of the old one."),
     }
