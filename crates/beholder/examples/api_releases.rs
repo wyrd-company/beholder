@@ -128,7 +128,9 @@ fn pairs(directory: &Path, only: &BTreeSet<String>) -> Vec<(String, String)> {
         let Some((krate, version)) = name.rsplit_once('-') else {
             continue;
         };
-        let numbers: Vec<u64> = version.split('.').filter_map(|n| n.parse().ok()).collect();
+        // A prerelease has a part that is no number.
+        let numbers: Result<Vec<u64>, _> = version.split('.').map(str::parse).collect();
+        let Ok(numbers) = numbers else { continue };
         if numbers.len() == 3 && (only.is_empty() || only.contains(krate)) {
             releases
                 .entry(krate.to_owned())
