@@ -69,7 +69,7 @@ pub fn observe(dataset: &Value, context: &str, files: &dyn ProjectFiles) -> Resu
     let distributions = match language {
         "rust" => rust_distributions(dataset, context, files)?,
         "go" => go_distributions(dataset, context, files)?,
-        "typescript" => typescript_distributions(dataset, context),
+        "typescript" => typescript_distributions(dataset, context)?,
         _ => return Ok(out),
     };
 
@@ -381,7 +381,13 @@ fn rust_distributions(
 /// The entry modules come from the dataset's `typescript:entry` facts, because the
 /// library takes them from its caller: `package.json` and the compiler's module
 /// resolution select them.
-fn typescript_distributions(dataset: &Value, context: &str) -> Vec<(String, DistributionSpec)> {
+fn typescript_distributions(
+    dataset: &Value,
+    context: &str,
+) -> Result<Vec<(String, DistributionSpec)>> {
+    let selected = array(dataset, "contexts")
+        .find(|c| c.get("id").and_then(Value::as_str) == Some(context))
+        .with_context(|| format!("the dataset has no context `{context}`"))?;
     let entities: BTreeMap<&str, &Value> = array(dataset, "entities")
         .filter_map(|e| Some((e.get("id")?.as_str()?, e)))
         .collect();
@@ -389,9 +395,9 @@ fn typescript_distributions(dataset: &Value, context: &str) -> Vec<(String, Dist
         .pointer("/extensions/typescript:entry")
         .and_then(Value::as_array);
     // Specifier and path of each `paths` option.
-    let paths: Vec<(String, String)> = array(dataset, "contexts")
-        .find(|c| c.get("id").and_then(Value::as_str) == Some(context))
-        .and_then(|c| c.pointer("/parameters/options/paths")?.as_object())
+    let paths: Vec<(String, String)> = selected
+        .pointer("/parameters/options/paths")
+        .and_then(Value::as_object)
         .into_iter()
         .flatten()
         .filter_map(|(specifier, targets)| {
@@ -460,7 +466,7 @@ fn typescript_distributions(dataset: &Value, context: &str) -> Vec<(String, Dist
             },
         ));
     }
-    out
+    Ok(out)
 }
 
 /// Each module of a context with its dataset id, for Go.
@@ -537,7 +543,7 @@ fn go_distributions(
             .keys()
             .filter(|other| {
                 *other != directory
-                    && (directory.is_empty() || other.starts_with(directory.as_str()))
+                    && (directory.is_empty() || other.starts_with(&format!("{directory}/")))
             })
             .cloned()
             .collect();
