@@ -312,3 +312,22 @@ fn a_method_with_a_generic_alias_leaves_the_interface_open() {
     );
     assert_eq!(slots(&snapshot, "m.O").get(base), None);
 }
+
+#[test]
+fn a_build_constraint_can_follow_a_block_comment() {
+    let at = |header: &str| {
+        let text = format!("{header}\npackage m\nfunc F() {{}}\n");
+        let files = [("m.go", "package m\n"), ("f.go", text.as_str())];
+        paths(&snap(&files, GoModule::new("example.com/m", "")))
+    };
+    let off = ["m"];
+    let on = ["m", "m.F"];
+    assert_eq!(at("/* Copyright */\n//go:build windows\n"), off);
+    assert_eq!(
+        at("/*\n Copyright\n*/\n\n// A note.\n//go:build windows\n"),
+        off
+    );
+    assert_eq!(at("/* a */ /* b\n*/ // c\n//go:build windows\n"), off);
+    assert_eq!(at("/* Copyright */\n//go:build linux\n"), on);
+    assert_eq!(at("/*\n//go:build windows\n*/\n"), on);
+}

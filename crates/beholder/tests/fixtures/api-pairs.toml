@@ -14264,3 +14264,1117 @@ import "m/lib"
 func Double[T lib.C](x T)T{return x*2}
 func main(){_=Double(1)}
 '''
+
+[[pair]]
+id = "sealed-with-digit-sibling"
+language = "rust"
+what = "sealed trait next to a type with its name and a digit gains an item"
+breaks = false
+verdict = "no-known-break"
+before = '''
+mod private{pub struct Seal;} pub trait Service{fn seal(&self,_:private::Seal);} pub struct Service2;
+'''
+after = '''
+mod private{pub struct Seal;} pub trait Service{fn seal(&self,_:private::Seal);fn extra(&self);} pub struct Service2;
+'''
+consumer = '''
+fn f<S:lib::Service>(_:&S){} fn main(){}
+'''
+
+[[pair]]
+id = "trait-with-digit-sibling"
+language = "rust"
+what = "trait next to a type with its name and a digit gains an item"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Service{fn a(&self);} pub struct Service2;
+'''
+after = '''
+pub trait Service{fn a(&self);fn extra(&self);} pub struct Service2;
+'''
+consumer = '''
+struct A;impl lib::Service for A{fn a(&self){}} fn main(){}
+'''
+
+[[pair]]
+id = "trait-item-with-digit-sibling"
+language = "rust"
+what = "method that a new trait has too is gone, next to a trait with its name and a digit"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait T{fn m(&self){}} pub trait T2{} pub struct S;impl S{pub fn m(&self){}}
+'''
+after = '''
+pub trait T{fn m(&self){}} pub trait T2{} pub struct S;impl T for S{}
+'''
+consumer = '''
+#[allow(unused_imports)] use lib::T;fn main(){lib::S.m();}
+'''
+
+[[pair]]
+id = "self-in-field"
+language = "rust"
+what = "field names its struct in place of `Self`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct Node{pub next:Option<Box<Self>>}
+'''
+after = '''
+pub struct Node{pub next:Option<Box<Node>>}
+'''
+consumer = '''
+fn f(n:lib::Node)->Option<Box<lib::Node>>{n.next} fn main(){let _=f as fn(_)->_;}
+'''
+
+[[pair]]
+id = "self-in-generic-field"
+language = "rust"
+what = "field names its generic struct in place of `Self`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct Node<T>{pub v:T,pub next:Option<Box<Self>>}
+'''
+after = '''
+pub struct Node<T>{pub v:T,pub next:Option<Box<Node<T>>>}
+'''
+consumer = '''
+fn f(n:lib::Node<u8>)->Option<Box<lib::Node<u8>>>{n.next} fn main(){let _=f as fn(_)->_;}
+'''
+
+[[pair]]
+id = "self-in-variant"
+language = "rust"
+what = "variant names its enum in place of `Self`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub enum E{A(Box<Self>),B{x:Vec<Self>}}
+'''
+after = '''
+pub enum E{A(Box<E>),B{x:Vec<E>}}
+'''
+consumer = '''
+fn main(){let _=lib::E::A(Box::new(lib::E::B{x:vec![]}));}
+'''
+
+[[pair]]
+id = "self-in-where"
+language = "rust"
+what = "type names itself in a predicate in place of `Self`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait M{} pub struct S;impl M for S{} pub struct W<T>(pub T) where Self:Sized;
+'''
+after = '''
+pub trait M{} pub struct S;impl M for S{} pub struct W<T>(pub T) where W<T>:Sized;
+'''
+consumer = '''
+fn main(){let _=lib::W(1);}
+'''
+
+[[pair]]
+id = "self-in-field-other"
+language = "rust"
+what = "field names another type in place of `Self`"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct M;pub struct Node{pub next:Option<Box<Self>>}
+'''
+after = '''
+pub struct M;pub struct Node{pub next:Option<Box<M>>}
+'''
+consumer = '''
+fn f(n:lib::Node)->Option<Box<lib::Node>>{n.next} fn main(){let _=f as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-lifetime"
+language = "rust"
+what = "method of a trait object returns another type (`impl dyn Widget+'_`)"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget+'_{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget+'_{pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn lib::Widget>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-plain"
+language = "rust"
+what = "method of a trait object returns another type (`impl dyn Widget`)"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn lib::Widget>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-send"
+language = "rust"
+what = "method of a trait object returns another type (`impl dyn Widget+Send`)"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget+Send{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget+Send{pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn lib::Widget+Send>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-removed"
+language = "rust"
+what = "method of a trait object is gone"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;}
+'''
+consumer = '''
+fn show(w:Box<dyn lib::Widget>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-added"
+language = "rust"
+what = "trait object gains a method"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub fn label(&self)->u32{1}}
+'''
+consumer = '''
+struct A;impl lib::Widget for A{fn id(&self)->u32{1}} fn main(){}
+'''
+
+[[pair]]
+id = "trait-object-method-safer"
+language = "rust"
+what = "method of a trait object needs no `unsafe`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub unsafe fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub fn label(&self)->u32{1}}
+'''
+consumer = '''
+#[allow(unused_unsafe)] fn show(w:Box<dyn lib::Widget>)->u32{unsafe{w.label()}} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-with-hidden-type"
+language = "rust"
+what = "trait whose object has a method with a hidden type gains an item"
+breaks = true
+verdict = "known-break"
+before = '''
+mod p{pub struct H;} pub trait Widget{fn id(&self)->u32;} impl dyn Widget{pub fn h(&self)->p::H{p::H}}
+'''
+after = '''
+mod p{pub struct H;} pub trait Widget{fn id(&self)->u32;fn b(&self);} impl dyn Widget{pub fn h(&self)->p::H{p::H}}
+'''
+consumer = '''
+struct A;impl lib::Widget for A{fn id(&self)->u32{1}} fn main(){}
+'''
+
+[[pair]]
+id = "trait-object-private-method"
+language = "rust"
+what = "private method of a trait object changes"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Widget{fn label(&self)->u64{1}}
+'''
+consumer = '''
+struct A;impl lib::Widget for A{fn id(&self)->u32{1}} fn main(){}
+'''
+
+[[pair]]
+id = "inner-cfg"
+language = "rust"
+what = "module that an inner `cfg` turns off changes"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub mod win{#![cfg(windows)] pub fn handle()->u32{1}}
+'''
+after = '''
+pub mod win{#![cfg(windows)] pub fn handle()->u64{1}}
+'''
+consumer = '''
+fn main(){}
+'''
+
+[[pair]]
+id = "inner-cfg-on"
+language = "rust"
+what = "module that an inner `cfg` keeps changes"
+breaks = true
+verdict = "known-break"
+before = '''
+pub mod win{#![cfg(not(windows))] pub fn handle()->u32{1}}
+'''
+after = '''
+pub mod win{#![cfg(not(windows))] pub fn handle()->u64{1}}
+'''
+consumer = '''
+fn main(){let _:u32=lib::win::handle();}
+'''
+
+[[pair]]
+id = "inner-cfg-gained"
+language = "rust"
+what = "module gains an inner `cfg` that turns it off"
+breaks = true
+verdict = "known-break"
+before = '''
+pub mod win{pub fn handle()->u32{1}}
+'''
+after = '''
+pub mod win{#![cfg(windows)] pub fn handle()->u32{1}}
+'''
+consumer = '''
+fn main(){let _:u32=lib::win::handle();}
+'''
+
+[[pair]]
+id = "inner-doc-hidden"
+language = "rust"
+what = "module that an inner attribute hides changes"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub mod h{#![doc(hidden)] pub fn f()->u32{1}}
+'''
+after = '''
+pub mod h{#![doc(hidden)] pub fn f()->u64{1}}
+'''
+consumer = '''
+fn main(){let _:u32=lib::h::f();}
+'''
+
+[[pair]]
+id = "inner-allow"
+language = "rust"
+what = "module with an inner lint attribute changes"
+breaks = true
+verdict = "known-break"
+before = '''
+pub mod h{#![allow(dead_code)] pub fn f()->u32{1}}
+'''
+after = '''
+pub mod h{#![allow(dead_code)] pub fn f()->u64{1}}
+'''
+consumer = '''
+fn main(){let _:u32=lib::h::f();}
+'''
+
+[[pair]]
+id = "gat-binding-argument"
+language = "rust"
+what = "binding of a generic associated type has another argument"
+breaks = true
+verdict = "no-known-break"
+before = '''
+pub trait Factory{type Output<T>;} pub fn make<F:Factory<Output<u32>=String>>(_:F){}
+'''
+after = '''
+pub trait Factory{type Output<T>;} pub fn make<F:Factory<Output<u64>=String>>(_:F){}
+'''
+consumer = '''
+#[allow(dead_code)] fn call<F:lib::Factory<Output<u32>=String>>(f:F){lib::make(f);} fn main(){}
+'''
+
+[[pair]]
+id = "gat-binding-lifetime"
+language = "rust"
+what = "binding of a generic associated type names its lifetime another way"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait L{type O<'a>;} pub fn m<F:for<'a> L<O<'a>=&'a str>>(_:F){}
+'''
+after = '''
+pub trait L{type O<'a>;} pub fn m<F:for<'b> L<O<'b>=&'b str>>(_:F){}
+'''
+consumer = '''
+struct A;impl lib::L for A{type O<'a>=&'a str;} fn main(){lib::m(A);}
+'''
+
+[[pair]]
+id = "disabled-tuple-field"
+language = "rust"
+what = "private field after a public one that a `cfg` turns off changes"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct W(#[cfg(feature="extra")] pub u32,u64);
+'''
+after = '''
+pub struct W(#[cfg(feature="extra")] pub u32,String);
+'''
+consumer = '''
+fn f(_:lib::W){} fn main(){let _=f as fn(_);}
+'''
+
+[[pair]]
+id = "enabled-tuple-field"
+language = "rust"
+what = "public field with a `cfg` that holds changes"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct W(#[cfg(not(feature="extra"))] pub u32,u64);
+'''
+after = '''
+pub struct W(#[cfg(not(feature="extra"))] pub u64,u64);
+'''
+consumer = '''
+fn f(w:lib::W)->u32{w.0} fn main(){let _=f as fn(_)->_;}
+'''
+
+[[pair]]
+id = "where-to-bound"
+language = "rust"
+what = "predicate on a type of the parameter becomes a bound"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn p<T>(_:T) where Option<T>:Clone{}
+'''
+after = '''
+pub fn p<T:Clone>(_:T){}
+'''
+consumer = '''
+fn main(){lib::p(1);}
+'''
+
+[[pair]]
+id = "bound-gained-where-stays"
+language = "rust"
+what = "function gains a bound and keeps its predicate"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn p<T>(_:T) where Vec<T>:Send{}
+'''
+after = '''
+pub fn p<T:Clone>(_:T) where Vec<T>:Send{}
+'''
+consumer = '''
+struct A;fn main(){lib::p(A);}
+'''
+
+[[pair]]
+id = "redundant-unsized"
+language = "rust"
+what = "bound with no use for `?Sized` loses it"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub fn f<T:?Sized+Clone>(_:&T){}
+'''
+after = '''
+pub fn f<T:Clone>(_:&T){}
+'''
+consumer = '''
+fn main(){lib::f(&1);}
+'''
+
+[[pair]]
+id = "unsized-with-debug"
+language = "rust"
+what = "parameter with another bound has to have a size"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn f<T:?Sized+core::fmt::Debug>(_:&T){}
+'''
+after = '''
+pub fn f<T:core::fmt::Debug>(_:&T){}
+'''
+consumer = '''
+fn main(){lib::f("a");}
+'''
+
+[[pair]]
+id = "unsized-with-own-sized-trait"
+language = "rust"
+what = "bound that needs a size loses `?Sized`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait M:Sized{} impl M for u8{} pub fn f<T:?Sized+M>(_:&T){}
+'''
+after = '''
+pub trait M:Sized{} impl M for u8{} pub fn f<T:M>(_:&T){}
+'''
+consumer = '''
+fn main(){lib::f(&1u8);}
+'''
+
+[[pair]]
+id = "unsized-with-own-trait"
+language = "rust"
+what = "parameter with a bound of the crate has to have a size"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait M{} impl M for str{} pub fn f<T:?Sized+M>(_:&T){}
+'''
+after = '''
+pub trait M{} impl M for str{} pub fn f<T:M>(_:&T){}
+'''
+consumer = '''
+fn main(){lib::f("a");}
+'''
+
+[[pair]]
+id = "derive-to-implementation"
+language = "rust"
+what = "derived implementation of a generic type is written out"
+breaks = false
+verdict = "no-known-break"
+before = '''
+#[derive(Clone)] pub struct Foo<T>(pub T);
+'''
+after = '''
+pub struct Foo<T>(pub T);impl<T:Clone> Clone for Foo<T>{fn clone(&self)->Self{Foo(self.0.clone())}}
+'''
+consumer = '''
+fn main(){let _=lib::Foo(1).clone();}
+'''
+
+[[pair]]
+id = "parameter-with-attribute"
+language = "rust"
+what = "type parameter gains an attribute"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub struct Foo<T>(pub T);
+'''
+after = '''
+pub struct Foo<#[allow(unused)] T>(pub T);
+'''
+consumer = '''
+fn main(){let _=lib::Foo(1);}
+'''
+
+[[pair]]
+id = "parameter-with-attribute-field"
+language = "rust"
+what = "field changes in a type whose parameter has an attribute"
+breaks = true
+verdict = "known-break"
+before = '''
+pub struct Foo<#[allow(unused)] T>(pub T,pub u8);
+'''
+after = '''
+pub struct Foo<#[allow(unused)] T>(pub T,pub u16);
+'''
+consumer = '''
+fn main(){let _:u8=lib::Foo(1,1u8).1;}
+'''
+
+[[pair]]
+id = "method-gains-variadic"
+language = "go"
+what = "method of a struct gains a variadic parameter"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type C struct{}
+func(c *C)Do(r string){}
+'''
+after = '''
+package lib
+type C struct{}
+func(c *C)Do(r string,o ...int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+type Doer interface{Do(r string)}
+var _ Doer=(*lib.C)(nil)
+func main(){}
+'''
+
+[[pair]]
+id = "method-becomes-variadic"
+language = "go"
+what = "parameter of a method becomes variadic"
+breaks = true
+verdict = "no-known-break"
+before = '''
+package lib
+type C struct{}
+func(c C)Do(r string){}
+'''
+after = '''
+package lib
+type C struct{}
+func(c C)Do(r ...string){}
+'''
+consumer = '''
+package main
+import "m/lib"
+type Doer interface{Do(r string)}
+var _ Doer=lib.C{}
+func main(){}
+'''
+
+[[pair]]
+id = "function-gains-variadic"
+language = "go"
+what = "function gains a variadic parameter"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+func Do(r string){}
+'''
+after = '''
+package lib
+func Do(r string,o ...int){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.Do("a")}
+'''
+
+[[pair]]
+id = "method-alias-parameter"
+language = "go"
+what = "method of a struct takes its type through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type C struct{}
+func(c C)Do(r string){}
+'''
+after = '''
+package lib
+type S=string
+type C struct{}
+func(c C)Do(r S){}
+'''
+consumer = '''
+package main
+import "m/lib"
+type Doer interface{Do(r string)}
+var _ Doer=lib.C{}
+func main(){}
+'''
+
+[[pair]]
+id = "tilde-alias"
+language = "go"
+what = "constraint names its type through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+type ID=string
+func P[T ~ID](v T){}
+'''
+after = '''
+package lib
+type ID=string
+func P[T ~string](v T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+type My string
+func main(){lib.P(My("a"))}
+'''
+
+[[pair]]
+id = "tilde-alias-union"
+language = "go"
+what = "constraint names one of its types through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+func P[T int|string](v T){}
+'''
+after = '''
+package lib
+type ID=string
+func P[T int|ID](v T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.P("a")}
+'''
+
+[[pair]]
+id = "tilde-other"
+language = "go"
+what = "constraint names another type"
+breaks = true
+verdict = "known-break"
+before = '''
+package lib
+func P[T ~string](v T){}
+'''
+after = '''
+package lib
+func P[T ~int](v T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+type My string
+func main(){lib.P(My("a"))}
+'''
+
+[[pair]]
+id = "constraint-any-alias"
+language = "go"
+what = "constraint is `any` through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+package lib
+func P[T any](v T){}
+'''
+after = '''
+package lib
+type A=any
+func P[T A](v T){}
+'''
+consumer = '''
+package main
+import "m/lib"
+func main(){lib.P("a")}
+'''
+
+[[pair]]
+id = "export-type-class"
+language = "typescript"
+what = "class is exported as a type only"
+breaks = true
+verdict = "known-break"
+before = '''
+export class Widget{id:number=0;static make():number{return 1}}
+'''
+after = '''
+class Widget{id:number=0;static make():number{return 1}} export type{Widget};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const w=new lib.Widget();
+'''
+
+[[pair]]
+id = "export-type-specifier"
+language = "typescript"
+what = "class is exported by a type specifier"
+breaks = true
+verdict = "known-break"
+before = '''
+export class Widget{id:number=0;static make():number{return 1}}
+'''
+after = '''
+class Widget{id:number=0;static make():number{return 1}} export{type Widget};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const w=new lib.Widget();
+'''
+
+[[pair]]
+id = "export-type-function"
+language = "typescript"
+what = "function is exported as a type only"
+breaks = true
+verdict = "known-break"
+before = '''
+export function f():void{}
+'''
+after = '''
+function f():void{} export type{f};
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.f();
+'''
+
+[[pair]]
+id = "export-type-enum"
+language = "typescript"
+what = "enum is exported as a type only"
+breaks = true
+verdict = "known-break"
+before = '''
+export enum E{A}
+'''
+after = '''
+enum E{A} export type{E};
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.E.A;
+'''
+
+[[pair]]
+id = "export-type-variable"
+language = "typescript"
+what = "variable is exported as a type only"
+breaks = true
+verdict = "known-break"
+before = '''
+export const x:number=1;
+'''
+after = '''
+const x:number=1;export type{x};
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.x;
+'''
+
+[[pair]]
+id = "export-type-namespace"
+language = "typescript"
+what = "namespace is exported as a type only"
+breaks = true
+verdict = "known-break"
+before = '''
+export namespace M{export const x:number=1;}
+'''
+after = '''
+namespace M{export const x:number=1;} export type{M};
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.M.x;
+'''
+
+[[pair]]
+id = "export-type-interface"
+language = "typescript"
+what = "interface is exported as a type only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface I{a:number}
+'''
+after = '''
+interface I{a:number} export type{I};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const i:lib.I={a:1};
+'''
+
+[[pair]]
+id = "export-type-alias"
+language = "typescript"
+what = "alias is exported as a type only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export type A=number;
+'''
+after = '''
+type A=number;export type{A};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const i:lib.A=1;
+'''
+
+[[pair]]
+id = "export-type-class-as-type"
+language = "typescript"
+what = "class is exported as a value again"
+breaks = false
+verdict = "no-known-break"
+before = '''
+class Widget{id:number=0;static make():number{return 1}} export type{Widget};
+'''
+after = '''
+export class Widget{id:number=0;static make():number{return 1}}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(w:lib.Widget):number{return w.id;}
+'''
+
+[[pair]]
+id = "export-type-added"
+language = "typescript"
+what = "class gains a second path that is a type only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export class Widget{id:number=0;static make():number{return 1}}
+'''
+after = '''
+export class Widget{id:number=0;static make():number{return 1}} export type{Widget as W2};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const w=new lib.Widget();
+'''
+
+[[pair]]
+id = "export-type-constructor"
+language = "typescript"
+what = "constructor of a class that is a type only changes"
+breaks = false
+verdict = "no-known-break"
+before = '''
+class C{id:number=0;constructor(a:string){a;}} export type{C};
+'''
+after = '''
+class C{id:number=0;constructor(a:number){a;}} export type{C};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(c:lib.C):number{return c.id;}
+'''
+
+[[pair]]
+id = "export-type-import"
+language = "typescript"
+what = "class that a module imports as a type is exported"
+breaks = true
+verdict = "known-break"
+before = '''
+class A{x=1} export{A as T};
+'''
+after = '''
+class A{x=1} type B=A;export{type A as T};
+'''
+consumer = '''
+import * as lib from './lib.js';
+new lib.T();
+'''
+
+[[pair]]
+id = "export-from-type"
+language = "typescript"
+what = "interface of a module is exported as a type only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export{Thing}from './a.js';
+'''
+after = '''
+export type{Thing}from './a.js';
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const t:lib.Thing={a:''};
+'''
+
+[[pair]]
+id = "export-star-type"
+language = "typescript"
+what = "module of types is exported as types only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export*from './a.js';
+'''
+after = '''
+export type*from './a.js';
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const t:lib.Thing={a:''};
+'''
+
+[[pair]]
+id = "this-removed"
+language = "typescript"
+what = "function loses its `this` parameter"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function greet(this:unknown,name:string):void{name;}
+'''
+after = '''
+export function greet(name:string):void{name;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.greet('w');lib.greet.call({},'w');
+'''
+
+[[pair]]
+id = "this-added"
+language = "typescript"
+what = "function gains a `this` parameter"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export function greet(name:string):void{name;}
+'''
+after = '''
+export function greet(this:unknown,name:string):void{name;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.greet('w');lib.greet.call({},'w');
+'''
+
+[[pair]]
+id = "this-added-strict"
+language = "typescript"
+what = "function gains a `this` parameter that a plain call does not give"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export function greet(name:string):void{name;}
+'''
+after = '''
+export function greet(this:Date,name:string):void{name;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+const{greet}=lib;greet('w');
+'''
+
+[[pair]]
+id = "this-method-removed"
+language = "typescript"
+what = "method loses its `this` parameter"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface I{f(this:void,a:string):void}
+'''
+after = '''
+export interface I{f(a:string):void}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function g(i:lib.I){i.f('a');}
+'''
+
+[[pair]]
+id = "this-call-signature"
+language = "typescript"
+what = "call signature loses its `this` parameter"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface I{(this:void,a:string):void}
+'''
+after = '''
+export interface I{(a:string):void}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function g(i:lib.I){i('a');}
+'''
+
+[[pair]]
+id = "this-stays"
+language = "typescript"
+what = "parameter after `this` changes"
+breaks = true
+verdict = "known-break"
+before = '''
+export function greet(this:unknown,name:string):void{name;}
+'''
+after = '''
+export function greet(this:unknown,name:number):void{name;}
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.greet('w');
+'''
+
+[[pair]]
+id = "field-to-any"
+language = "typescript"
+what = "field becomes `any`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface P{data:string}
+'''
+after = '''
+export interface P{data:any}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(p:lib.P):string{p.data='a';return p.data;}
+'''
+
+[[pair]]
+id = "field-from-any"
+language = "typescript"
+what = "field is `any` no more"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface P{data:any}
+'''
+after = '''
+export interface P{data:string}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const p:lib.P={data:1};
+'''
+
+[[pair]]
+id = "field-to-unknown"
+language = "typescript"
+what = "field becomes `unknown`"
+breaks = true
+verdict = "known-break"
+before = '''
+export interface P{data:string}
+'''
+after = '''
+export interface P{data:unknown}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(p:lib.P):string{return p.data;}
+'''

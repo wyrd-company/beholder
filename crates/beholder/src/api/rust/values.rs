@@ -67,7 +67,7 @@ fn item(world: &World<'_>, id: EntityId, depth: usize) -> Option<Constant> {
     }
     .value(node.child_by_field_name("value")?, ty.as_deref())?;
     // An overflow is a compile error in the source, or a rule not modelled here.
-    let value = in_range(value, ty.as_deref()?)?;
+    let value = in_range(value, ty.as_deref()?, pointer_width(world, entity.module))?;
     world.constants.borrow_mut().insert(id, value.clone());
     Some(value)
 }
@@ -119,13 +119,21 @@ pub(super) fn primitive(
     }
 }
 
-fn in_range(value: Constant, ty: &str) -> Option<Constant> {
+/// How many bits `usize` has. `None` when the context does not say.
+fn pointer_width(world: &World<'_>, module: ModuleId) -> Option<u32> {
+    let cfg = &world.crates[world.modules[module].crate_index].layout.cfg;
+    [16, 32, 64]
+        .into_iter()
+        .find(|bits| cfg.contains(&format!("target_pointer_width=\"{bits}\"")))
+}
+
+fn in_range(value: Constant, ty: &str, pointer: Option<u32>) -> Option<Constant> {
     let Constant::Integer(number) = value else {
         return Some(value);
     };
     let (signed, bits) = match ty {
-        "usize" => (false, 64),
-        "isize" => (true, 64),
+        "usize" => (false, pointer?),
+        "isize" => (true, pointer?),
         ty => (
             ty.starts_with('i'),
             ty.trim_start_matches(['i', 'u']).parse::<u32>().ok()?,
@@ -150,6 +158,10 @@ struct Evaluator<'w, 'a, 's> {
 }
 
 impl Evaluator<'_, '_, '_> {
+    fn pointer(&self) -> Option<u32> {
+        pointer_width(self.world, self.module)
+    }
+
     fn value(&self, node: Node<'_>, ty: Option<&str>) -> Option<Constant> {
         let text = self.source.text_of(node);
         match node.kind() {
@@ -206,7 +218,7 @@ impl Evaluator<'_, '_, '_> {
                             Some(Constant::Integer(!value))
                         } else {
                             let bits = match ty {
-                                "usize" => 64,
+                                "usize" => self.pointer()?,
                                 ty => ty.strip_prefix('u')?.parse::<u32>().ok()?,
                             };
                             (bits < 127).then(|| Constant::Integer(((1i128 << bits) - 1) ^ value))
@@ -228,13 +240,13 @@ impl Evaluator<'_, '_, '_> {
                         Some(Constant::Float(value as f64))
                     }
                     // A cast that truncates is not modelled.
-                    value @ Constant::Integer(_) => in_range(value, &target),
+                    value @ Constant::Integer(_) => in_range(value, &target, self.pointer()),
                     _ => None,
                 }
             }
             "identifier" | "scoped_identifier" => {
                 let path = path_segments(self.source, node)?;
-                if let Some(value) = limit(&path) {
+                if let Some(value) = limit(&path, self.pointer()) {
                     return Some(value);
                 }
                 match self.world.resolve(self.module, &path, Namespace::Value)? {
@@ -281,7 +293,7 @@ impl Evaluator<'_, '_, '_> {
                 };
                 let value = Constant::Integer(result?);
                 match ty {
-                    Some(ty) if ty != "str" => in_range(value, ty),
+                    Some(ty) if ty != "str" => in_range(value, ty, self.pointer()),
                     _ => Some(value),
                 }
             }
@@ -309,10 +321,10 @@ impl Evaluator<'_, '_, '_> {
 }
 
 /// `u32::MAX` and the other limits of a primitive.
-fn limit(path: &[String]) -> Option<Constant> {
+fn limit(path: &[String], pointer: Option<u32>) -> Option<Constant> {
     let [.., ty, name] = path else { return None };
     let bits = match ty.as_str() {
-        "usize" | "isize" => 64,
+        "usize" | "isize" => pointer?,
         ty => ty.strip_prefix(['i', 'u'])?.parse::<u32>().ok()?,
     };
     if bits > 64 {

@@ -107,27 +107,30 @@ fn is_independent(context: &Context<'_>, bound: &str, others: &[String]) -> bool
     }
     // A trait of the crate that a consumer can see, and that no implementation gives
     // every type. A trait in an argument of the bound is not the one it requires.
-    let Some(head) = head_path(bound) else {
-        return false;
-    };
-    context
-        .sides
-        .after
-        .by_key
-        .values()
-        .filter(|member| member.entity.path == head)
+    head_members(context, bound, Side::After)
+        .iter()
         .any(|member| is_trait(member) && !has_broad_implementation(member))
 }
 
-/// The path of the entity that a written type or bound starts with, and not of one in
-/// its arguments.
-fn head_path(written: &str) -> Option<&str> {
+/// The distribution and the path of the entity that a written type or bound starts with,
+/// and not of one in its arguments.
+fn head(written: &str) -> Option<(&str, &str)> {
     let written = match written.strip_prefix("for<") {
         Some(rest) => rest.split_once("> ")?.1,
         None => written,
     };
     let (name, _) = written.strip_prefix("@{")?.split_once('}')?;
-    Some(name.split_once(':')?.1)
+    name.split_once(':')
+}
+
+fn head_path(written: &str) -> Option<&str> {
+    head(written).map(|(_, path)| path)
+}
+
+/// The members of a snapshot that a written type or bound starts with.
+fn head_members<'c>(context: &Context<'c>, written: &str, side: Side) -> Vec<&'c ApiMember> {
+    let found = head(written).and_then(|head| context.side(side).by_entity.get(&head));
+    found.into_iter().flatten().copied().collect()
 }
 
 /// Whether a trait has an implementation for a type parameter, or for a type built
@@ -218,6 +221,12 @@ pub(super) fn gains_item(context: &Context<'_>, after: &ApiMember, name: &str) -
                 None => true,
             }
         })
+}
+
+/// Whether a member is an item of `impl dyn Trait`, which nothing that implements the
+/// trait has.
+fn is_object_item(member: &ApiMember) -> bool {
+    text_of(member, "impl.self-type").is_some_and(|text| text.starts_with("dyn "))
 }
 
 fn is_trait(member: &ApiMember) -> bool {
@@ -316,6 +325,7 @@ fn can_be_sealed(context: &Context<'_>, owner: &ApiMember) -> bool {
             .sides
             .before
             .items(owner)
+            .filter(|item| !is_object_item(item))
             .any(|item| slots(item).any(|slot| slot.path.root() == "exposes"));
         if needs_hidden {
             return true;
@@ -339,6 +349,9 @@ fn for_implementations(
 pub(super) fn added(context: &Context<'_>, parent: &ApiMember, member: &ApiMember) -> Judged {
     let kind = text_of(parent, "language-kind").unwrap_or_default();
     match (kind.as_str(), member.kind) {
+        ("trait", _) if is_object_item(member) => {
+            compatible("What implements the trait does not have the item.")
+        }
         ("trait", _) => {
             let has_default = has(member, "modifiers[provided]")
                 || (member.kind == EntityKind::TypeAlias && has(member, "type"));
@@ -401,7 +414,7 @@ fn keeps_trait_objects(member: &ApiMember) -> bool {
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     let owner = context
         .owner(changed.before, Side::Before)
-        .filter(|owner| is_trait(owner));
+        .filter(|owner| is_trait(owner) && !is_object_item(changed.before));
     let in_trait = owner.is_some();
     let leaf = changed.slot.leaf();
     match changed.slot.root() {
@@ -601,11 +614,8 @@ fn can_both_be_awaited(context: &Context<'_>, changed: &Changed<'_>) -> bool {
         return false;
     }
     // A type of the crate says what it implements.
-    let ty = context
-        .side(side)
-        .by_key
-        .values()
-        .find(|member| member.kind == EntityKind::Type && member.entity.path == head);
+    let mut members = head_members(context, &written.exact, side).into_iter();
+    let ty = members.find(|member| member.kind == EntityKind::Type);
     ty.is_none_or(|ty| {
         context.can_hide_implementations()
             || slots(ty)
@@ -953,7 +963,12 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
     let lost: Vec<&String> = old.iter().filter(|b| !new.contains(b)).collect();
     // `?Sized` takes a bound away.
     if lost.iter().any(|b| is_relaxed(b)) {
-        return breaking("A type with no fixed size does not satisfy the bound.");
+        let mut others = old.iter().filter(|b| !is_relaxed(b));
+        return if others.all(|bound| can_be_unsized(context, bound)) {
+            breaking("A type with no fixed size does not satisfy the bound.")
+        } else {
+            unknown("Another bound can need a fixed size too.")
+        };
     }
     let gained: Vec<&String> = gained.into_iter().filter(|b| !is_relaxed(b)).collect();
     if gained.is_empty() {
@@ -966,6 +981,16 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
     if !lost.is_empty() {
         return unknown("The bound that is gone can require the new one.");
     }
+    let predicates = |member: &ApiMember| {
+        let is_where =
+            |s: &super::SlotSegment| matches!(s, super::SlotSegment::Part(p) if p == "where");
+        slots(member)
+            .filter(|slot| slot.path.0.iter().any(is_where))
+            .count()
+    };
+    if predicates(changed.before) > predicates(changed.after) {
+        return unknown("The predicate that is gone can require the new bound.");
+    }
     if gained
         .iter()
         .any(|bound| is_independent(context, bound, &old))
@@ -974,6 +999,40 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
     } else {
         unknown("Every type that a consumer uses can have the new bound.")
     }
+}
+
+/// Whether a type with no fixed size can satisfy a bound.
+fn can_be_unsized(context: &Context<'_>, bound: &str) -> bool {
+    const SIZED: &[&str] = &[
+        "core::clone::Clone",
+        "core::default::Default",
+        "core::marker::Copy",
+    ];
+    const UNSIZED: &[&str] = &[
+        "core::borrow::Borrow",
+        "core::convert::AsRef",
+        "core::error::Error",
+        "core::ops::function::Fn",
+        "core::ops::function::FnMut",
+        "core::ops::function::FnOnce",
+        "std::io::Read",
+        "std::io::Write",
+    ];
+    if bound.starts_with('\'') {
+        return true;
+    }
+    let Some(head) = head_path(bound) else {
+        return false;
+    };
+    if is_nominal(head) {
+        return UNSIZED.contains(&head) || (PLAIN.contains(&head) && !SIZED.contains(&head));
+    }
+    let mut members = head_members(context, bound, Side::Before).into_iter();
+    members.find(|m| is_trait(m)).is_some_and(|member| {
+        !slots(member).any(|slot| slot.path.root() == "where")
+            && supertraits(context, member, Side::Before)
+                .is_some_and(|all| all.iter().all(|b| can_be_unsized(context, b)))
+    })
 }
 
 fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {

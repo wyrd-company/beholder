@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::model::{EntityId, Import, ModuleId, Visibility, World};
 use super::{standard, types, Edition};
+use crate::api::source::children;
 use crate::api::{EntityKind, GapReason};
 
 /// The namespaces that separate a type, a function and a macro of one name.
@@ -593,14 +594,21 @@ impl World<'_> {
     }
 
     /// The type entity that an `impl` block is written for, when it is a path to
-    /// one the context declares.
+    /// one the context declares. The one of `impl dyn Trait` is the trait.
     pub fn implemented_type(&self, implementation: usize) -> Option<EntityId> {
         let block = &self.implementations[implementation];
-        let node = block.node.child_by_field_name("type")?;
-        let head = match node.kind() {
-            "generic_type" => node.child_by_field_name("type")?,
-            _ => node,
-        };
+        let mut head = block.node.child_by_field_name("type")?;
+        let is_inherent = block.node.child_by_field_name("trait").is_none();
+        // `dyn Trait + 'a` reads as `(dyn Trait) + 'a`.
+        while is_inherent && matches!(head.kind(), "bounded_type" | "dynamic_type") {
+            head = match head.kind() {
+                "bounded_type" => *children(head).first()?,
+                _ => head.child_by_field_name("trait")?,
+            };
+        }
+        if head.kind() == "generic_type" {
+            head = head.child_by_field_name("type")?;
+        }
         let segments = types::path_segments(block.source, head)?;
         // `impl T` for a type parameter of the block is an implementation for
         // every type.

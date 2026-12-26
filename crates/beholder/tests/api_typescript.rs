@@ -416,3 +416,66 @@ fn index_signatures_have_one_order() {
         "number"
     );
 }
+
+/// The paths that give a consumer a type and no value.
+fn type_only(files: &[(&str, &str)]) -> Vec<String> {
+    let snapshot = snap(files, TypeScriptPackage::new("p", "p.ts"));
+    let mut out: Vec<String> = snapshot.distributions[0]
+        .members
+        .iter()
+        .flat_map(|m| &m.signatures)
+        .flat_map(|s| &s.slots)
+        .filter(|s| s.path.root() == "type-only")
+        .map(|s| s.path.to_string())
+        .collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn a_value_that_is_exported_as_a_type_says_so() {
+    let class = ("a.ts", "export class A {}\nexport interface I {}\n");
+    let at = |text: &str| type_only(&[("p.ts", text), class]);
+    let marked = ["type-only[import:p#A]"];
+    for text in [
+        "export type { A, I } from './a.js';",
+        "export { type A, type I } from './a.js';",
+        "export type * from './a.js';",
+        "import type { A } from './a.js';\nexport { A };",
+        "import { type A } from './a.js';\nexport { A };",
+        "import { A } from './a.js';\nexport type { A };",
+    ] {
+        assert_eq!(at(text), marked, "{text}");
+    }
+    for text in [
+        "export { A, I } from './a.js';",
+        "export * from './a.js';",
+        "export type * from './a.js';\nexport * from './a.js';",
+        "import { A } from './a.js';\nexport { A };",
+        "export type { I } from './a.js';",
+    ] {
+        assert!(at(text).is_empty(), "{text}");
+    }
+    assert_eq!(
+        at("export type * as ns from './a.js';"),
+        ["type-only[import:p#ns]"]
+    );
+    // What a module of the package marks holds for one that re-exports it.
+    let through = [
+        ("p.ts", "export * from './b.js';\n"),
+        ("b.ts", "export type { A } from './a.js';\n"),
+        class,
+    ];
+    assert_eq!(type_only(&through), marked);
+    // One way with a value is enough.
+    let both = [
+        ("p.ts", "export * from './b.js';\nexport * from './c.js';\n"),
+        ("b.ts", "export type * from './a.js';\n"),
+        ("c.ts", "export * from './a.js';\n"),
+        class,
+    ];
+    assert!(type_only(&both).is_empty());
+    // Whether a dependency's name has a value is not in the source.
+    let external = [("p.ts", "export type { X } from 'dep';\n")];
+    assert_eq!(type_only(&external), ["type-only[import:p#X]"]);
+}

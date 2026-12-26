@@ -108,6 +108,15 @@ enum Export {
     Binding(Binding),
 }
 
+/// The names of a scope that `export type` and `import type` leave with no value.
+#[derive(Default)]
+struct TypeOnly {
+    exports: BTreeSet<String>,
+    imports: BTreeSet<String>,
+    /// The modules that `export type *` names.
+    stars: Vec<String>,
+}
+
 /// A module or a namespace.
 struct Scope<'a> {
     source: &'a Source<'a>,
@@ -120,6 +129,7 @@ struct Scope<'a> {
     exports: BTreeMap<String, Vec<Export>>,
     /// The modules that `export *` names.
     stars: Vec<String>,
+    type_only: TypeOnly,
     /// Whether the declarations have no implementation, so that a missing type is
     /// `any` and is not inferred.
     is_ambient: bool,
@@ -403,6 +413,7 @@ impl<'a> World<'a> {
             imports: BTreeMap::new(),
             exports: BTreeMap::new(),
             stars: Vec::new(),
+            type_only: TypeOnly::default(),
             is_ambient: container.is_ambient,
             is_implicit: container.is_ambient,
         });
@@ -708,6 +719,9 @@ impl<'a> World<'a> {
             .child_by_field_name("source")
             .map(|n| unquoted(source.text_of(n)));
         let is_default = child_of(node, "default").is_some();
+        // The grammar has no `export type *`, and reads its `type` as an error.
+        let is_type = child_of(node, "type").is_some()
+            || child_of(node, "ERROR").is_some_and(|n| source.text_of(n).trim() == "type");
         if let Some(clause) = child_of(node, "export_clause") {
             self.scopes[scope].is_implicit = false;
             for specifier in children(clause) {
@@ -722,6 +736,9 @@ impl<'a> World<'a> {
                     Some(from) => Binding::Named(from.clone(), name),
                     None => Binding::Local(vec![name]),
                 };
+                if is_type || child_of(specifier, "type").is_some() {
+                    self.scopes[scope].type_only.exports.insert(alias.clone());
+                }
                 self.export(scope, &alias, Export::Binding(binding));
             }
             return;
@@ -731,9 +748,17 @@ impl<'a> World<'a> {
             match child_of(node, "namespace_export").and_then(|n| children(n).first().copied()) {
                 Some(name) => {
                     let name = unquoted(source.text_of(name));
+                    if is_type {
+                        self.scopes[scope].type_only.exports.insert(name.clone());
+                    }
                     self.export(scope, &name, Export::Binding(Binding::Module(from)));
                 }
-                None => self.scopes[scope].stars.push(from),
+                None => {
+                    if is_type {
+                        self.scopes[scope].type_only.stars.push(from.clone());
+                    }
+                    self.scopes[scope].stars.push(from);
+                }
             }
             return;
         }
@@ -776,6 +801,7 @@ impl<'a> World<'a> {
     fn read_import(&mut self, scope: ScopeId, node: Node<'a>) {
         let source = self.scopes[scope].source;
         let mut found = Vec::new();
+        let is_type = child_of(node, "type").is_some();
         if let Some(clause) = child_of(node, "import_require_clause") {
             if let (Some(name), Some(from)) = (
                 child_of(clause, "identifier"),
@@ -812,12 +838,19 @@ impl<'a> World<'a> {
                             let local = specifier
                                 .child_by_field_name("alias")
                                 .map_or_else(|| name.clone(), |n| source.text_of(n).to_owned());
+                            if child_of(specifier, "type").is_some() {
+                                self.scopes[scope].type_only.imports.insert(local.clone());
+                            }
                             found.push((local, Binding::Named(from.clone(), name)));
                         }
                     }
                     _ => {}
                 }
             }
+        }
+        if is_type {
+            let names = found.iter().map(|(name, _)| name.clone());
+            self.scopes[scope].type_only.imports.extend(names);
         }
         self.scopes[scope].imports.extend(found);
     }
@@ -1150,11 +1183,19 @@ impl<'a> World<'a> {
         }
     }
 
-    /// Every name that a module or a namespace exports.
-    fn all_exports(&self, scope: ScopeId, package: usize) -> Names {
+    /// Every name that a module or a namespace exports, and those of them that lead to
+    /// a declaration with no `export type` and no `import type` on the way, so that a
+    /// consumer can use a value.
+    fn all_exports(&self, scope: ScopeId, package: usize) -> (Names, BTreeSet<String>) {
+        struct Reached {
+            names: Names,
+            values: BTreeSet<String>,
+            /// Each module that `export *` names, with whether it leaves values.
+            stars: Vec<(ScopeId, bool)>,
+        }
         // `export *` can lead back, so each module that it reaches starts with its own
         // names and takes the others' until nothing changes.
-        let mut reached: BTreeMap<ScopeId, (Names, Vec<ScopeId>)> = BTreeMap::new();
+        let mut reached: BTreeMap<ScopeId, Reached> = BTreeMap::new();
         let mut open = vec![scope];
         while let Some(at) = open.pop() {
             if reached.contains_key(&at) {
@@ -1162,6 +1203,7 @@ impl<'a> World<'a> {
             }
             let container = &self.entities[self.scopes[at].entity].path;
             let mut names = Names::new();
+            let mut values = BTreeSet::new();
             for (name, exports) in &self.scopes[at].exports {
                 let targets: BTreeSet<Target> = exports
                     .iter()
@@ -1171,27 +1213,46 @@ impl<'a> World<'a> {
                     self.gap(package, container, GapReason::UnresolvedExport, name);
                 } else {
                     names.insert(name.clone(), targets);
+                    if self.is_value_export(at, name) {
+                        values.insert(name.clone());
+                    }
                 }
             }
             let mut stars = Vec::new();
+            // `export * from` and `export type * from` can name one module.
+            let mut only_types = self.scopes[at].type_only.stars.clone();
             for star in &self.scopes[at].stars {
+                let marked = only_types.iter().position(|s| s == star);
+                if let Some(index) = marked {
+                    only_types.remove(index);
+                }
                 match self.module(at, star) {
-                    Some(module) => stars.push(module),
+                    Some(module) => stars.push((module, marked.is_none())),
                     None => self.gap(package, container, GapReason::ExternalNames, star),
                 }
             }
-            open.extend(&stars);
-            reached.insert(at, (names, stars));
+            open.extend(stars.iter().map(|(module, _)| *module));
+            reached.insert(
+                at,
+                Reached {
+                    names,
+                    values,
+                    stars,
+                },
+            );
         }
         loop {
-            let mut additions: Vec<(ScopeId, String, BTreeSet<Target>)> = Vec::new();
-            for (&at, (names, stars)) in &reached {
-                for from in stars {
-                    for (name, targets) in &reached[from].0 {
+            let mut additions: Vec<(ScopeId, String, BTreeSet<Target>, bool)> = Vec::new();
+            for (&at, one) in &reached {
+                for (from, leaves_values) in &one.stars {
+                    let from = &reached[from];
+                    for (name, targets) in &from.names {
                         let is_own = self.scopes[at].exports.contains_key(name);
-                        let is_known = names.get(name).is_some_and(|t| t.is_superset(targets));
+                        let is_value = *leaves_values && from.values.contains(name);
+                        let is_known = one.names.get(name).is_some_and(|t| t.is_superset(targets))
+                            && (!is_value || one.values.contains(name));
                         if name != "default" && name != "export=" && !is_own && !is_known {
-                            additions.push((at, name.clone(), targets.clone()));
+                            additions.push((at, name.clone(), targets.clone(), is_value));
                         }
                     }
                 }
@@ -1199,16 +1260,98 @@ impl<'a> World<'a> {
             if additions.is_empty() {
                 break;
             }
-            for (at, name, targets) in additions {
-                if let Some((names, _)) = reached.get_mut(&at) {
-                    names.entry(name).or_default().extend(targets);
+            for (at, name, targets, is_value) in additions {
+                if let Some(one) = reached.get_mut(&at) {
+                    if is_value {
+                        one.values.insert(name.clone());
+                    }
+                    one.names.entry(name).or_default().extend(targets);
                 }
             }
         }
         reached
             .remove(&scope)
-            .map(|(names, _)| names)
+            .map(|one| (one.names, one.values))
             .unwrap_or_default()
+    }
+
+    /// Whether an exported name leads to a declaration with no `export type` and no
+    /// `import type` on the way, so that a consumer can use its value.
+    fn is_value_export(&self, scope: ScopeId, name: &str) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut open = vec![(scope, name.to_owned())];
+        while let Some((scope, name)) = open.pop() {
+            if !seen.insert((scope, name.clone())) {
+                continue;
+            }
+            let at = &self.scopes[scope];
+            let Some(exports) = at.exports.get(&name) else {
+                // `export * from` and `export type * from` can name one module.
+                let mut stars = at.stars.clone();
+                for star in &at.type_only.stars {
+                    if let Some(index) = stars.iter().position(|s| s == star) {
+                        stars.remove(index);
+                    }
+                }
+                let modules = stars.iter().filter_map(|star| self.module(scope, star));
+                open.extend(modules.map(|module| (module, name.clone())));
+                continue;
+            };
+            if at.type_only.exports.contains(&name) {
+                continue;
+            }
+            for export in exports {
+                let binding = match export {
+                    Export::Entity(_) => return true,
+                    Export::Binding(Binding::Local(path)) => {
+                        let first = path.first().map_or("", String::as_str);
+                        match at.imports.get(first) {
+                            Some(_) if at.type_only.imports.contains(first) => continue,
+                            Some(binding) if path.len() == 1 => binding,
+                            _ => return true,
+                        }
+                    }
+                    Export::Binding(binding) => binding,
+                };
+                let Binding::Named(specifier, name) = binding else {
+                    return true;
+                };
+                let Some(module) = self.module(scope, specifier) else {
+                    return true;
+                };
+                if name == "default" {
+                    open.push((module, "export=".to_owned()));
+                }
+                open.push((module, name.clone()));
+            }
+        }
+        false
+    }
+
+    /// Whether what a name denotes has a value, and is no type alone.
+    fn has_value(&self, target: &Target, depth: usize) -> bool {
+        let body = match target {
+            Target::External { .. } => return true,
+            Target::Module(module) => *module,
+            Target::Entity(id) => match self.entities[*id].body {
+                Some(body) => body,
+                None => return self.has(target, Meaning::Value),
+            },
+        };
+        let scope = &self.scopes[body];
+        depth < 16
+            && (scope
+                .stars
+                .iter()
+                .any(|star| match self.module(body, star) {
+                    Some(module) => self.has_value(&Target::Module(module), depth + 1),
+                    None => false,
+                })
+                || scope.exports.values().flatten().any(|export| {
+                    self.export_target(body, export, 0)
+                        .iter()
+                        .any(|target| self.has_value(target, depth + 1))
+                }))
     }
 
     // --- Members ---
@@ -1246,24 +1389,37 @@ impl<'a> World<'a> {
             .into_iter()
             .map(|(id, paths)| {
                 let entity = &self.entities[id];
+                let mut signature = if entity.package == package {
+                    self.signature(id)
+                } else {
+                    Signature::default()
+                };
+                mark_type_only(&mut signature, &paths, &found.type_only);
                 ApiMember {
                     kind: entity.kind,
                     entity: self.key(id),
                     paths: paths.into_iter().collect(),
                     access: entity.access.unwrap_or(Access::All),
-                    signatures: Some(self.signature(id))
-                        .filter(|s| entity.package == package && !s.slots.is_empty())
+                    signatures: Some(signature)
+                        .filter(|s| !s.slots.is_empty())
                         .into_iter()
                         .collect(),
                 }
             })
             .collect();
-        out.extend(found.external.into_iter().map(|(entity, paths)| ApiMember {
-            kind: entity.kind,
-            entity,
-            paths: paths.into_iter().collect(),
-            access: Access::All,
-            signatures: Vec::new(),
+        out.extend(found.external.into_iter().map(|(entity, paths)| {
+            let mut signature = Signature::default();
+            mark_type_only(&mut signature, &paths, &found.type_only);
+            ApiMember {
+                kind: entity.kind,
+                entity,
+                paths: paths.into_iter().collect(),
+                access: Access::All,
+                signatures: Some(signature)
+                    .filter(|s| !s.slots.is_empty())
+                    .into_iter()
+                    .collect(),
+            }
         }));
         out.sort_by(|a, b| a.entity.cmp(&b.entity));
         out
@@ -1284,9 +1440,14 @@ impl<'a> World<'a> {
         }
         found.add(self.scopes[scope].entity, path.to_owned());
         open.push(scope);
-        for (name, targets) in self.all_exports(scope, package) {
+        let (names, values) = self.all_exports(scope, package);
+        for (name, targets) in names {
             let path = format!("{path}{separator}{name}");
+            let is_type_only = !values.contains(&name);
             for target in targets {
+                if is_type_only && self.has_value(&target, 0) {
+                    found.type_only.insert(path.clone());
+                }
                 match target {
                     Target::Module(module) => {
                         self.walk(package, module, &path, '.', found, open);
@@ -1569,6 +1730,16 @@ struct Found {
     count: usize,
     entities: BTreeMap<EntityId, BTreeSet<String>>,
     external: BTreeMap<EntityKey, BTreeSet<String>>,
+    /// The paths of a value that is exported as a type only.
+    type_only: BTreeSet<String>,
+}
+
+/// States which of a member's paths give a consumer its type and not its value.
+fn mark_type_only(signature: &mut Signature, paths: &BTreeSet<String>, marked: &BTreeSet<String>) {
+    for path in paths.intersection(marked) {
+        let slot = SlotPath::part("type-only").element(path);
+        signature.text(slot, SlotClass::Library, "true");
+    }
 }
 
 impl Found {

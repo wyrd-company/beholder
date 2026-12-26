@@ -69,7 +69,34 @@ pub(super) fn added(parent: &ApiMember, member: &ApiMember) -> Judged {
 
 /// Whether no consumer can derive a class or construct it.
 fn is_closed(class: &ApiMember) -> bool {
-    text_of(class, "constructors[0].access").as_deref() == Some("private")
+    text_of(class, "constructors[0].access").as_deref() == Some("private") || is_type_only(class)
+}
+
+/// Whether every path of a member is exported as a type only.
+fn is_type_only(member: &ApiMember) -> bool {
+    let is_marked = |path: &String| {
+        super::slots(member)
+            .filter(|slot| slot.path.root() == "type-only")
+            .any(|slot| slot.path == super::SlotPath::part("type-only").element(path))
+    };
+    !member.paths.is_empty() && member.paths.iter().all(is_marked)
+}
+
+/// A path of a value that is exported as a type only on one side.
+fn exported_as_type(changed: &Changed<'_>) -> Judged {
+    let is_new_path = match changed.slot.0.last() {
+        Some(super::SlotSegment::Element(path)) => !changed.before.paths.contains(path),
+        _ => false,
+    };
+    if changed.removed() {
+        compatible("A consumer can use the value too.")
+    } else if is_new_path {
+        compatible("A new path takes nothing away.")
+    } else if changed.before.kind == EntityKind::External {
+        unknown("The name can be one of a type.")
+    } else {
+        breaking("A consumer cannot use the value of a name that is exported as a type only.")
+    }
 }
 
 /// Whether a member is a variable of a namespace, which a consumer can assign to. The
@@ -127,6 +154,9 @@ fn is_interface_member(context: &Context<'_>, member: &ApiMember) -> bool {
 }
 
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
+    if changed.slot.root() == "type-only" {
+        return exported_as_type(changed);
+    }
     let kind = |member: &ApiMember| text_of(member, "language-kind");
     if changed.slot.root() != "language-kind" && kind(changed.before) != kind(changed.after) {
         return unknown("The declaration has another form.");
@@ -169,6 +199,9 @@ fn use_of(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             unknown("Another signature can accept the call.")
         }
         "constructors" | "call-signatures" | "parameters" | "returns" => {
+            if root == "constructors" && is_type_only(changed.before) {
+                return unknown("A consumer could not call the constructor.");
+            }
             // No consumer calls a private constructor.
             if root == "constructors"
                 && changed.slot.leaf() != "access"
@@ -241,6 +274,14 @@ fn signature(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             _ => unknown("The signature has another form."),
         };
     };
+    // `this` is the first entry, so the others move when only one side has it.
+    let has_this = |member: &ApiMember| {
+        let list = super::SlotPath(entry.0[..entry.0.len() - 1].to_vec());
+        text_of(member, &format!("{list}[0].name")).as_deref() == Some("this")
+    };
+    if has_this(changed.before) != has_this(changed.after) {
+        return unknown("Only one side has a `this` parameter.");
+    }
     if !old {
         let mode = text_of(changed.after, &format!("{entry}.mode"));
         let ty = text_of(changed.after, &format!("{entry}.type")).unwrap_or_default();
@@ -503,6 +544,9 @@ fn both(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     match relation(context, changed) {
         None => OPEN_TYPE,
         Some((Fits::Yes, Fits::Yes)) => compatible("Both types have the same values."),
+        Some(_) if changed.new.map(ToString::to_string).as_deref() == Some("any") => {
+            unknown("A value of type `any` is accepted everywhere, and nothing checks its use.")
+        }
         Some((Fits::No, _) | (_, Fits::No)) => {
             breaking("The type excludes a value that it had, or has one that it excluded.")
         }

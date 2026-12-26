@@ -208,6 +208,17 @@ impl<'a> World<'a> {
             implementation: None,
         });
         self.crates[index].root = Some(root);
+        // `#![cfg(..)]` on a crate leaves nothing of it.
+        let cfg = &layout.cfg;
+        if let Some(node) = source.root() {
+            let attributes = inner_attributes(source, node, cfg);
+            self.note_unset(index, &layout.name, node, &attributes);
+            let is_enabled = attributes.enabled(cfg);
+            self.entities[root].attributes = attributes;
+            if !is_enabled {
+                return;
+            }
+        }
         let here = directory(&layout.root).to_owned();
         let place = Place {
             file_directory: here.clone(),
@@ -457,7 +468,7 @@ impl<'a> World<'a> {
         &mut self,
         sources: &'a Sources<'a>,
         parent: ModuleId,
-        declaration: Declaration<'a>,
+        mut declaration: Declaration<'a>,
         place: &Place,
     ) {
         let node = declaration.node;
@@ -466,43 +477,24 @@ impl<'a> World<'a> {
             .attributes
             .named("path")
             .find_map(|a| a.value.clone());
-        let id = self.item(parent, declaration);
-        self.name(parent, Namespace::Type, id);
-        let crate_index = self.entities[id].crate_index;
-        let name = self.entities[id].name.clone();
-        let module = self.modules.len();
-        self.modules.push(Module {
-            entity: id,
-            crate_index,
-            parent: Some(parent),
-            ..Module::default()
-        });
-        self.entities[id].module_of_itself = Some(module);
-
+        let crate_index = self.modules[parent].crate_index;
+        let name = node
+            .child_by_field_name("name")
+            .map(|n| identifier(source.text_of(n)))
+            .unwrap_or_default();
         let nested =
             |directory: &str, path: &str| join(directory, path).unwrap_or_else(|| path.to_owned());
-        if let Some(body) = node.child_by_field_name("body") {
-            let place = Place {
-                module_directory: nested(
-                    &place.module_directory,
-                    path_attribute.as_deref().unwrap_or(&name),
-                ),
-                inline: true,
-                ..place.clone()
-            };
-            self.read_items(sources, module, source, body, &place);
-            return;
-        }
-
+        let body = node.child_by_field_name("body");
         // The file of `mod name;`, and the directory its own modules are in.
-        let candidates = match path_attribute {
+        let candidates = match &path_attribute {
+            _ if body.is_some() => Vec::new(),
             Some(path) => {
                 let from = if place.inline {
                     &place.module_directory
                 } else {
                     &place.file_directory
                 };
-                let file = nested(from, &path);
+                let file = nested(from, path);
                 let own = directory(&file).to_owned();
                 vec![(file, own)]
             }
@@ -517,6 +509,48 @@ impl<'a> World<'a> {
         let found = candidates
             .iter()
             .find_map(|(file, own)| Some((sources.get(file)?, own)));
+
+        // What `#![..]` in the module says holds for the module.
+        let inside = match (body, found) {
+            (Some(body), _) => Some((source, body)),
+            (None, Some((source, _))) => source.root().map(|root| (source, root)),
+            (None, None) => None,
+        };
+        if let Some((source, container)) = inside {
+            let cfg = &self.crates[crate_index].layout.cfg;
+            let inner = inner_attributes(source, container, cfg);
+            let owner = self.entities[self.modules[parent].entity].path.clone();
+            self.note_unset(crate_index, &owner, node, &inner);
+            if !inner.enabled(cfg) {
+                return;
+            }
+            declaration.attributes.0.extend(inner.0);
+        }
+
+        let id = self.item(parent, declaration);
+        self.name(parent, Namespace::Type, id);
+        let module = self.modules.len();
+        self.modules.push(Module {
+            entity: id,
+            crate_index,
+            parent: Some(parent),
+            ..Module::default()
+        });
+        self.entities[id].module_of_itself = Some(module);
+
+        if let Some(body) = body {
+            let place = Place {
+                module_directory: nested(
+                    &place.module_directory,
+                    path_attribute.as_deref().unwrap_or(&name),
+                ),
+                inline: true,
+                ..place.clone()
+            };
+            self.read_items(sources, module, source, body, &place);
+            return;
+        }
+
         match found {
             Some((source, own)) => {
                 let place = Place {
@@ -978,23 +1012,46 @@ fn attributed<'t>(
     for node in nodes {
         match node.kind() {
             "attribute_item" => {
-                let text = source.text_of(node);
-                let inner = text
-                    .trim_start_matches(['#', ' '])
-                    .strip_prefix('[')
-                    .and_then(|t| t.strip_suffix(']'));
-                if let Some(meta) = inner.and_then(Meta::parse) {
+                if let Some(meta) = attribute(source.text_of(node)) {
                     pending.add(meta, cfg);
                 }
             }
             "inner_attribute_item" => {}
             // A tuple field's visibility comes between its attributes and its type.
-            "visibility_modifier" => out.push((node, Attributes::default())),
+            "visibility_modifier" => out.push((node, pending.clone())),
             _ => {
                 out.push((node, std::mem::take(&mut pending)));
             }
         }
     }
+    out
+}
+
+/// What `#[..]` or `#![..]` holds.
+fn attribute(text: &str) -> Option<Meta> {
+    text.trim_start_matches(['#', '!', ' '])
+        .strip_prefix('[')
+        .and_then(|t| t.strip_suffix(']'))
+        .and_then(Meta::parse)
+}
+
+/// The attributes that a file or a module's body states about the module, of the kinds
+/// that decide whether a consumer can use it.
+fn inner_attributes(
+    source: &Source<'_>,
+    container: Node<'_>,
+    cfg: &BTreeSet<String>,
+) -> Attributes {
+    let mut out = Attributes::default();
+    for node in children(container) {
+        if node.kind() == "inner_attribute_item" {
+            if let Some(meta) = attribute(source.text_of(node)) {
+                out.add(meta, cfg);
+            }
+        }
+    }
+    out.0
+        .retain(|meta| matches!(meta.path.as_str(), "cfg" | "cfg_attr" | "doc"));
     out
 }
 

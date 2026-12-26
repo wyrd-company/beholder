@@ -286,14 +286,17 @@ impl<'s> Index<'s> {
     }
 
     /// The items that a member holds, by their canonical paths in Rust.
-    fn items(&self, member: &'s ApiMember) -> impl Iterator<Item = &'s ApiMember> + '_ {
+    fn items(&self, member: &'s ApiMember) -> impl Iterator<Item = &'s ApiMember> {
         let distribution = member.entity.distribution.as_str();
+        // `Service2` sorts between `Service` and `Service::`.
         let prefix = format!("{}::", member.entity.path);
-        self.by_entity
-            .range((distribution, member.entity.path.as_str())..)
-            .skip(1)
-            .take_while(move |((of, path), _)| *of == distribution && path.starts_with(&prefix))
+        let found: Vec<&'s ApiMember> = self
+            .by_entity
+            .range((distribution, prefix.as_str())..)
+            .take_while(|((of, path), _)| *of == distribution && path.starts_with(&prefix))
             .flat_map(|(_, members)| members.iter().copied())
+            .collect();
+        found.into_iter()
     }
 
     /// The member that holds another one, by its canonical path.

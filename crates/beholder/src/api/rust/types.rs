@@ -37,6 +37,7 @@ pub(super) fn parameter_names(source: &Source<'_>, item: Node<'_>) -> Vec<String
     item.child_by_field_name("type_parameters")
         .into_iter()
         .flat_map(children)
+        .filter(|p| p.kind() != "attribute_item")
         .filter_map(|p| p.child_by_field_name("name").or(Some(p)))
         .map(|n| identifier(source.text_of(n)))
         .collect()
@@ -423,15 +424,14 @@ impl<'w, 'a> Scope<'w, 'a> {
             .into_iter()
             .map(|argument| match argument.kind() {
                 "lifetime" => self.lifetime(argument),
-                "type_binding" => Term::Sequence(vec![
-                    Term::text(
-                        argument
-                            .child_by_field_name("name")
-                            .map_or("", |n| self.text(n)),
-                    ),
-                    Term::text(" = "),
-                    self.field(argument, "type"),
-                ]),
+                "type_binding" => {
+                    let name = argument.child_by_field_name("name");
+                    let mut parts = vec![Term::text(name.map_or("", |n| self.text(n)))];
+                    parts.extend(self.arguments(argument.child_by_field_name("type_arguments")));
+                    parts.push(Term::text(" = "));
+                    parts.push(self.field(argument, "type"));
+                    Term::Sequence(parts)
+                }
                 "trait_bounds" => self.bounds(argument),
                 "block" | "integer_literal" | "boolean_literal" | "char_literal"
                 | "negative_literal" | "string_literal" => self.constant(argument),

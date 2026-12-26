@@ -1,11 +1,11 @@
 //! Public API snapshots of Rust crates.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use beholder::api::{
-    assess, compare, snapshot, ApiChange, ApiMember, ApiObservation, ApiSnapshot, ContextSpec,
-    DistributionKey, DistributionSpec, Edition, EntityKind, Evidence, GapReason, Layout, Limit,
-    Presence, RustCrate, SlotClass,
+    assess, compare, rust_target_cfg, snapshot, ApiChange, ApiMember, ApiObservation, ApiSnapshot,
+    ContextSpec, DistributionKey, DistributionSpec, Edition, EntityKind, Evidence, GapReason,
+    Layout, Limit, Presence, RustCrate, SlotClass,
 };
 use beholder::walk::SourceFile;
 
@@ -831,4 +831,86 @@ fn a_change_far_down_a_chain_of_hidden_types_shows() {
     };
     assert!(compare(&chain("a"), &chain("a")).is_unchanged());
     assert!(!compare(&chain("a"), &chain("b")).is_unchanged());
+}
+
+/// `#![..]` at the top of a file says what `#[..]` on its `mod` item would.
+#[test]
+fn an_inner_attribute_of_a_file_holds_for_its_module() {
+    let at = |attribute: &str, layout: RustCrate| {
+        let text = format!("//! A module.\n{attribute}\npub fn handle() {{}}\n");
+        let files = [("src/lib.rs", "pub mod win;\n"), ("src/win.rs", &text)];
+        snap(&files, layout)
+    };
+    let layout = || RustCrate::new("demo", "src/lib.rs");
+    assert_eq!(paths(&at("#![cfg(windows)]", layout())), ["demo"]);
+    let all = ["demo", "demo::win", "demo::win::handle"];
+    assert_eq!(paths(&at("#![cfg(unix)]", layout())), all);
+    assert_eq!(paths(&at("#![allow(dead_code)]", layout())), all);
+
+    let hidden = at("#![doc(hidden)]", layout());
+    let handle = member(&hidden, "demo::win::handle");
+    let mut slots = handle.signatures.iter().flat_map(|s| &s.slots);
+    assert!(slots.any(|slot| slot.path.to_string() == "hidden"));
+
+    // A build script could turn the module on.
+    let unset = at("#![cfg(has_it)]", layout());
+    assert_eq!(paths(&unset), ["demo"]);
+    let gaps = &unset.distributions[0].gaps;
+    assert_eq!(gaps[0].reason, GapReason::UnsetOption);
+}
+
+#[test]
+fn a_crate_that_its_own_attribute_turns_off_has_no_items() {
+    assert_eq!(paths(&lib("#![cfg(windows)]\npub fn f() {}\n")), ["demo"]);
+    let on = lib("#![no_std]\n#![cfg(unix)]\npub fn f() {}\n");
+    assert_eq!(paths(&on), ["demo", "demo::f"]);
+}
+
+#[test]
+fn a_derive_is_the_implementation_that_it_writes() {
+    let derived = lib("#[derive(Clone)] pub struct Foo<T: Copy>(pub T);\n");
+    let written = lib("pub struct Foo<T: Copy>(pub T);\n\
+         impl<T: Copy + Clone> Clone for Foo<T> { fn clone(&self) -> Self { Foo(self.0) } }\n");
+    let changes: Vec<ApiChange> = compare(&derived, &written)
+        .distributions
+        .into_iter()
+        .flat_map(|d| d.changes)
+        .filter(|change| !matches!(change, ApiChange::SlotUnknown { .. }))
+        .collect();
+    assert!(changes.is_empty(), "{changes:#?}");
+}
+
+#[test]
+fn an_attribute_on_a_type_parameter_is_not_its_name() {
+    let snapshot = lib("pub struct Foo<#[allow(unused)] T>(pub T);\n");
+    assert_eq!(
+        slots(&snapshot, "demo::Foo")["type-parameters[0].name"],
+        "T"
+    );
+}
+
+#[test]
+fn a_pointer_sized_integer_has_the_width_of_the_target() {
+    let text = "pub const MAX: usize = usize::MAX;\npub const NOT: usize = !0;\n\
+                pub const BIG: usize = 1 << 40;\n";
+    let at = |cfg: BTreeSet<String>| {
+        let layout = RustCrate {
+            cfg,
+            ..RustCrate::new("demo", "src/lib.rs")
+        };
+        let snapshot = snap(&[("src/lib.rs", text)], layout);
+        ["MAX", "NOT", "BIG"]
+            .map(|name| slots(&snapshot, &format!("demo::{name}"))["value"].clone())
+    };
+    let wide = "18446744073709551615";
+    let narrow = "4294967295";
+    assert_eq!(
+        at(rust_target_cfg("x86_64-unknown-linux-gnu")),
+        [wide, wide, "1099511627776"]
+    );
+    assert_eq!(
+        at(rust_target_cfg("wasm32-unknown-unknown")),
+        [narrow, narrow, "?"]
+    );
+    assert_eq!(at(BTreeSet::new()), ["?", "?", "?"]);
 }

@@ -338,13 +338,8 @@ impl<'a> World<'a> {
             }
             _ => true,
         };
-        let constraint = text
-            .lines()
-            .map(str::trim)
-            .take_while(|line| line.is_empty() || line.starts_with("//"))
-            .find_map(|line| line.strip_prefix("//go:build "));
         selected
-            && constraint.is_none_or(|expression| {
+            && build_constraint(text).is_none_or(|expression| {
                 let mut tokens = build_tokens(expression).into_iter().peekable();
                 build_or(&mut tokens, layout)
             })
@@ -1395,6 +1390,35 @@ fn default_name(path: &str) -> String {
     // `gopkg.in/yaml.v3` is `yaml`, and `go-cmp` style names vary.
     let name = name.split_once(".v").map_or(name, |(name, _)| name);
     name.trim_start_matches("go-").to_owned()
+}
+
+/// The expression of a file's `//go:build` line. Only blank lines and comments can come
+/// before it.
+fn build_constraint(text: &str) -> Option<&str> {
+    let mut in_block = false;
+    for line in text.lines() {
+        let mut rest = line.trim();
+        if !in_block {
+            if let Some(expression) = rest.strip_prefix("//go:build ") {
+                return Some(expression);
+            }
+        }
+        while !rest.is_empty() {
+            if in_block {
+                let Some((_, after)) = rest.split_once("*/") else {
+                    break;
+                };
+                in_block = false;
+                rest = after.trim_start();
+            } else if rest.starts_with("//") {
+                break;
+            } else {
+                rest = rest.strip_prefix("/*")?;
+                in_block = true;
+            }
+        }
+    }
+    None
 }
 
 type BuildTokens = std::iter::Peekable<std::vec::IntoIter<String>>;

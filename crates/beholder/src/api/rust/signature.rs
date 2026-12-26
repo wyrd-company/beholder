@@ -85,6 +85,10 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
         }
         EntityKind::Type => {
             scope.bind(node, "item");
+            if entity.language_kind != "trait" {
+                let name = scope.name(Some(Target::Entity(id)), &entity.name);
+                scope.self_type = Some(applied(name, &scope, node));
+            }
             generics(&scope, node, &SlotPath::default(), &mut out);
             let mut modifiers = modifiers(&["non_exhaustive"]);
             if entity.language_kind == "trait" {
@@ -116,6 +120,9 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
                 }
                 foreign_implementations(world, id, &mut out);
             } else {
+                // As in an implementation that the source writes.
+                let mut scope = Scope::new(world, entity.module, source);
+                scope.bind(node, "impl");
                 derives(world, id, &scope, node, &mut out);
                 bases(world, id, &mut out);
                 // The contract has no slot for these.
@@ -212,7 +219,11 @@ fn owner_scope(world: &World<'_>, owner: EntityId, scope: &mut Scope<'_, '_>) {
             let target = Target::Entity(owner);
             scope.self_trait = Some((applied(name, scope, node), target));
         }
-        "struct" | "enum" | "union" => scope.bind(node, "impl"),
+        "struct" | "enum" | "union" => {
+            scope.bind(node, "impl");
+            let name = scope.name(Some(Target::Entity(owner)), &entity.name);
+            scope.self_type = Some(applied(name, scope, node));
+        }
         _ => {}
     }
 }
@@ -259,12 +270,14 @@ fn implementation(world: &World<'_>, index: usize, scope: &mut Scope<'_, '_>, ou
     scope.self_type = Some(term);
 }
 
-/// Whether a block has binders or a self type with arguments.
+/// Whether a block has binders, or a self type that is more than a name.
 fn is_specialized(block: Node<'_>, self_type: Node<'_>) -> bool {
-    self_type.kind() == "generic_type"
-        || block
-            .child_by_field_name("type_parameters")
-            .is_some_and(|p| !children(p).is_empty())
+    matches!(
+        self_type.kind(),
+        "generic_type" | "dynamic_type" | "bounded_type"
+    ) || block
+        .child_by_field_name("type_parameters")
+        .is_some_and(|p| !children(p).is_empty())
 }
 
 /// `type-parameters` and `where`. A bound on a bare parameter is in the parameter's

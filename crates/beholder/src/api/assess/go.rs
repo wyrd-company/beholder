@@ -209,12 +209,14 @@ fn differs(beneath: &str, unnamed: &str, form: impl Fn(&str) -> Option<&'static 
         || (beneath != unnamed && !beneath.contains('@') && !unnamed.contains('@'))
 }
 
-/// Whether a member is a method of an interface, which a consumer's type can have.
-fn is_interface_method(context: &Context<'_>, member: &ApiMember) -> bool {
-    context
-        .owner(member, Side::Before)
-        .and_then(|owner| text_of(owner, "underlying"))
-        .is_some_and(|text| text.starts_with("interface") && !is_sealed(&text))
+/// Whether a consumer can need a method to have its exact signature: one of an
+/// interface, which a consumer's type can have, or one of another type, which an
+/// interface of a consumer can need.
+fn is_matched(context: &Context<'_>, member: &ApiMember) -> bool {
+    member.kind == EntityKind::Callable
+        && context
+            .owner(member, Side::Before)
+            .is_some_and(|owner| text_of(owner, "underlying").is_none_or(|text| !is_sealed(&text)))
 }
 
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
@@ -224,9 +226,12 @@ pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
         matches!(changed.slot.root(), "parameters" | "returns") && changed.slot.leaf() != "name";
     if is_signature
         && judged.0 == super::Verdict::Compatible
-        && is_interface_method(context, changed.before)
+        && is_matched(context, changed.before)
+        && !matches!(context.distinct(changed), Distinct::Same)
     {
-        return unknown("A type that implements the interface has the old signature.");
+        return unknown(
+            "An interface of a consumer, or a type for this one, can have the old signature.",
+        );
     }
     judged
 }
@@ -265,7 +270,7 @@ fn call(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             }
         }
         "receiver" => receiver(changed),
-        "type-parameters" => type_parameter(changed),
+        "type-parameters" => type_parameter(context, changed),
         "bases" => {
             if changed.removed() {
                 let is_visible = changed
@@ -383,7 +388,7 @@ fn receiver(changed: &Changed<'_>) -> Judged {
     }
 }
 
-fn type_parameter(changed: &Changed<'_>) -> Judged {
+fn type_parameter(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     let Some((_, old, new)) = changed.entry("type-parameters") else {
         return unknown("The type parameter has no position.");
     };
@@ -399,20 +404,21 @@ fn type_parameter(changed: &Changed<'_>) -> Judged {
         return breaking("A consumer that writes the argument passes too many.");
     }
     let terms = |side: Side| -> Option<Vec<String>> {
-        let text = changed.text(side)?;
-        let all: Vec<String> = items(&text.0, " | ")
+        let settled = context.settled(changed.text(side)?, side)?;
+        let all: Vec<String> = items(&settled, " | ")
             .into_iter()
-            .map(|t| super::TypeText(t.clone()).to_string())
+            .map(|t| super::Written::new(t).exact)
             .collect();
         // A named constraint, or one with methods, is not a list of terms.
         all.iter()
-            .all(|t| !t.starts_with("@") && !t.starts_with("interface"))
+            .all(|t| !t.contains('@') && !t.starts_with("interface"))
             .then_some(all)
     };
-    if changed.new.map(ToString::to_string).as_deref() == Some("any") {
+    let new = terms(Side::After);
+    if new.as_ref().is_some_and(|new| *new == ["any"]) {
         return compatible("Every type satisfies the constraint.");
     }
-    let (Some(old), Some(new)) = (terms(Side::Before), terms(Side::After)) else {
+    let (Some(old), Some(new)) = (terms(Side::Before), new) else {
         return unknown("The constraint can accept the same types.");
     };
     match accepts(&old, &new) {
