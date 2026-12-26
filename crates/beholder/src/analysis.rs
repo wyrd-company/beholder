@@ -69,12 +69,29 @@ pub struct Phase2 {
 }
 
 /// A complete analysis of one file set.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+///
+/// Two analyses are equal when their results are. Each file's content hash is one of
+/// them, so analyses of different source are not equal, and an analysis read back
+/// from storage equals the one that was stored.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Analysis {
     pub fingerprint: Fingerprint,
     /// Phase 1 output, stably sorted by path.
     pub files: Vec<FileAnalysis>,
     pub phase2: Phase2,
+    /// The content of each file a grammar reads, by path. [`crate::api::snapshot`]
+    /// reads it. It is never stored: a store holds results, and the repository
+    /// already holds the source.
+    #[serde(skip)]
+    pub sources: BTreeMap<String, String>,
+}
+
+impl PartialEq for Analysis {
+    fn eq(&self, other: &Self) -> bool {
+        self.fingerprint == other.fingerprint
+            && self.files == other.files
+            && self.phase2 == other.phase2
+    }
 }
 
 impl Analysis {
@@ -145,6 +162,11 @@ pub fn run_with_cache(
             fingerprint: Fingerprint::new(config),
             files: analyses,
             phase2,
+            sources: files
+                .iter()
+                .filter(|file| crate::lang::for_path(&file.path).is_some())
+                .map(|file| (file.path.clone(), file.contents.clone()))
+                .collect(),
         },
         stats,
     )

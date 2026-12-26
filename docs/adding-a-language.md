@@ -1,6 +1,6 @@
 # Adding a language
 
-Language support is data. Adding one adds files and one table entry. It adds no Rust code path, no `match` on a language id, and no branch anywhere in the crate.
+Language support is data. Adding one adds files and one table entry. It adds no Rust code path, no `match` on a language id, and no branch in the analyzer. [Public API snapshots](#what-a-language-contributes) are the one exception, and they are optional.
 
 ## What a language contributes
 
@@ -18,6 +18,8 @@ Six query files, one table entry, and a grammar dependency.
 | `crates/beholder/Cargo.toml` | The grammar crate, e.g. `tree-sitter-go` |
 
 If a language needs anything else, that is a design failure. Report it rather than absorbing it into crate code.
+
+Public API snapshots are the exception, and a language works without one. Reading a declaration's type needs the language's own type grammar, so each supported language has an extractor in `crates/beholder/src/api/<id>.rs` and breaking-change rules in `crates/beholder/src/api/assess/<id>.rs`. A language with no extractor reports that its public API is unsupported.
 
 Go and TypeScript were both added this way, and the honest record of what they cost is below under [What Go and TypeScript actually required](#what-go-and-typescript-actually-required).
 
@@ -104,7 +106,7 @@ The suppression captures are how the awkward cases stay in data. An `else if` is
 
 ## What Go and TypeScript actually required
 
-Both are query files and one table entry each. Neither has a code path, and nothing in the crate branches on a language id. Two things did surface, and this is the record of them.
+Both are query files and one table entry each. Neither has a code path in the analyzer, and nothing there branches on a language id. Two things did surface, and this is the record of them.
 
 **Go needed a second way to read imports.** The original mechanism expanded one nested path tree, which is a Rust shape. Go's `import alias "path/pkg"` puts the source and the binding in separate places and nests not at all. That became `ImportStyle`, declared per language. It is a mechanism the crate did not have — a real addition to crate code, made once — rather than a Go branch, and TypeScript then needed the same one. A fourth language picks a style.
 

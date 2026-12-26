@@ -495,13 +495,13 @@ impl CategoryCounts {
     /// `matched / (matched + missing + incorrect)`, or `None` when denominator is 0.
     pub fn recall(&self) -> Option<f64> {
         let denom = self.matched + self.missing + self.incorrect();
-        (denom > 0).then(|| self.matched as f64 / denom as f64)
+        (denom > 0).then_some(self.matched as f64 / denom as f64)
     }
 
     /// `matched / (matched + unexpected + incorrect)`, or `None` when denominator is 0.
     pub fn precision(&self) -> Option<f64> {
         let denom = self.matched + self.unexpected + self.incorrect();
-        (denom > 0).then(|| self.matched as f64 / denom as f64)
+        (denom > 0).then_some(self.matched as f64 / denom as f64)
     }
 }
 
@@ -551,7 +551,7 @@ impl MacroRate {
             }
         }
         Self {
-            mean: (included > 0).then(|| sum / included as f64),
+            mean: (included > 0).then_some(sum / included as f64),
             included_projects: included,
             excluded_zero_denominator: excluded,
         }

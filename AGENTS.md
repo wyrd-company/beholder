@@ -37,7 +37,7 @@ Beholder is a structural index of a codebase that answers two questions: what is
 .
 ├── action.yml                          # Composite GitHub Action for PR reporting and index publication
 ├── crates/
-│   ├── beholder/                       # Core Rust library: index, analysis, delta, report, and Git store
+│   ├── beholder/                       # Core Rust library: index, analysis, delta, report, public API comparison, and Git store
 │   ├── beholder-cli/                   # Command-line interface crate
 │   ├── beholder-oracle/                # Measures heuristic resolver accuracy against an external reference index
 │   ├── beholder-semantic-oracle/       # Unpublished semantic-oracle schemas, validation, audit, and evaluator
@@ -56,7 +56,7 @@ Beholder is a structural index of a codebase that answers two questions: what is
 ## Thar be Dragons
 
 - Phase 1 must never read machine-local state (absolute paths, global git excludes, `.git/info/exclude`, parent `.gitignore` files, or wall clock) or another file's content.
-- Language support is data: tree-sitter query files plus a language table entry following `docs/adding-a-language.md`. Do not add per-language code paths in the analyzer.
+- Language support is data: tree-sitter query files plus a language table entry following `docs/adding-a-language.md`. Do not add per-language code paths in the analyzer. The one exception is `crates/beholder/src/api/`, whose extractors and breaking-change rules need each language's type grammar.
 - Keep `crates/beholder-cli` limited to CLI concerns; put analysis and domain behavior in `crates/beholder`.
 - Oracle facts come only from source, build configuration, and language specifications (with compiler checks only as specified in `docs/technical-designs/semantic-oracle-signatures.yml`), never from SCIP, Beholder, or another evaluated indexer.
 - `beholder-semantic-oracle` and `beholder-semantic-oracle-cli` are unpublished (`publish = false`); they are not release units and take no Intentional intent.
