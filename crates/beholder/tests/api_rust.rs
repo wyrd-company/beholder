@@ -914,3 +914,25 @@ fn a_pointer_sized_integer_has_the_width_of_the_target() {
     );
     assert_eq!(at(BTreeSet::new()), ["?", "?", "?"]);
 }
+
+#[test]
+fn a_trait_that_requires_itself_ends() {
+    let traits = "pub trait A: B {}\npub trait B: A {}\n";
+    let before = lib(&format!("{traits}pub fn f<T: ?Sized + A>(_: &T) {{}}\n"));
+    let after = lib(&format!("{traits}pub fn f<T: A>(_: &T) {{}}\n"));
+    assert!(!assess(&before, &after).is_known_break());
+}
+
+#[test]
+fn self_in_a_predicate_is_the_type_in_every_implementation() {
+    let body = "fn clone(&self) -> Self { W(self.0.clone()) }";
+    let written = |name: &str| {
+        lib(&format!(
+            "#[derive(Debug)] pub struct W<T>(pub T) where {name}: Sized;\n\
+             impl<T: Clone> Clone for W<T> where {name}: Sized {{ {body} }}\n"
+        ))
+    };
+    let delta = compare(&written("Self"), &written("W<T>"));
+    let mut changes = delta.distributions.iter().flat_map(|d| &d.changes);
+    assert!(changes.all(|change| matches!(change, ApiChange::SlotUnknown { slot, .. } if slot.root() == "auto-traits")));
+}

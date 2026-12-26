@@ -15176,23 +15176,6 @@ export function f(c:lib.C):number{return c.id;}
 '''
 
 [[pair]]
-id = "export-type-import"
-language = "typescript"
-what = "class that a module imports as a type is exported"
-breaks = true
-verdict = "known-break"
-before = '''
-class A{x=1} export{A as T};
-'''
-after = '''
-class A{x=1} type B=A;export{type A as T};
-'''
-consumer = '''
-import * as lib from './lib.js';
-new lib.T();
-'''
-
-[[pair]]
 id = "export-from-type"
 language = "typescript"
 what = "interface of a module is exported as a type only"
@@ -15377,4 +15360,286 @@ export interface P{data:unknown}
 consumer = '''
 import * as lib from './lib.js';
 export function f(p:lib.P):string{return p.data;}
+'''
+
+[[pair]]
+id = "interface-to-type-only-class"
+language = "typescript"
+what = "interface becomes a class that is exported as a type only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface A{x:number}
+'''
+after = '''
+class A{x:number=1} export type{A};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const v:lib.A={x:1};
+'''
+
+[[pair]]
+id = "type-only-namespace-gains-value"
+language = "typescript"
+what = "namespace that is a type only gains a value"
+breaks = false
+verdict = "no-known-break"
+before = '''
+namespace M{export interface I{x:number}} export type{M};
+'''
+after = '''
+namespace M{export interface I{x:number} export const y:number=1;} export type{M};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const v:lib.M.I={x:1};
+'''
+
+[[pair]]
+id = "namespace-of-types-to-type-only"
+language = "typescript"
+what = "namespace with no value is exported as a type only"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export namespace M{export interface I{x:number}}
+'''
+after = '''
+namespace M{export interface I{x:number}} export type{M};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const v:lib.M.I={x:1};
+'''
+
+[[pair]]
+id = "module-namespace-to-type-only"
+language = "typescript"
+what = "module of types is exported under a name as a type only"
+breaks = true
+verdict = "known-break"
+before = '''
+export*as ns from './a.js';
+'''
+after = '''
+export type*as ns from './a.js';
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const o:object=lib.ns;
+'''
+
+[[pair]]
+id = "type-star-and-removal"
+language = "typescript"
+what = "function is gone from a module with `export type *`"
+breaks = true
+verdict = "known-break"
+before = '''
+export type*from './a.js';export function gone():void{}
+'''
+after = '''
+export type*from './a.js';
+'''
+consumer = '''
+import * as lib from './lib.js';
+lib.gone();
+'''
+
+[[pair]]
+id = "field-to-any-alias"
+language = "typescript"
+what = "field becomes `any` through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export type Any=any;export interface P{data:string}
+'''
+after = '''
+export type Any=any;export interface P{data:Any}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(p:lib.P):string{p.data='a';return p.data;}
+'''
+
+[[pair]]
+id = "field-to-any-union"
+language = "typescript"
+what = "field becomes a union with `any`"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export interface P{data:string}
+'''
+after = '''
+export interface P{data:string|any}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export function f(p:lib.P):string{p.data='a';return p.data;}
+'''
+
+[[pair]]
+id = "return-to-any-alias"
+language = "typescript"
+what = "function returns `any` through an alias"
+breaks = false
+verdict = "no-known-break"
+before = '''
+export type Any=any;export function f():string{return 'a'}
+'''
+after = '''
+export type Any=any;export function f():Any{return 'a'}
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const x:string=lib.f();
+'''
+
+[[pair]]
+id = "export-type-import"
+language = "typescript"
+what = "class that a module imports as a type is exported"
+breaks = true
+verdict = "known-break"
+before = '''
+export class A{x=1} import{A as B}from './lib.js';export{B as T};
+'''
+after = '''
+export class A{x=1} import type{A as B}from './lib.js';export{B as T};
+'''
+consumer = '''
+import * as lib from './lib.js';
+new lib.T();
+'''
+
+[[pair]]
+id = "one-of-two-predicates-to-bound"
+language = "rust"
+what = "one of two predicates becomes a bound"
+breaks = false
+verdict = "no-known-break"
+before = '''
+pub trait Tr{type Item;} pub fn p<T,U>(_:T,_:U) where T:Tr<Item=U>,T::Item:Clone,Vec<T>:Send{}
+'''
+after = '''
+pub trait Tr{type Item;} pub fn p<T,U:Clone>(_:T,_:U) where T:Tr<Item=U>,Vec<T>:Send{}
+'''
+consumer = '''
+#[allow(dead_code)] fn call<T,U>(t:T,u:U) where T:lib::Tr<Item=U>,T::Item:Clone,Vec<T>:Send{lib::p(t,u);} fn main(){}
+'''
+
+[[pair]]
+id = "two-predicates-stay"
+language = "rust"
+what = "function gains a bound and keeps two predicates"
+breaks = true
+verdict = "known-break"
+before = '''
+pub fn p<T>(_:T) where Vec<T>:Send,Option<T>:Send{}
+'''
+after = '''
+pub fn p<T:Clone>(_:T) where Vec<T>:Send,Option<T>:Send{}
+'''
+consumer = '''
+struct A;fn main(){lib::p(A);}
+'''
+
+[[pair]]
+id = "trait-object-method-send-first"
+language = "rust"
+what = "method of a trait object returns another type (`impl dyn Send+Widget`)"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Send+Widget{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl dyn Send+Widget{pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn Send+lib::Widget>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-lifetime-first"
+language = "rust"
+what = "method of a trait object returns another type (`impl<'a> dyn 'a+Widget`)"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl<'a> dyn 'a+Widget{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl<'a> dyn 'a+Widget{pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn lib::Widget>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "trait-object-method-every-lifetime"
+language = "rust"
+what = "method of a trait object for every lifetime returns another type"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget<'a>{fn id(&self)->&'a str;} impl dyn for<'a> Widget<'a>{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget<'a>{fn id(&self)->&'a str;} impl dyn for<'a> Widget<'a>{pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn for<'a> lib::Widget<'a>>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
+'''
+
+[[pair]]
+id = "method-only-on-trait-object"
+language = "rust"
+what = "method is gone from a type, and a trait object of a new trait has it"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{} impl dyn Widget{pub fn label(&self)->u32{1}} pub struct S;impl S{pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{} impl dyn Widget{pub fn label(&self)->u32{1}} pub struct S;impl Widget for S{}
+'''
+consumer = '''
+fn main(){let _=lib::S.label();}
+'''
+
+[[pair]]
+id = "namespace-with-private-value-to-type-only"
+language = "typescript"
+what = "namespace that exports no value of its own is exported as a type only"
+breaks = true
+verdict = "no-known-break"
+before = '''
+export namespace M{const y:number=1;y;export interface I{x:number}}
+'''
+after = '''
+namespace M{const y:number=1;y;export interface I{x:number}} export type{M};
+'''
+consumer = '''
+import * as lib from './lib.js';
+export const o:object=lib.M;
+'''
+
+[[pair]]
+id = "trait-object-method-parentheses"
+language = "rust"
+what = "method of a trait object in parentheses returns another type"
+breaks = true
+verdict = "known-break"
+before = '''
+pub trait Widget{fn id(&self)->u32;} impl (dyn Widget+Send){pub fn label(&self)->u32{1}}
+'''
+after = '''
+pub trait Widget{fn id(&self)->u32;} impl (dyn Widget+Send){pub fn label(&self)->u64{1}}
+'''
+consumer = '''
+fn show(w:Box<dyn lib::Widget+Send>)->u32{w.label()} fn main(){let _=show as fn(_)->_;}
 '''

@@ -217,6 +217,7 @@ pub(super) fn gains_item(context: &Context<'_>, after: &ApiMember, name: &str) -
                     .sides
                     .after
                     .items(base)
+                    .filter(|item| !is_object_item(item))
                     .any(|item| item.entity.path.ends_with(&format!("::{name}"))),
                 None => true,
             }
@@ -964,7 +965,7 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
     // `?Sized` takes a bound away.
     if lost.iter().any(|b| is_relaxed(b)) {
         let mut others = old.iter().filter(|b| !is_relaxed(b));
-        return if others.all(|bound| can_be_unsized(context, bound)) {
+        return if others.all(|bound| can_be_unsized(context, bound, &mut Vec::new())) {
             breaking("A type with no fixed size does not satisfy the bound.")
         } else {
             unknown("Another bound can need a fixed size too.")
@@ -981,14 +982,11 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
     if !lost.is_empty() {
         return unknown("The bound that is gone can require the new one.");
     }
-    let predicates = |member: &ApiMember| {
-        let is_where =
-            |s: &super::SlotSegment| matches!(s, super::SlotSegment::Part(p) if p == "where");
-        slots(member)
-            .filter(|slot| slot.path.0.iter().any(is_where))
-            .count()
-    };
-    if predicates(changed.before) > predicates(changed.after) {
+    let after = predicates(changed.after);
+    if predicates(changed.before)
+        .iter()
+        .any(|one| !after.contains(one))
+    {
         return unknown("The predicate that is gone can require the new bound.");
     }
     if gained
@@ -1001,8 +999,22 @@ fn bounds(context: &Context<'_>, changed: &Changed<'_>, is_contract: bool) -> Ju
     }
 }
 
-/// Whether a type with no fixed size can satisfy a bound.
-fn can_be_unsized(context: &Context<'_>, bound: &str) -> bool {
+/// Each predicate that a member's `where` clauses state.
+fn predicates(member: &ApiMember) -> Vec<String> {
+    slots(member)
+        .filter(|slot| slot.path.leaf() == "where")
+        .filter_map(|slot| match &slot.value {
+            Some(Value::Type(text)) => Some(items(&text.0, ", ")),
+            _ => None,
+        })
+        .flatten()
+        .map(|term| super::Written::new(term).exact)
+        .collect()
+}
+
+/// Whether a type with no fixed size can satisfy a bound. `seen` holds the traits that
+/// lead to it, because broken source can have a trait that requires itself.
+fn can_be_unsized(context: &Context<'_>, bound: &str, seen: &mut Vec<String>) -> bool {
     const SIZED: &[&str] = &[
         "core::clone::Clone",
         "core::default::Default",
@@ -1027,12 +1039,18 @@ fn can_be_unsized(context: &Context<'_>, bound: &str) -> bool {
     if is_nominal(head) {
         return UNSIZED.contains(&head) || (PLAIN.contains(&head) && !SIZED.contains(&head));
     }
+    if seen.iter().any(|one| one == bound) {
+        return false;
+    }
+    seen.push(bound.to_owned());
     let mut members = head_members(context, bound, Side::Before).into_iter();
-    members.find(|m| is_trait(m)).is_some_and(|member| {
+    let found = members.find(|m| is_trait(m)).is_some_and(|member| {
         !slots(member).any(|slot| slot.path.root() == "where")
             && supertraits(context, member, Side::Before)
-                .is_some_and(|all| all.iter().all(|b| can_be_unsized(context, b)))
-    })
+                .is_some_and(|all| all.iter().all(|b| can_be_unsized(context, b, seen)))
+    });
+    seen.pop();
+    found
 }
 
 fn implementation(context: &Context<'_>, changed: &Changed<'_>) -> Judged {

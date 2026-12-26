@@ -123,6 +123,8 @@ pub(super) fn of(world: &World<'_>, id: EntityId) -> Signature {
                 // As in an implementation that the source writes.
                 let mut scope = Scope::new(world, entity.module, source);
                 scope.bind(node, "impl");
+                let name = scope.name(Some(Target::Entity(id)), &entity.name);
+                scope.self_type = Some(applied(name, &scope, node));
                 derives(world, id, &scope, node, &mut out);
                 bases(world, id, &mut out);
                 // The contract has no slot for these.
@@ -274,7 +276,7 @@ fn implementation(world: &World<'_>, index: usize, scope: &mut Scope<'_, '_>, ou
 fn is_specialized(block: Node<'_>, self_type: Node<'_>) -> bool {
     matches!(
         self_type.kind(),
-        "generic_type" | "dynamic_type" | "bounded_type"
+        "generic_type" | "dynamic_type" | "bounded_type" | "tuple_type"
     ) || block
         .child_by_field_name("type_parameters")
         .is_some_and(|p| !children(p).is_empty())
@@ -757,6 +759,7 @@ fn trait_implementation(world: &World<'_>, index: usize, slot: &str, out: &mut S
     if block.attributes.can_rewrite() {
         out.text(path.then("expanded"), SlotClass::Library, "true");
     }
+    scope.self_type = Some(self_type.clone());
     generics(&scope, node, &path, out);
     if stated {
         out.typed(
@@ -774,7 +777,6 @@ fn trait_implementation(world: &World<'_>, index: usize, slot: &str, out: &mut S
     };
     let target = super::types::path_segments(block.source, head)
         .and_then(|path| world.resolve(block.module, &path, Namespace::Type));
-    scope.self_type = Some(self_type);
     scope.self_trait = target.clone().map(|target| (base, target));
 
     let crate_index = world.modules[block.module].crate_index;

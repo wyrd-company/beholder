@@ -479,3 +479,22 @@ fn a_value_that_is_exported_as_a_type_says_so() {
     let external = [("p.ts", "export type { X } from 'dep';\n")];
     assert_eq!(type_only(&external), ["type-only[import:p#X]"]);
 }
+
+/// The grammar reads the `type` of `export type *` as an error.
+#[test]
+fn a_type_only_star_is_no_parse_error() {
+    let gaps = |text: &str| {
+        let files = [("p.ts", text), ("a.ts", "export interface I {}\n")];
+        let snapshot = snap(&files, TypeScriptPackage::new("p", "p.ts"));
+        let gaps = snapshot.distributions[0].gaps.iter();
+        gaps.map(|gap| gap.reason).collect::<Vec<_>>()
+    };
+    assert_eq!(gaps("export type * from './a.js';\n"), []);
+    assert_eq!(gaps("export type * as ns from './a.js';\n"), []);
+    for broken in [
+        "export typo * from './a.js';\n",
+        "export type * from './a.js';\nexport class {{ }\n",
+    ] {
+        assert_eq!(gaps(broken), [GapReason::ParseError], "{broken}");
+    }
+}

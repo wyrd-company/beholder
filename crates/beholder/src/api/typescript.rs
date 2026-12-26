@@ -283,7 +283,7 @@ impl<'a> World<'a> {
                 continue;
             };
             let Some(root) = source.root() else { continue };
-            if root.has_error() {
+            if has_flaw(source, root) {
                 self.gap(package, &path, GapReason::ParseError, &file);
             }
             let first = self.scopes.len();
@@ -719,9 +719,8 @@ impl<'a> World<'a> {
             .child_by_field_name("source")
             .map(|n| unquoted(source.text_of(n)));
         let is_default = child_of(node, "default").is_some();
-        // The grammar has no `export type *`, and reads its `type` as an error.
         let is_type = child_of(node, "type").is_some()
-            || child_of(node, "ERROR").is_some_and(|n| source.text_of(n).trim() == "type");
+            || child_of(node, "ERROR").is_some_and(|n| is_type_word(source, n));
         if let Some(clause) = child_of(node, "export_clause") {
             self.scopes[scope].is_implicit = false;
             for specifier in children(clause) {
@@ -1328,32 +1327,6 @@ impl<'a> World<'a> {
         false
     }
 
-    /// Whether what a name denotes has a value, and is no type alone.
-    fn has_value(&self, target: &Target, depth: usize) -> bool {
-        let body = match target {
-            Target::External { .. } => return true,
-            Target::Module(module) => *module,
-            Target::Entity(id) => match self.entities[*id].body {
-                Some(body) => body,
-                None => return self.has(target, Meaning::Value),
-            },
-        };
-        let scope = &self.scopes[body];
-        depth < 16
-            && (scope
-                .stars
-                .iter()
-                .any(|star| match self.module(body, star) {
-                    Some(module) => self.has_value(&Target::Module(module), depth + 1),
-                    None => false,
-                })
-                || scope.exports.values().flatten().any(|export| {
-                    self.export_target(body, export, 0)
-                        .iter()
-                        .any(|target| self.has_value(target, depth + 1))
-                }))
-    }
-
     // --- Members ---
 
     fn members(&self, package: usize) -> Vec<ApiMember> {
@@ -1445,7 +1418,8 @@ impl<'a> World<'a> {
             let path = format!("{path}{separator}{name}");
             let is_type_only = !values.contains(&name);
             for target in targets {
-                if is_type_only && self.has_value(&target, 0) {
+                // An interface or an alias has no value to lose.
+                if is_type_only && self.has(&target, Meaning::Value) {
                     found.type_only.insert(path.clone());
                 }
                 match target {
@@ -1724,13 +1698,38 @@ impl<'a> World<'a> {
     }
 }
 
+/// Whether a node is the `type` of `export type *`, which the grammar does not have and
+/// reads as an error.
+fn is_type_word(source: &Source<'_>, node: Node<'_>) -> bool {
+    node.kind() == "ERROR"
+        && node
+            .parent()
+            .is_some_and(|p| p.kind() == "export_statement")
+        && source.text_of(node).trim() == "type"
+}
+
+/// Whether a file has an error other than the `type` of `export type *`.
+fn has_flaw(source: &Source<'_>, root: Node<'_>) -> bool {
+    let mut open = vec![root];
+    while let Some(node) = open.pop() {
+        if !node.has_error() || is_type_word(source, node) {
+            continue;
+        }
+        if node.is_error() || node.is_missing() {
+            return true;
+        }
+        open.extend(node.children(&mut node.walk()));
+    }
+    false
+}
+
 /// The consumer paths of every member.
 #[derive(Default)]
 struct Found {
     count: usize,
     entities: BTreeMap<EntityId, BTreeSet<String>>,
     external: BTreeMap<EntityKey, BTreeSet<String>>,
-    /// The paths of a value that is exported as a type only.
+    /// The paths that are exported as a type only, of anything that can have a value.
     type_only: BTreeSet<String>,
 }
 

@@ -209,14 +209,11 @@ fn differs(beneath: &str, unnamed: &str, form: impl Fn(&str) -> Option<&'static 
         || (beneath != unnamed && !beneath.contains('@') && !unnamed.contains('@'))
 }
 
-/// Whether a consumer can need a method to have its exact signature: one of an
-/// interface, which a consumer's type can have, or one of another type, which an
-/// interface of a consumer can need.
+/// Whether a consumer can need a function to have its exact signature: a method, which an
+/// interface of the consumer can need, or its type can have.
 fn is_matched(context: &Context<'_>, member: &ApiMember) -> bool {
-    member.kind == EntityKind::Callable
-        && context
-            .owner(member, Side::Before)
-            .is_some_and(|owner| text_of(owner, "underlying").is_none_or(|text| !is_sealed(&text)))
+    let owner = context.owner(member, Side::Before);
+    member.kind == EntityKind::Callable && owner.is_some_and(|o| o.kind == EntityKind::Type)
 }
 
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {

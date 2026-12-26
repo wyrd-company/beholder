@@ -1,10 +1,10 @@
 //! Public API snapshots of Go modules.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use beholder::api::{
-    assess, go_target_tags, snapshot, ApiSnapshot, ContextSpec, DistributionKey, DistributionSpec,
-    GapReason, GoModule, Layout, SlotClass,
+    assess, go_target_tags, snapshot, ApiChange, ApiSnapshot, ContextSpec, DistributionKey,
+    DistributionSpec, GapReason, GoModule, Layout, SlotClass, Verdict,
 };
 use beholder::walk::SourceFile;
 
@@ -330,4 +330,34 @@ fn a_build_constraint_can_follow_a_block_comment() {
     assert_eq!(at("/* a */ /* b\n*/ // c\n//go:build windows\n"), off);
     assert_eq!(at("/* Copyright */\n//go:build linux\n"), on);
     assert_eq!(at("/*\n//go:build windows\n*/\n"), on);
+}
+
+#[test]
+fn a_new_variadic_parameter_matters_to_an_interface_and_not_to_a_call() {
+    let at = |more: &str| {
+        module(&format!(
+            "package m\nfunc Do(r string{more}) {{}}\n\
+             type C struct{{}}\nfunc (C) Do(r string{more}) {{}}\n\
+             type S interface {{ m(); Do(r string{more}) }}\n"
+        ))
+    };
+    let assessment = assess(&at(""), &at(", o ...int"));
+    let verdicts = |path: &str| -> BTreeSet<Verdict> {
+        assessment.distributions[0]
+            .judgements
+            .iter()
+            .filter(|j| match &j.change {
+                ApiChange::SlotChanged { member, slot, .. } => {
+                    member.path == path && slot.root() == "parameters" && slot.leaf() == "type"
+                }
+                _ => false,
+            })
+            .map(|j| j.verdict)
+            .collect()
+    };
+    let one = |verdict: Verdict| BTreeSet::from([verdict]);
+    assert_eq!(verdicts("example.com/m.Do"), one(Verdict::Compatible));
+    assert_eq!(verdicts("example.com/m.C.Do"), one(Verdict::Unknown));
+    // Nothing else implements a sealed interface, and a value of it is still assigned.
+    assert_eq!(verdicts("example.com/m.S.Do"), one(Verdict::Unknown));
 }

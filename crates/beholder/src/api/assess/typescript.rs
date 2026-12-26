@@ -82,8 +82,35 @@ fn is_type_only(member: &ApiMember) -> bool {
     !member.paths.is_empty() && member.paths.iter().all(is_marked)
 }
 
+/// Whether a member had a value that a consumer could use.
+fn has_value(context: &Context<'_>, member: &ApiMember) -> bool {
+    let is_value = |member: &ApiMember| match member.kind {
+        EntityKind::Type => text_of(member, "language-kind").as_deref() != Some("interface"),
+        EntityKind::TypeAlias | EntityKind::Namespace => false,
+        _ => true,
+    };
+    if member.kind != EntityKind::Namespace {
+        return is_value(member);
+    }
+    // A namespace has one when something in it does. The members of an interface in it
+    // are no values of the namespace.
+    let distribution = member.entity.distribution.as_str();
+    let prefix = format!("{}.", member.entity.path);
+    let members = &context.sides.before.by_entity;
+    members
+        .range((distribution, prefix.as_str())..)
+        .take_while(|((of, path), _)| *of == distribution && path.starts_with(&prefix))
+        .flat_map(|(_, members)| members)
+        .any(|member| {
+            is_value(member)
+                && context
+                    .owner(member, Side::Before)
+                    .is_none_or(|owner| owner.kind != EntityKind::Type || is_value(owner))
+        })
+}
+
 /// A path of a value that is exported as a type only on one side.
-fn exported_as_type(changed: &Changed<'_>) -> Judged {
+fn exported_as_type(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     let is_new_path = match changed.slot.0.last() {
         Some(super::SlotSegment::Element(path)) => !changed.before.paths.contains(path),
         _ => false,
@@ -94,6 +121,13 @@ fn exported_as_type(changed: &Changed<'_>) -> Judged {
         compatible("A new path takes nothing away.")
     } else if changed.before.kind == EntityKind::External {
         unknown("The name can be one of a type.")
+    } else if !has_value(context, changed.before) {
+        if changed.before.kind == EntityKind::Namespace {
+            // One that it does not export gives it a value too.
+            unknown("The namespace can have had no value.")
+        } else {
+            compatible("The name had no value.")
+        }
     } else {
         breaking("A consumer cannot use the value of a name that is exported as a type only.")
     }
@@ -155,7 +189,7 @@ fn is_interface_member(context: &Context<'_>, member: &ApiMember) -> bool {
 
 pub(super) fn slot(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     if changed.slot.root() == "type-only" {
-        return exported_as_type(changed);
+        return exported_as_type(context, changed);
     }
     let kind = |member: &ApiMember| text_of(member, "language-kind");
     if changed.slot.root() != "language-kind" && kind(changed.before) != kind(changed.after) {
@@ -476,20 +510,28 @@ fn fits(from: &BTreeSet<String>, to: &BTreeSet<String>) -> Fits {
     }
 }
 
+/// The members of a type that is a union, or the type itself.
+fn union(context: &Context<'_>, changed: &Changed<'_>, side: Side) -> Option<BTreeSet<String>> {
+    let term: Term = context.settled(changed.text(side)?, side)?;
+    let mut out = BTreeSet::new();
+    for item in items(&term, " | ") {
+        // An alias in a union can be a union.
+        for item in items(item, " | ") {
+            out.insert(super::Written::new(item).exact);
+        }
+    }
+    Some(out)
+}
+
+/// Whether the type after is `any`, as every union with `any` in it is.
+fn becomes_any(context: &Context<'_>, changed: &Changed<'_>) -> bool {
+    union(context, changed, Side::After).is_some_and(|new| new.contains("any"))
+}
+
 /// Whether a value of the type before fits the type after, and the reverse.
 fn relation(context: &Context<'_>, changed: &Changed<'_>) -> Option<(Fits, Fits)> {
-    let union = |side: Side| -> Option<BTreeSet<String>> {
-        let term: Term = context.settled(changed.text(side)?, side)?;
-        let mut out = BTreeSet::new();
-        for item in items(&term, " | ") {
-            // An alias in a union can be a union.
-            for item in items(item, " | ") {
-                out.insert(super::Written::new(item).exact);
-            }
-        }
-        Some(out)
-    };
-    let (mut old, mut new) = (union(Side::Before)?, union(Side::After)?);
+    let mut old = union(context, changed, Side::Before)?;
+    let mut new = union(context, changed, Side::After)?;
     // An optional member can be `undefined`, whether or not its type says so.
     for (member, set) in [(changed.before, &mut old), (changed.after, &mut new)] {
         let is_optional = match changed.entry("parameters") {
@@ -528,7 +570,7 @@ fn produced(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
             unknown("A consumer that uses the value uses none.")
         }
         Some((_, Fits::Yes)) => compatible("Every value of the new type is one of the old."),
-        Some((_, Fits::No)) if changed.new.map(ToString::to_string).as_deref() == Some("any") => {
+        Some((_, Fits::No)) if becomes_any(context, changed) => {
             unknown("A value of type `any` is accepted everywhere, and nothing checks its use.")
         }
         Some((_, Fits::No)) => breaking("A consumer receives a value that the old type excludes."),
@@ -544,7 +586,7 @@ fn both(context: &Context<'_>, changed: &Changed<'_>) -> Judged {
     match relation(context, changed) {
         None => OPEN_TYPE,
         Some((Fits::Yes, Fits::Yes)) => compatible("Both types have the same values."),
-        Some(_) if changed.new.map(ToString::to_string).as_deref() == Some("any") => {
+        Some(_) if becomes_any(context, changed) => {
             unknown("A value of type `any` is accepted everywhere, and nothing checks its use.")
         }
         Some((Fits::No, _) | (_, Fits::No)) => {

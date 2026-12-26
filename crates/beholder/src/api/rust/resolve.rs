@@ -2,7 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::model::{EntityId, Import, ModuleId, Visibility, World};
+use tree_sitter::Node;
+
+use super::model::{EntityId, Implementation, Import, ModuleId, Visibility, World};
 use super::{standard, types, Edition};
 use crate::api::source::children;
 use crate::api::{EntityKind, GapReason};
@@ -597,18 +599,36 @@ impl World<'_> {
     /// one the context declares. The one of `impl dyn Trait` is the trait.
     pub fn implemented_type(&self, implementation: usize) -> Option<EntityId> {
         let block = &self.implementations[implementation];
-        let mut head = block.node.child_by_field_name("type")?;
-        let is_inherent = block.node.child_by_field_name("trait").is_none();
-        // `dyn Trait + 'a` reads as `(dyn Trait) + 'a`.
-        while is_inherent && matches!(head.kind(), "bounded_type" | "dynamic_type") {
-            head = match head.kind() {
-                "bounded_type" => *children(head).first()?,
-                _ => head.child_by_field_name("trait")?,
-            };
+        let node = block.node.child_by_field_name("type")?;
+        if block.node.child_by_field_name("trait").is_some() {
+            return self.implemented_head(block, node);
         }
-        if head.kind() == "generic_type" {
-            head = head.child_by_field_name("type")?;
+        // `dyn Send + Trait` reads as `(dyn Send) + Trait`. One of them at most is a trait
+        // of the crate that is no auto trait.
+        let mut open = vec![node];
+        while let Some(node) = open.pop() {
+            match node.kind() {
+                // `(dyn Trait)` reads as a tuple.
+                "bounded_type" | "tuple_type" => open.extend(children(node)),
+                "dynamic_type" => open.extend(node.child_by_field_name("trait")),
+                "higher_ranked_trait_bound" => open.extend(node.child_by_field_name("type")),
+                "lifetime" => {}
+                _ => {
+                    if let Some(id) = self.implemented_head(block, node) {
+                        return Some(id);
+                    }
+                }
+            }
         }
+        None
+    }
+
+    /// The type entity that a path names in the header of an `impl` block.
+    fn implemented_head(&self, block: &Implementation<'_>, node: Node<'_>) -> Option<EntityId> {
+        let head = match node.kind() {
+            "generic_type" => node.child_by_field_name("type")?,
+            _ => node,
+        };
         let segments = types::path_segments(block.source, head)?;
         // `impl T` for a type parameter of the block is an implementation for
         // every type.
