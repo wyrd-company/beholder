@@ -674,3 +674,41 @@ fn join(directory: &str, relative: &str) -> String {
     }
     segments.join("/")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    struct Manifests;
+
+    impl ProjectFiles for Manifests {
+        fn tracked(&self) -> Result<Vec<String>> {
+            Ok(["pkg", "pkg/inner", "pkg2"]
+                .map(|directory| format!("{directory}/go.mod"))
+                .to_vec())
+        }
+
+        fn read(&self, path: &str) -> Result<Option<Vec<u8>>> {
+            let directory = path.trim_end_matches("/go.mod");
+            Ok(Some(format!("module m/{directory}\n").into_bytes()))
+        }
+    }
+
+    #[test]
+    fn a_go_module_is_nested_only_below_the_other_one() {
+        let dataset = json!({
+            "contexts": [{"id": "c", "parameters": {}}],
+            "distributions": [{"id": "one", "name": "m/pkg"}],
+        });
+        let found = go_distributions(&dataset, "c", &Manifests).unwrap();
+        let [(_, distribution)] = found.as_slice() else {
+            panic!("one distribution: {found:?}");
+        };
+        let Layout::Go(module) = &distribution.layout else {
+            panic!("a Go module: {distribution:?}");
+        };
+        let nested: Vec<&String> = module.nested.iter().collect();
+        assert_eq!(nested, ["pkg/inner"]);
+    }
+}
