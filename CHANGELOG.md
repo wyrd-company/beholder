@@ -4,6 +4,12 @@ Every released version has a section here, and the release workflow reads the
 section matching the tag as that release's notes. A tag with no section does not
 release.
 
+## 0.2.2
+
+### Features
+
+- Add public API snapshots, comparison and breaking-change verdicts to the Rust library. `beholder::api::snapshot` states the members and signatures of a Rust crate, a Go module or a TypeScript package, `beholder::api::compare` reports what changed between two snapshots, and `beholder::api::assess` says which changes break a consumer and what the check cannot see.
+
 ## 0.2.1
 
 ### Fixes
