@@ -30,8 +30,17 @@ class IntentionalReleaseTests(unittest.TestCase):
             {"github-release", "crates-io", "npm", "homebrew", "github-action-major-tag"},
         )
         self.assertEqual(plan["targets"]["crates-io"]["consumer_path"]["packages"], ["beholder", "beholder-cli"])
-        self.assertEqual(plan["targets"]["npm"]["consumer_path"]["packages"], ["@wyrd-company/beholder"])
-        self.assertEqual(plan["targets"]["npm"]["follows"], ["github-release"])
+        self.assertEqual(
+            plan["targets"]["npm"]["consumer_path"]["packages"],
+            [
+                "@wyrd-company/beholder-linux-x64",
+                "@wyrd-company/beholder-linux-arm64",
+                "@wyrd-company/beholder-darwin-arm64",
+                "@wyrd-company/beholder-win32-x64",
+                "@wyrd-company/beholder",
+            ],
+        )
+        self.assertEqual(plan["targets"]["npm"]["follows"], [])
         self.assertEqual(plan["targets"]["homebrew"]["consumer_path"], {
             "repository": "wyrd-company/homebrew-tools",
             "path": "Formula/beholder.rb",

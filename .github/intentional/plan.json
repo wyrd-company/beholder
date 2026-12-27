@@ -21,11 +21,13 @@
     "npm": {
       "kind": "npm",
       "release_unit": "beholder",
-      "follows": [
-        "github-release"
-      ],
+      "follows": [],
       "consumer_path": {
         "packages": [
+          "@wyrd-company/beholder-linux-x64",
+          "@wyrd-company/beholder-linux-arm64",
+          "@wyrd-company/beholder-darwin-arm64",
+          "@wyrd-company/beholder-win32-x64",
           "@wyrd-company/beholder"
         ],
         "registry": "https://registry.npmjs.org"

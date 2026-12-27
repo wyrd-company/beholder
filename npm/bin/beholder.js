@@ -9,19 +9,69 @@ const { spawn } = require("node:child_process");
 
 const FORWARDED_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 
-function executablePath(platform = process.platform, directory = __dirname) {
-  const name = platform === "win32" ? "beholder-native.exe" : "beholder-native";
-  return path.join(directory, name);
+const PLATFORM_PACKAGES = Object.freeze({
+  "linux/x64": {
+    packageName: "@wyrd-company/beholder-linux-x64",
+    executable: "bin/beholder",
+  },
+  "linux/arm64": {
+    packageName: "@wyrd-company/beholder-linux-arm64",
+    executable: "bin/beholder",
+  },
+  "darwin/arm64": {
+    packageName: "@wyrd-company/beholder-darwin-arm64",
+    executable: "bin/beholder",
+  },
+  "win32/x64": {
+    packageName: "@wyrd-company/beholder-win32-x64",
+    executable: "bin/beholder.exe",
+  },
+});
+
+function selectPlatform(platform = process.platform, arch = process.arch) {
+  return PLATFORM_PACKAGES[`${platform}/${arch}`] || null;
+}
+
+function resolveExecutable(options = {}) {
+  const platform = options.platform || process.platform;
+  const arch = options.arch || process.arch;
+  const target = selectPlatform(platform, arch);
+  if (!target) {
+    throw new Error(
+      `unsupported platform ${platform}/${arch}; install beholder-cli with Cargo or build Beholder from source`,
+    );
+  }
+  const resolve = options.resolve || require.resolve;
+  let manifestPath;
+  try {
+    manifestPath = resolve(`${target.packageName}/package.json`);
+  } catch {
+    throw new Error(
+      `platform package ${target.packageName} is not installed; reinstall @wyrd-company/beholder or install beholder-cli with Cargo`,
+    );
+  }
+  return path.join(path.dirname(manifestPath), target.executable);
 }
 
 function run(argv = process.argv.slice(2), options = {}) {
   const processObject = options.processObject || process;
-  const binary = options.binary || executablePath(options.platform, options.directory);
+  const reportError = options.error || console.error;
   const exists = options.exists || fs.existsSync;
   const spawnProcess = options.spawn || spawn;
 
+  let binary = options.binary;
+  if (!binary) {
+    try {
+      binary = resolveExecutable(options);
+    } catch (error) {
+      reportError(`beholder: ${error.message}`);
+      processObject.exitCode = 1;
+      return null;
+    }
+  }
+
   if (!exists(binary)) {
-    (options.error || console.error)(
+    reportError(
       "beholder: native executable is missing; reinstall @wyrd-company/beholder or install beholder-cli with Cargo",
     );
     processObject.exitCode = 1;
@@ -46,7 +96,7 @@ function run(argv = process.argv.slice(2), options = {}) {
 
   child.once("error", (error) => {
     cleanup();
-    (options.error || console.error)(`beholder: ${error.message}`);
+    reportError(`beholder: ${error.message}`);
     processObject.exitCode = 1;
   });
   child.once("exit", (code, signal) => {
@@ -65,4 +115,10 @@ if (require.main === module) {
   run();
 }
 
-module.exports = { FORWARDED_SIGNALS, executablePath, run };
+module.exports = {
+  FORWARDED_SIGNALS,
+  PLATFORM_PACKAGES,
+  resolveExecutable,
+  run,
+  selectPlatform,
+};
