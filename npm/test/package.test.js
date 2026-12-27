@@ -1,4 +1,3 @@
-
 "use strict";
 
 const assert = require("node:assert/strict");
@@ -7,7 +6,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const test = require("node:test");
 
-test("npm pack contains only the public launcher contract", () => {
+test("npm pack contains only the pnpm-compatible public launcher contract", () => {
   const packageRoot = path.resolve(__dirname, "..");
   const metadata = require(path.join(packageRoot, "package.json"));
   assert.equal(metadata.name, "@wyrd-company/beholder");
@@ -15,6 +14,13 @@ test("npm pack contains only the public launcher contract", () => {
   assert.equal(metadata.repository.url, "git+https://github.com/wyrd-company/beholder.git");
   assert.equal(metadata.engines.node, ">=18");
   assert.deepEqual(metadata.bin, { beholder: "bin/beholder.js" });
+  assert.equal(metadata.scripts?.postinstall, undefined);
+  assert.deepEqual(metadata.optionalDependencies, {
+    "@wyrd-company/beholder-linux-x64": metadata.version,
+    "@wyrd-company/beholder-linux-arm64": metadata.version,
+    "@wyrd-company/beholder-darwin-arm64": metadata.version,
+    "@wyrd-company/beholder-win32-x64": metadata.version,
+  });
   assert.deepEqual(metadata.publishConfig, {
     access: "public",
     registry: "https://registry.npmjs.org",
@@ -29,6 +35,6 @@ test("npm pack contains only the public launcher contract", () => {
   assert.equal(packed.name, "@wyrd-company/beholder");
   assert.deepEqual(
     packed.files.map((file) => file.path).sort(),
-    ["LICENSE", "README.md", "bin/beholder.js", "install.js", "package.json"],
+    ["LICENSE", "README.md", "bin/beholder.js", "package.json"],
   );
 });

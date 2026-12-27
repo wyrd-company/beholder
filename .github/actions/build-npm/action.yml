@@ -1,0 +1,27 @@
+name: Build Beholder npm packages
+description: Extracts release binaries into platform npm packages and packs all Beholder npm tarballs.
+inputs:
+  version:
+    description: The Beholder release version.
+    required: true
+  output-directory:
+    description: The folder to write the packed npm tarballs to.
+    required: true
+  files-directory:
+    description: The folder holding the collected GitHub Release archives and SHA256SUMS.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Build and pack npm packages
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        FILES_DIRECTORY: ${{ inputs.files-directory }}
+      run: |
+        set -euo pipefail
+        node scripts/release/build-npm-packages.mjs \
+          --version "$VERSION" \
+          --output-directory "$OUTPUT_DIRECTORY" \
+          --files-directory "$FILES_DIRECTORY"

@@ -25,7 +25,7 @@ cargo install beholder-cli
 
 ## npm
 
-The npm package installs a launcher that downloads the checksum-verified platform binary for macOS, Linux, or Windows:
+The npm package installs a launcher together with the matching platform binary package (`@wyrd-company/beholder-linux-x64`, `@wyrd-company/beholder-linux-arm64`, `@wyrd-company/beholder-darwin-arm64`, or `@wyrd-company/beholder-win32-x64`) through `optionalDependencies` with no `postinstall` script, so it works with both `npm` and `pnpm`. Leave optional dependencies enabled so the matching platform package is installed alongside the launcher:
 
 ```sh
 npm install --global @wyrd-company/beholder

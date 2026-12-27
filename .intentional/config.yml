@@ -24,6 +24,22 @@ release-units:
       - adapter: npm
         file: npm/package.json
         mode: committed
+      - adapter: json
+        file: npm/package.json
+        pointer: /optionalDependencies/@wyrd-company~1beholder-linux-x64
+        mode: committed
+      - adapter: json
+        file: npm/package.json
+        pointer: /optionalDependencies/@wyrd-company~1beholder-linux-arm64
+        mode: committed
+      - adapter: json
+        file: npm/package.json
+        pointer: /optionalDependencies/@wyrd-company~1beholder-darwin-arm64
+        mode: committed
+      - adapter: json
+        file: npm/package.json
+        pointer: /optionalDependencies/@wyrd-company~1beholder-win32-x64
+        mode: committed
       # The wyrd.foo product page shows the installed version.
       - adapter: yaml
         file: docs/user/docs.yml

@@ -46,6 +46,18 @@ def main() -> None:
         fail("npm publishConfig must bind public npmjs publication")
     if npm["bin"] != {"beholder": "bin/beholder.js"}:
         fail("npm executable mapping is not exact")
+    if "postinstall" in npm.get("scripts", {}):
+        fail("npm launcher must not define a postinstall script")
+    expected_optional = {
+        "@wyrd-company/beholder-linux-x64": expected,
+        "@wyrd-company/beholder-linux-arm64": expected,
+        "@wyrd-company/beholder-darwin-arm64": expected,
+        "@wyrd-company/beholder-win32-x64": expected,
+    }
+    if npm.get("optionalDependencies") != expected_optional:
+        fail(
+            f"npm optionalDependencies {npm.get('optionalDependencies')} != {expected_optional}"
+        )
 
     print(f"release versions agree at {expected}")
 

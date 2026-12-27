@@ -19,15 +19,19 @@
     "beholder": "bin/beholder.js"
   },
   "scripts": {
-    "postinstall": "node install.js",
     "test": "node --test test/*.test.js"
   },
   "files": [
     "LICENSE",
     "README.md",
-    "bin/beholder.js",
-    "install.js"
+    "bin/beholder.js"
   ],
+  "optionalDependencies": {
+    "@wyrd-company/beholder-linux-x64": "0.2.2",
+    "@wyrd-company/beholder-linux-arm64": "0.2.2",
+    "@wyrd-company/beholder-darwin-arm64": "0.2.2",
+    "@wyrd-company/beholder-win32-x64": "0.2.2"
+  },
   "engines": {
     "node": ">=18"
   },
