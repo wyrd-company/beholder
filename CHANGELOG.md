@@ -4,6 +4,12 @@ Every released version has a section here, and the release workflow reads the
 section matching the tag as that release's notes. A tag with no section does not
 release.
 
+## 0.2.3
+
+### Fixes
+
+- Deliver the @wyrd-company/beholder npm CLI through platform-specific optionalDependencies packages with no postinstall script so installation works with both npm and pnpm.
+
 ## 0.2.2
 
 ### Features
