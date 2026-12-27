@@ -7,7 +7,7 @@ relationships:
 
 # Publishing
 
-Pull requests run `task check`, Intentional version and release-model checks (`intentional check`), the semantic-oracle corpus check, and Beholder reports. Linux x86_64 and arm64, macOS, and Windows test the locked workspace with Rust 1.90 and run the npm launcher tests. Formatting and Clippy use the stable Rust toolchain. Local minimum-version checks must select Cargo, rustc, and rustdoc from the same Rust 1.90 toolchain; selecting Cargo alone does not select its compiler. CLI archive builds use Rust 1.100.1, while crate packaging and publication pin Cargo 1.90.0 in `build.yml` and `publish-crates-io.yml`.
+Pull requests run `task check`, Intentional version and release-model checks (`intentional check`), the semantic-oracle corpus check, and Beholder reports. Linux x86_64 and arm64, macOS, and Windows test the locked workspace with Rust 1.90 and run the npm launcher tests. Formatting and Clippy use the stable Rust toolchain. Local minimum-version checks must select Cargo, rustc, and rustdoc from the same Rust 1.90 toolchain; selecting Cargo alone does not select its compiler. CLI archive builds use Rust 1.101.0, while crate packaging and publication pin Cargo 1.90.0 in `build.yml` and `publish-crates-io.yml`.
 
 Releases run through the `wyrd-company/intentional-release` workflow chain (`version.yml`, `release.yml`, `build.yml`, `smoke.yml`, `abandon.yml`, and `publish-*.yml`) configured by `.github/intentional/plan.json` and `.intentional/release-model.json`. Pushing a plain version tag or a `beholder-docs@*` tag directly does not trigger publication.
 
