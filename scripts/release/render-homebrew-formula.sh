@@ -34,12 +34,21 @@ linux_x86_64_sha256="$(sha256sum "$linux_x86_64_archive" | cut -d' ' -f1)"
 linux_arm64_sha256="$(sha256sum "$linux_arm64_archive" | cut -d' ' -f1)"
 macos_arm64_sha256="$(sha256sum "$macos_arm64_archive" | cut -d' ' -f1)"
 
+# Homebrew reads the version from these URLs only when the tag is the version
+# and is dot-separated numbers, and `brew audit` rejects a version line that
+# repeats it. From any other tag, such as 1.2.3-rc.1, it reads part of the file
+# name, so the line names the version.
+version_line="
+  version \"$version\""
+if [[ "$release" == "$version" && "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+  version_line=""
+fi
+
 cat > "$output" <<FORMULA
 class Beholder < Formula
   desc "Structural code index: symbols, complexity, and change-scoped risk"
   homepage "https://github.com/$repository"
-  url "https://github.com/$repository/releases/download/$release/beholder-macos-arm64.tar.gz"
-  version "$version"
+  url "https://github.com/$repository/releases/download/$release/beholder-macos-arm64.tar.gz"$version_line
   sha256 "$macos_arm64_sha256"
   license "Apache-2.0"
 

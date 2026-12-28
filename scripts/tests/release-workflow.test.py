@@ -94,18 +94,25 @@ class IntentionalReleaseTests(unittest.TestCase):
             ):
                 (dist / asset).write_bytes(asset.encode())
             output = dist / "beholder.rb"
-            subprocess.run(
-                [
-                    "bash",
-                    str(ROOT / "scripts/release/render-homebrew-formula.sh"),
-                    VERSION,
-                    f"staging-{VERSION}",
-                    str(dist),
-                    str(output),
-                ],
-                check=True,
-            )
-            formula = output.read_text()
+
+            def render(release, version=VERSION):
+                subprocess.run(
+                    [
+                        "bash",
+                        str(ROOT / "scripts/release/render-homebrew-formula.sh"),
+                        version,
+                        release,
+                        str(dist),
+                        str(output),
+                    ],
+                    check=True,
+                )
+                return output.read_text()
+
+            # brew audit rejects a version that the archive URL already carries.
+            self.assertNotIn('  version "', render(VERSION))
+            self.assertIn('  version "1.2.3-rc.1"', render("1.2.3-rc.1", "1.2.3-rc.1"))
+            formula = render(f"staging-{VERSION}")
             self.assertIn(
                 f'  url "https://github.com/wyrd-company/beholder/releases/download/staging-{VERSION}/beholder-macos-arm64.tar.gz"',
                 formula,
