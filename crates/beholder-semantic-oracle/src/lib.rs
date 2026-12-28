@@ -98,6 +98,7 @@ pub fn parse_yaml(text: &str) -> Result<Value> {
         strict_booleans: true,
         strict_indentation: true,
         lowercase_radix_prefixes_only: true,
+        budget: serde_saphyr::budget! { max_nodes: 250_000 },
     };
     serde_saphyr::from_str_with_options(text, options).map_err(|error| anyhow!("{error}"))
 }

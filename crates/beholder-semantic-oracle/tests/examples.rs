@@ -1151,6 +1151,13 @@ fn quoted_scalar_continuations_require_space_indentation() {
     }
 }
 
+#[test]
+fn yaml_node_budget_includes_the_root_sequence() {
+    let entries = "0,".repeat(249_999);
+    assert!(parse_yaml(&format!("[{entries}]")).is_ok());
+    assert!(parse_yaml(&format!("[{entries}0]")).is_err());
+}
+
 /// An alternative's site gets the same locator checks as any other site.
 #[test]
 fn an_alternative_site_is_an_ordinary_locator() {
